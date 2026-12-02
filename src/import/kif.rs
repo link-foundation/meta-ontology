@@ -188,8 +188,9 @@ impl Reader<'_> {
                 self.term(&items[items.len() - 1]),
             );
             match parts {
+                // The description is two links deeper than what it holds.
                 (Some((id, _)), Some((source, a)), Some((target, b)))
-                    if a.max(b) < MAX_LINK_DEPTH =>
+                    if a.max(b) + 2 <= MAX_LINK_DEPTH =>
                 {
                     Term::pair(id, Term::pair(source, target)).to_duplet()
                 }
@@ -596,5 +597,17 @@ mod tests {
             imported.notes,
             ["sentences that nest deeper than 512 links and were skipped: 2"]
         );
+    }
+
+    #[test]
+    fn the_link_of_a_sentence_is_never_deeper_than_the_bound() {
+        // `(rel a b ... z)` is the link `(rel ((a b ...) z))`: two links
+        // deeper than its list of arguments, which is what the bound counts.
+        let sentence = |arguments: usize| format!("(rel a {}z)", "b ".repeat(arguments));
+        let fits = read(&sentence(MAX_LINK_DEPTH - 2), false);
+        assert_eq!((fits.statements, fits.notes.len()), (1, 0));
+        let deeper = read(&sentence(MAX_LINK_DEPTH - 1), false);
+        assert_eq!(deeper.statements, 0);
+        assert_eq!(deeper.notes, [format!("{TOO_DEEP}: 1")]);
     }
 }
