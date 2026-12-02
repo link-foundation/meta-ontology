@@ -92,6 +92,15 @@ case a-word-of-the-same-name-does-not-rebind-a-foundation
   expect (foundation) small
   expect (word max-facts) 64
   expect (word max-depth) 4
+case another-network-rebinds-a-foundation-by-defining-it-again
+  include foundations.small
+  given mine
+    small: foundation small
+      max-facts 8
+  foundation small
+  expect (foundation) small
+  expect (word max-facts) 8
+  expect (word max-depth) 4
 case a-case-declares-its-own-foundation
   given mine
     strict: foundation strict
