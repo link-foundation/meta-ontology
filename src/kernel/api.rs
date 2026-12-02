@@ -193,6 +193,7 @@ fn execute(req: &Map<String, Value>) -> Result<Value, KernelError> {
             json!({
                 "lino": lex.render(&net).to_lino(),
                 "lossless": report.lossless,
+                "complete": report.missing.is_empty(),
                 "renamed": report.renamed,
                 "missing": report.missing,
                 "ambiguous": report.ambiguous,
@@ -213,7 +214,7 @@ fn execute(req: &Map<String, Value>) -> Result<Value, KernelError> {
                 &base,
             )?;
             json!({
-                "ok": report.ok(),
+                "all_passed": report.ok(),
                 "passed": report.passed(),
                 "failed": report.failed(),
                 "summary": report.summary(),
@@ -297,11 +298,18 @@ mod tests {
         );
         assert_eq!(r["lino"], "тип: тип тип\n");
         assert_eq!(r["lossless"], true);
+        assert_eq!(r["complete"], true);
         let r = run_value(
             &json!({"command":"conformance","suite":"case: c\n  given: k\n    a: a a\n  expect: (count) 1\n"}),
         );
         assert_eq!(r["ok"], true);
+        assert_eq!(r["all_passed"], true);
         assert_eq!(r["passed"], 1);
+        let r = run_value(
+            &json!({"command":"conformance","suite":"case: c\n  given: k\n    a: a a\n  expect: (count) 2\n"}),
+        );
+        assert_eq!(r["ok"], true);
+        assert_eq!(r["all_passed"], false);
         let r = run_value(&json!({"command":"value","network":"p: true p\n","goal":"p: true p"}));
         assert_eq!(r["value"], "true");
     }

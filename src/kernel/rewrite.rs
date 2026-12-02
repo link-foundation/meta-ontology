@@ -154,7 +154,7 @@ impl Lexicon {
         let used: BTreeSet<String> = net.names();
         let missing: Vec<String> = used
             .iter()
-            .filter(|n| !self.words.contains_key(*n))
+            .filter(|n| !n.starts_with('$') && !self.words.contains_key(*n))
             .cloned()
             .collect();
         let renamed = used.len() - missing.len();
