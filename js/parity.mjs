@@ -112,8 +112,8 @@ export function parityRequests() {
       network: [{ name: 'schema', file: path.basename(name), text: fixture(name) }],
     })),
     { command: 'merge', inputs: sources },
-    { command: 'prove', network: sources, goal: 'wd.Q42: rdf.type sumo.Entity' },
-    { command: 'prove', network: sources, goal: 'wd.Q42: rdf.type sumo.Human' },
+    { command: 'prove', network: sources, goal: 'wd.Q42 (rdf.type sumo.Entity)' },
+    { command: 'prove', network: sources, goal: 'wd.Q42 (rdf.type sumo.Human)' },
     { command: 'lint', network: sources },
   ];
   for (const file of suiteFiles([path.join(root, 'networks', 'conformance')])) {

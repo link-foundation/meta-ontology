@@ -1,6 +1,7 @@
 //! The self-hosted conformance corpus under `networks/conformance/` must
 //! pass against the networks under `networks/`.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -87,6 +88,53 @@ fn no_network_file_defines_a_name_twice() {
     assert!(found.is_empty(), "{found}");
 }
 
+/// A definition is the link a name cannot exist without, so a corpus has
+/// one for each name: the networks and the dictionary never define a name
+/// by two links, in one file or in two. What else is known about a name
+/// describes it. (A conjunction of definitional links stays readable, as
+/// `x:` over an `and` group; neither corpus needs one.)
+#[test]
+fn every_name_has_one_definition_in_its_corpus() {
+    let networks: Vec<_> = network_files()
+        .into_iter()
+        .filter(|file| !file.starts_with("networks/conformance"))
+        .collect();
+    for (corpus, files, at_least) in [
+        ("networks", networks, 1500),
+        ("data", dictionary_files(), 1200),
+    ] {
+        let mut defined: BTreeMap<Term, (String, String)> = BTreeMap::new();
+        let mut twice = String::new();
+        for file in files {
+            let name = file.display().to_string();
+            let text = std::fs::read_to_string(&file).expect("read");
+            let net = Network::from_lino(&name, &text).unwrap_or_else(|e| panic!("{name}: {e}"));
+            for duplet in net.duplets().iter().filter(|d| !d.is_anonymous()) {
+                let stated = duplet.to_string();
+                let first = defined
+                    .entry(duplet.id.clone())
+                    .or_insert_with(|| (stated.clone(), name.clone()));
+                if first.0 != stated {
+                    let _ = writeln!(
+                        twice,
+                        "`{}` in {} and `{stated}` in {name}",
+                        first.0, first.1
+                    );
+                }
+            }
+        }
+        assert!(
+            twice.is_empty(),
+            "{corpus} defines a name by two links:\n{twice}"
+        );
+        assert!(
+            defined.len() >= at_least,
+            "{corpus}: {} names",
+            defined.len()
+        );
+    }
+}
+
 /// The serialisation states every name once and reads back to the same
 /// links, for every network that is not a conformance script.
 #[test]
@@ -122,10 +170,15 @@ fn the_core_foundation_as_links_is_the_host_seed() {
             (role, kind, word)
         );
         assert_eq!(binding.status, Status::LinksDefined, "{role}");
-        // The role itself is a typed term of the network.
-        let typed =
-            parse_duplet(&format!("{role}: role.{} {role}", kind.as_str())).expect("duplet");
-        assert!(net.contains(&typed), "{typed}");
+        // The role itself is a typed term of the network: by its definition,
+        // or, for a word the bootstrap already defines, by a description.
+        let kind = kind.as_str();
+        let defined = parse_duplet(&format!("{role}: role.{kind} {role}")).expect("duplet");
+        let described = parse_duplet(&format!("{role} (role.{kind} {role})")).expect("duplet");
+        assert!(
+            net.contains(&defined) != net.contains(&described),
+            "{role} is typed once"
+        );
     }
     assert!(seed.bindings().iter().all(|b| b.status == Status::HostSeed));
 }
@@ -289,9 +342,9 @@ fn the_dictionary_is_a_network_the_kernel_reads() {
     net.load_dir(Path::new("data")).expect("data/ loads");
     for stated in [
         "thing: concept thing",
-        "thing: mapping owl.Thing",
-        "thing: defines concept",
-        "concept: defines thing",
+        "thing (mapping owl.Thing)",
+        "thing (defines concept)",
+        "concept (defines thing)",
         "type: concept type",
         "merge: concept merge",
         "ru: lexicon ru",
@@ -361,10 +414,16 @@ fn the_mappings_of_the_dictionary_are_joined_by_the_alignments() {
     net.load_dir(Path::new("data/concepts"))
         .expect("concepts load");
     let thing = Term::name("thing");
+    // A mapping describes the concept: `thing` + indented `mapping owl.Thing`
+    // is the anonymous link `(thing (mapping owl.Thing))`.
+    let mapping = Term::name("mapping");
     let mapped: Vec<String> = net
-        .with_id(&thing)
-        .filter(|fact| fact.duplet.source == Term::name("mapping"))
-        .filter_map(|fact| fact.duplet.target.as_name().map(str::to_owned))
+        .with_property(&mapping)
+        .filter(|fact| fact.duplet.source == thing)
+        .filter_map(|fact| match &fact.duplet.target {
+            Term::Pair(_, class) => class.as_name().map(str::to_owned),
+            _ => None,
+        })
         .collect();
     assert_eq!(
         mapped,
@@ -373,8 +432,8 @@ fn the_mappings_of_the_dictionary_are_joined_by_the_alignments() {
     let closure = net.saturate(net.bounds());
     for class in mapped.iter().filter(|class| *class != "owl.Thing") {
         for goal in [
-            format!("{class}: rdfs.subClassOf owl.Thing"),
-            format!("owl.Thing: rdfs.subClassOf {class}"),
+            format!("{class} (rdfs.subClassOf owl.Thing)"),
+            format!("owl.Thing (rdfs.subClassOf {class})"),
         ] {
             let proof = closure.prove(&parse_duplet(&goal).expect("duplet"));
             assert_eq!(
@@ -387,6 +446,6 @@ fn the_mappings_of_the_dictionary_are_joined_by_the_alignments() {
     }
     // A mapping is not an alignment: nothing is proven about a class the
     // alignments do not mention.
-    let goal = parse_duplet("skos.Concept: rdfs.subClassOf owl.Thing").expect("duplet");
+    let goal = parse_duplet("skos.Concept (rdfs.subClassOf owl.Thing)").expect("duplet");
     assert_eq!(closure.prove(&goal).verdict.as_str(), "unknown");
 }

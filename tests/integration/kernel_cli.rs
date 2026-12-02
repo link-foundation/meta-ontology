@@ -76,7 +76,7 @@ fn hash_of_bootstrap_is_content_addressed() {
 fn prove_prints_trace_and_distinguishes_unknown() {
     let net = write_temp(
         "t.lino",
-        "rdfs9:\n  and\n    rule rdfs9\n    (and ($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\n",
+        "rdfs9: rule (and ($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\n",
     );
     let net = net.to_str().unwrap();
     let proven = kernel(&["prove", "a: c a", "-n", net]);
@@ -126,7 +126,7 @@ fn value_is_context_relative() {
 fn merge_isolates_conflicts_with_provenance() {
     let policy = write_temp(
         "policy.lino",
-        "exclusive: zfc.regularity afa.anti-foundation\n",
+        "exclusive\n  zfc.regularity afa.anti-foundation\n",
     );
     let out = kernel(&[
         "merge",
@@ -137,15 +137,34 @@ fn merge_isolates_conflicts_with_provenance() {
     ]);
     assert!(out.status.success(), "{}", stderr(&out));
     let merged = stdout(&out);
-    // One definition per name: what a name carries is listed under it.
-    assert!(merged
-        .contains("theories.zfc.zfc.regularity:\n  and\n    axiom theories.zfc.zfc.regularity\n"));
-    assert!(merged.contains("isolated:\n  and\n    theories.zfc.zfc.regularity theories.zfc\n"));
-    assert!(merged.contains("\n    (zfc.pairing: axiom zfc.pairing) theories.zfc\n"));
+    // One definition per name; what describes a name is indented under it,
+    // and what records a description is indented under that.
+    assert!(merged.contains(
+        "\ntheories.zfc.zfc.regularity: axiom theories.zfc.zfc.regularity\n  formula (forall x "
+    ));
+    assert!(merged.contains("))))))))\n    provenance theories.zfc\n  isolated theories.zfc\n"));
+    assert!(merged.contains("\n  isolated theories.afa\n  conflict theories.zfc.zfc.regularity\n"));
+    // Which context stated a definition is a record about that very link.
+    assert!(merged.contains("\n((zfc.pairing: axiom zfc.pairing)) (provenance theories.zfc)\n"));
+    // A policy written as a definition of its word would be read as no
+    // policy at all, so it is refused.
+    let defined = write_temp(
+        "policy-defined.lino",
+        "exclusive: zfc.regularity afa.anti-foundation\n",
+    );
+    let refused = kernel(&[
+        "merge",
+        "theories.zfc=networks/theories/zfc.lino",
+        "theories.afa=networks/theories/afa.lino",
+        "--policy",
+        defined.to_str().unwrap(),
+    ]);
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(stderr(&refused).contains("defines the policy word `exclusive`"));
     let reread = write_temp("merged.lino", &merged);
     let lint = kernel(&["lint", reread.to_str().unwrap()]);
     assert!(lint.status.success(), "{}{}", stdout(&lint), stderr(&lint));
-    assert!(stderr(&out).contains("4 conflicts, 4 isolated"));
+    assert!(stderr(&out).contains("1 conflicts, 4 isolated"));
     let json: serde_json::Value = serde_json::from_str(&stdout(&kernel(&[
         "merge",
         "theories.zfc=networks/theories/zfc.lino",
@@ -155,7 +174,7 @@ fn merge_isolates_conflicts_with_provenance() {
         "--json",
     ])))
     .expect("json");
-    assert_eq!(json["conflicts"].as_array().unwrap().len(), 4);
+    assert_eq!(json["conflicts"].as_array().unwrap().len(), 1);
     assert_eq!(json["isolated"].as_array().unwrap().len(), 4);
 }
 
@@ -300,10 +319,11 @@ fn lint_reports_a_name_defined_twice_and_accepts_the_networks() {
     );
     let out = kernel(&["lint", twice.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(2));
-    assert!(stdout(&out).contains("`owl.DataRange` is defined 2 times; state it once"));
+    assert!(stdout(&out).contains("`owl.DataRange` is defined 2 times; define it once and indent"));
+    // Defined once, and described under that definition: nothing to report.
     let once = write_temp(
         "once.lino",
-        "owl.DataRange:\n  and\n    rdfs.Class owl.DataRange\n    rdfs.subClassOf rdfs.Datatype\n",
+        "owl.DataRange: rdfs.Class owl.DataRange\n  rdfs.subClassOf rdfs.Datatype\n",
     );
     let out = kernel(&["lint", once.to_str().unwrap()]);
     assert!(out.status.success(), "{}{}", stdout(&out), stderr(&out));
@@ -322,19 +342,44 @@ fn lint_reports_a_name_defined_twice_and_accepts_the_networks() {
 
 #[test]
 fn every_spelling_of_a_conjunction_normalises_to_the_indented_one() {
-    let indented =
-        "owl.DataRange:\n  and\n    rdfs.Class owl.DataRange\n    rdfs.subClassOf rdfs.Datatype\n";
+    let indented = "square:\n  and\n    rectangle square\n    rhombus square\n";
     for spelling in [
         indented,
-        "owl.DataRange: and ((rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype))\n",
-        "owl.DataRange: and (rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype)\n",
-        "owl.DataRange: (rdfs.Class owl.DataRange) and (rdfs.subClassOf rdfs.Datatype)\n",
+        "square: and ((rectangle square) (rhombus square))\n",
+        "square: and (rectangle square) (rhombus square)\n",
+        "square: (rectangle square) and (rhombus square)\n",
     ] {
         let file = write_temp("spelling.lino", spelling);
         let out = kernel(&["normalize", "-n", file.to_str().unwrap()]);
         assert!(out.status.success(), "{}", stderr(&out));
         assert_eq!(stdout(&out), indented, "{spelling}");
     }
+}
+
+#[test]
+fn every_layout_of_a_description_normalises_to_the_indented_one() {
+    let indented = "owl.DataRange: rdfs.Class owl.DataRange\n  rdfs.subClassOf rdfs.Datatype\n";
+    for layout in [
+        indented,
+        "owl.DataRange:\n  rdfs.Class owl.DataRange\nowl.DataRange\n  rdfs.subClassOf rdfs.Datatype\n",
+        "owl.DataRange: rdfs.Class owl.DataRange\nowl.DataRange (rdfs.subClassOf rdfs.Datatype)\n",
+        "(owl.DataRange: rdfs.Class owl.DataRange)\n(owl.DataRange (rdfs.subClassOf rdfs.Datatype))\n",
+    ] {
+        let file = write_temp("layout.lino", layout);
+        let out = kernel(&["normalize", "-n", file.to_str().unwrap()]);
+        assert!(out.status.success(), "{}", stderr(&out));
+        assert_eq!(stdout(&out), indented, "{layout}");
+    }
+    // A description without its definition is still a description.
+    let alone = write_temp(
+        "alone.lino",
+        "owl.DataRange (rdfs.subClassOf rdfs.Datatype)\n",
+    );
+    let out = kernel(&["normalize", "-n", alone.to_str().unwrap()]);
+    assert_eq!(
+        stdout(&out),
+        "owl.DataRange\n  rdfs.subClassOf rdfs.Datatype\n"
+    );
 }
 
 #[test]
@@ -449,7 +494,7 @@ fn entails_refutes_by_counterexample_and_reads_what_is_written() {
     // Over ZFC the closure never ends (omega has a successor for every
     // member), so a statement about everything stays open...
     let zfc = "networks/theories/zfc.lino";
-    let statement = "($a: axiom $a) ($a: formula $f)";
+    let statement = "($a: axiom $a) ($a (formula $f))";
     let open = kernel(&["entails", statement, "-n", zfc]);
     assert_eq!(open.status.code(), Some(2));
     assert!(stdout(&open).starts_with("unknown (resource-bound)\n"));

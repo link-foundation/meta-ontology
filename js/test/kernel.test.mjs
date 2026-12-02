@@ -46,32 +46,35 @@ test('merge isolates conflicting foundations with provenance', () => {
       { name: 'zfc', text: 'regularity: axiom regularity\n' },
       { name: 'afa', text: 'anti-foundation: axiom anti-foundation\n' },
     ],
-    policy: 'exclusive: regularity anti-foundation\n',
+    policy: 'exclusive\n  regularity anti-foundation\n',
   });
   assert.equal(r.conflicts.length, 1);
-  assert.match(r.lino, /zfc\.regularity: axiom zfc\.regularity/u);
-  // One definition per name: every provenance record is listed under it.
-  assert.match(r.lino, /provenance:\n {2}and\n(?: {4}.*\n)* {4}\(afa\.anti-foundation: axiom afa\.anti-foundation\) afa\n/u);
+  // The isolated name is defined once and described under its definition.
+  assert.match(r.lino, /^zfc\.regularity: axiom zfc\.regularity\n {2}isolated zfc\n/mu);
+  // Which context stated a definition is a record about that very link.
+  assert.match(r.lino, /^\(\(afa\.anti-foundation: axiom afa\.anti-foundation\)\) \(provenance afa\)$/mu);
   assert.equal(kernel.run({ command: 'lint', network: r.lino }).clean, true);
+  // A policy written as a definition of its word states no policy: refused.
+  const defined = kernel.run({
+    command: 'merge',
+    inputs: [{ name: 'zfc', text: 'regularity: axiom regularity\n' }],
+    policy: 'exclusive: regularity anti-foundation\n',
+  });
+  assert.equal(defined.ok, false);
+  assert.match(defined.error, /defines the policy word `exclusive`/u);
 });
 
 test('paradoxes and undecidable goals return explicit values', () => {
   const liar = [
-    'liar-a:',
-    '  and',
-    '    rule liar-a',
-    '    (liar: true liar) (not (liar: true liar))',
-    'liar-b:',
-    '  and',
-    '    rule liar-b',
-    '    (not (liar: true liar)) (liar: true liar)',
+    'liar-a: rule (liar: true liar) (not (liar: true liar))',
+    'liar-b: rule (not (liar: true liar)) (liar: true liar)',
     '',
   ].join('\n');
   assert.equal(kernel.run({ command: 'value', network: liar, goal: 'liar: true liar' }).value, 'neither');
   assert.equal(kernel.run({ command: 'value', network: `${liar}liar: true liar\n`, goal: 'liar: true liar' }).value, 'both');
   const bounded = kernel.run({
     command: 'prove',
-    network: 'succ:\n  and\n    rule succ\n    (nat $n) (nat (s $n))\n(nat zero)\n',
+    network: 'succ: rule (nat $n) (nat (s $n))\n(nat zero)\n',
     goal: 'halts: machine halts',
     max_facts: 3,
     max_depth: 64,
@@ -80,25 +83,59 @@ test('paradoxes and undecidable goals return explicit values', () => {
   assert.equal(bounded.reason, 'resource-bound');
 });
 
-test('a name is defined once and every spelling of a conjunction reads alike', () => {
-  const spellings = [
-    'owl.DataRange:\n  and\n    rdfs.Class owl.DataRange\n    rdfs.subClassOf rdfs.Datatype\n',
-    'owl.DataRange: and ((rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype))\n',
-    'owl.DataRange: and (rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype)\n',
-    'owl.DataRange: (rdfs.Class owl.DataRange) and (rdfs.subClassOf rdfs.Datatype)\n',
+test('a definition and a description are different links, whatever their layout', () => {
+  const hash = (network) => kernel.run({ command: 'hash', network, mode: 'named' }).hash;
+  const alike = (spellings) => new Set(spellings.map(hash)).size;
+  // A definition is the link itself; where its two ends stand does not matter.
+  const definitions = [
+    'owl.DataRange: rdfs.Class owl.DataRange\n',
+    'owl.DataRange:\n  rdfs.Class owl.DataRange\n',
+    'owl.DataRange:\n  rdfs.Class\n  owl.DataRange\n',
+    '(owl.DataRange: rdfs.Class owl.DataRange)\n',
   ];
-  const hashes = spellings.map((network) => kernel.run({ command: 'hash', network, mode: 'named' }).hash);
-  assert.equal(new Set(hashes).size, 1);
-  const normal = kernel.run({ command: 'normalize', network: spellings[3] });
+  assert.equal(alike(definitions), 1);
+  // A description is a link from the name to one property of it.
+  const described = [
+    'owl.DataRange: rdfs.Class owl.DataRange\n  rdfs.subClassOf rdfs.Datatype\n',
+    'owl.DataRange: rdfs.Class owl.DataRange\nowl.DataRange\n  rdfs.subClassOf rdfs.Datatype\n',
+    'owl.DataRange: rdfs.Class owl.DataRange\nowl.DataRange (rdfs.subClassOf rdfs.Datatype)\n',
+    '(owl.DataRange: rdfs.Class owl.DataRange)\n(owl.DataRange (rdfs.subClassOf rdfs.Datatype))\n',
+  ];
+  assert.equal(alike(described), 1);
+  assert.notEqual(hash(described[0]), hash(definitions[0]));
+  const normal = kernel.run({ command: 'normalize', network: described[3] });
   assert.equal(normal.facts, 2);
-  assert.equal(normal.lino, spellings[0]);
+  assert.equal(normal.lino, described[0]);
+  // A definition of nothing, and a group whose colon was forgotten, are errors.
+  assert.match(kernel.run({ command: 'hash', network: 'owl.DataRange:\n' }).error, /defines `owl\.DataRange` as nothing/u);
+  const forgotten = kernel.run({ command: 'hash', network: 'square\n  and\n    rectangle square\n    rhombus square\n' });
+  assert.match(forgotten.error, /stands under `square:`, with the colon/u);
+  // `and` joins links a name cannot exist without; `or` defines a union type.
+  const conjunctions = [
+    'square:\n  and\n    rectangle square\n    rhombus square\n',
+    'square: and (rectangle square) (rhombus square)\n',
+    'square: (rectangle square) and (rhombus square)\n',
+  ];
+  assert.equal(alike(conjunctions), 1);
+  assert.equal(kernel.run({ command: 'normalize', network: conjunctions[2] }).lino, conjunctions[0]);
+  const unions = [
+    'shape:\n  or\n    circle shape\n    square shape\n',
+    'shape: or (circle shape) (square shape)\n',
+    'shape: (circle shape) or (square shape)\n',
+  ];
+  assert.equal(alike(unions), 1);
+  assert.equal(kernel.run({ command: 'normalize', network: unions[2] }).facts, 1);
+  assert.notEqual(hash(unions[0]), hash(unions[0].replace('or', 'and')));
+  // Every member of a group is a link: a keyword between plain names is refused.
+  assert.match(kernel.run({ command: 'hash', network: 'shape: circle or square\n' }).error, /puts `or` between plain names/u);
+  // Defining a name again on the next line reads as an error, and is one.
   const twice = kernel.run({
     command: 'lint',
     network: 'owl.DataRange: rdfs.Class owl.DataRange\nowl.DataRange: rdfs.subClassOf rdfs.Datatype\n',
   });
   assert.equal(twice.clean, false);
   assert.deepEqual(twice.redefinitions.map((r) => [r.id, r.count]), [['owl.DataRange', 2]]);
-  assert.equal(kernel.run({ command: 'lint', network: spellings[0] }).clean, true);
+  assert.equal(kernel.run({ command: 'lint', network: described[0] }).clean, true);
   assert.equal(kernel.run({ command: 'lint', network: loadSpecs([path.join(root, 'networks')]) }).clean, true);
 });
 
@@ -238,23 +275,27 @@ test('ontologies that were written apart merge and prove together', () => {
   const sources = ontologies();
   const merged = kernel.run({ command: 'merge', inputs: sources });
   assert.equal(merged.ok, true);
-  assert.equal(merged.facts, 187);
+  assert.equal(merged.facts, 179);
   assert.equal(merged.conflicts.length, 0);
   assert.equal(merged.imports.length, 6);
-  assert.match(merged.lino, /\n {4}\(wd\.Q42: wdt\.P31 wd\.Q5\) wikidata\n/u);
-  assert.match(merged.lino, /\n {4}\(sumo\.Hominid: sumo\.subclass sumo\.Primate\) sumo\n/u);
+  // An imported statement describes its subject, and its origin describes it.
+  assert.match(merged.lino, /\nwd\.Q42\n(?: {2,}.*\n)* {2}wdt\.P31 wd\.Q5\n {4}provenance wikidata\n/u);
+  assert.match(merged.lino, /\nsumo\.Hominid\n {2}sumo\.subclass sumo\.Primate\n {4}provenance sumo\n/u);
 
-  const proof = kernel.run({ command: 'prove', network: sources, goal: 'wd.Q42: rdf.type sumo.Entity' });
+  const proof = kernel.run({ command: 'prove', network: sources, goal: 'wd.Q42 (rdf.type sumo.Entity)' });
   assert.equal(proof.verdict, 'proven');
   assert.ok(proof.trace.length > 1);
-  const open = kernel.run({ command: 'prove', network: sources, goal: 'wd.Q42: rdf.type sumo.Human' });
+  const open = kernel.run({ command: 'prove', network: sources, goal: 'wd.Q42 (rdf.type sumo.Human)' });
   assert.equal(open.verdict, 'unknown');
   assert.equal(open.reason, 'not-derivable-within-axioms');
   // Without the alignment network the ontologies do not meet.
   const apart = kernel.run({
     command: 'prove',
     network: sources.filter((d) => d.name !== 'alignments.upper'),
-    goal: 'wd.Q42: rdf.type sumo.Entity',
+    goal: 'wd.Q42 (rdf.type sumo.Entity)',
   });
   assert.equal(apart.verdict, 'unknown');
+  // The same words as a definition ask another question: nobody defines `wd.Q42` so.
+  const defined = kernel.run({ command: 'prove', network: sources, goal: 'wd.Q42: rdf.type sumo.Entity' });
+  assert.equal(defined.verdict, 'unknown');
 });

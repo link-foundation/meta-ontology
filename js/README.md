@@ -25,7 +25,7 @@ kernel.run({
   command: 'merge',
   inputs: [
     { name: 'schema', file: 'schema.ttl', text: turtleText },
-    { name: 'mine', text: 'schema.Person: rdfs.subClassOf mine.Agent' },
+    { name: 'mine', text: 'schema.Person\n  rdfs.subClassOf mine.Agent\n' },
   ],
 });
 // { ok: true, lino: '...', facts: ..., conflicts: [], isolated: [], imports: [...] }

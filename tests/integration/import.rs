@@ -181,7 +181,7 @@ fn foreign_ontologies_merge_into_one_network_with_provenance() {
         "imported wikidata (wikidata): 13 links from 6 statements",
         "imported conceptnet (conceptnet): 5 links from 3 statements",
         "imported framenet.Abandonment (framenet): 21 links from 18 statements",
-        "merged 187 facts, 0 conflicts, 0 isolated",
+        "merged 179 facts, 0 conflicts, 0 isolated",
     ] {
         assert!(
             said.lines().any(|l| l == line),
@@ -191,32 +191,51 @@ fn foreign_ontologies_merge_into_one_network_with_provenance() {
     let merged = stdout(&out);
     assert_eq!(lint("merged", &merged).expect("parses"), []);
     for line in [
-        // A statement of each ontology, in the words of that ontology.
-        "    rdfs.subClassOf schema.Thing",
-        "sumo.Hominid: sumo.subclass sumo.Primate",
-        "    wdt.P31 wd.Q5",
-        "    cn.r/IsA cn.c/en/primate",
-        "    framenet.Inheritance framenet.frame/Intentionally_affect",
-        // Where each of them came from.
-        "    (schema.Person: rdfs.subClassOf schema.Thing) schema",
-        "    (dbo.Person: owl.equivalentClass wd.Q5) dbpedia",
-        "    (sumo.Hominid: sumo.subclass sumo.Primate) sumo",
-        "    (wd.Q42: wdt.P31 wd.Q5) wikidata",
-        "    (cn.c/en/human: cn.r/IsA cn.c/en/primate) conceptnet",
-        "    (framenet.frame/Abandonment: framenet.seeAlso framenet.frame/Quitting_a_place) framenet.Abandonment",
-        "    (wdt.P31: rdfs.subPropertyOf rdf.type) alignments.upper",
-        // A namespace two documents use is stated by both.
-        "    (wd: namespace 'http://www.wikidata.org/entity/') dbpedia",
-        "    (wd: namespace 'http://www.wikidata.org/entity/') wikidata",
+        // A statement of each ontology, in the words of that ontology,
+        // described under the name it is about.
+        "schema.Person",
+        "  rdfs.subClassOf schema.Thing",
+        "sumo.Hominid",
+        "  sumo.subclass sumo.Primate",
+        "  wdt.P31 wd.Q5",
+        "  cn.r/IsA cn.c/en/primate",
+        "  framenet.Inheritance framenet.frame/Intentionally_affect",
+        // Where each of them came from stands under the statement…
+        "    provenance schema",
+        "    provenance dbpedia",
+        "    provenance sumo",
+        "    provenance wikidata",
+        "    provenance conceptnet",
+        "    provenance framenet.Abandonment",
+        "    provenance alignments.upper",
+        // …also under one that is not a property of a single name.
+        "(kif.=> (sumo.instance ?PERSON sumo.Human) (sumo.instance ?PERSON sumo.Hominid))",
+        "  provenance sumo",
+        // A definition two documents state is stated once, and its
+        // provenance mentions the link itself, once for each of them.
+        "wd: namespace 'http://www.wikidata.org/entity/'",
+        "((wd: namespace 'http://www.wikidata.org/entity/')) (provenance dbpedia)",
+        "((wd: namespace 'http://www.wikidata.org/entity/')) (provenance wikidata)",
+        "((alignments.instance: rule (and ($x (rdf.type $c)) ($c (rdfs.subClassOf $d))) ($x (rdf.type $d)))) (provenance alignments.upper)",
     ] {
         assert!(merged.lines().any(|l| l == line), "missing `{line}`");
+    }
+    // A statement and where it came from stand together.
+    for block in [
+        "sumo.Hominid\n  sumo.subclass sumo.Primate\n    provenance sumo\n",
+        "wd.Q42\n  rdf.type wikibase.Item\n    provenance wikidata\n",
+        "  wdt.P31 wd.Q5\n    provenance wikidata\n",
+        "wdt.P31\n  rdfs.subPropertyOf rdf.type\n    provenance alignments.upper\n",
+        "  owl.equivalentClass wd.Q5\n    provenance dbpedia\n",
+    ] {
+        assert!(merged.contains(block), "missing:\n{block}");
     }
     assert_eq!(stdout(&kernel(&args)), merged, "the merge is deterministic");
 
     // The merged text is a network like any other.
     let file = write_temp("merged.lino", &merged);
     let file = file.to_str().expect("utf-8 path");
-    let out = kernel(&["prove", "wd.Q42: rdf.type sumo.Entity", "--network", file]);
+    let out = kernel(&["prove", "wd.Q42 (rdf.type sumo.Entity)", "--network", file]);
     assert_eq!(first_line(&stdout(&out)), "proven (derived)");
 }
 
@@ -240,20 +259,20 @@ fn a_statement_follows_across_ontologies_that_were_written_apart() {
         );
         verdict
     };
-    let proof = prove("wd.Q42: rdf.type sumo.Entity", &SOURCES);
+    let proof = prove("wd.Q42 (rdf.type sumo.Entity)", &SOURCES);
     assert_eq!(first_line(&proof), "proven (derived)");
     for step in [
-        "  wd.Q42: rdf.type wd.Q5 by alignments.sub-property from (wdt.P31: rdfs.subPropertyOf rdf.type) (wd.Q42: wdt.P31 wd.Q5)",
-        "  wd.Q5: rdfs.subClassOf dbo.Person by alignments.equivalent-class from (dbo.Person: owl.equivalentClass wd.Q5)",
-        "  owl.Thing: rdfs.subClassOf sumo.Entity by alignments.equivalent-class from (owl.Thing: owl.equivalentClass sumo.Entity)",
+        "  (wd.Q42 (rdf.type wd.Q5)) by alignments.sub-property from (wdt.P31 (rdfs.subPropertyOf rdf.type)) (wd.Q42 (wdt.P31 wd.Q5))",
+        "  (wd.Q5 (rdfs.subClassOf dbo.Person)) by alignments.equivalent-class from (dbo.Person (owl.equivalentClass wd.Q5))",
+        "  (owl.Thing (rdfs.subClassOf sumo.Entity)) by alignments.equivalent-class from (owl.Thing (owl.equivalentClass sumo.Entity))",
     ] {
         assert!(proof.lines().any(|l| l == step), "missing `{step}` in:\n{proof}");
     }
     for goal in [
-        "wd.Q42: rdf.type schema.Person",
-        "wd.Q42: rdf.type schema.Thing",
-        "sumo.Human: rdfs.subClassOf schema.Thing",
-        "framenet.frame/Abandonment: rdfs.subClassOf framenet.frame/Intentionally_affect",
+        "wd.Q42 (rdf.type schema.Person)",
+        "wd.Q42 (rdf.type schema.Thing)",
+        "sumo.Human (rdfs.subClassOf schema.Thing)",
+        "framenet.frame/Abandonment (rdfs.subClassOf framenet.frame/Intentionally_affect)",
     ] {
         assert_eq!(
             first_line(&prove(goal, &SOURCES)),
@@ -263,20 +282,26 @@ fn a_statement_follows_across_ontologies_that_were_written_apart() {
     }
     // What does not follow stays open, and says why.
     assert_eq!(
-        first_line(&prove("wd.Q42: rdf.type sumo.Human", &SOURCES)),
+        first_line(&prove("wd.Q42 (rdf.type sumo.Human)", &SOURCES)),
         "unknown (not-derivable-within-axioms)"
     );
     // Without the alignments the ontologies do not meet.
     let apart = &SOURCES[..SOURCES.len() - 1];
     assert_eq!(
-        first_line(&prove("wd.Q42: rdf.type sumo.Entity", apart)),
+        first_line(&prove("wd.Q42 (rdf.type sumo.Entity)", apart)),
         "unknown (not-derivable-within-axioms)"
     );
     // What Wikidata states is still there to be read.
-    let stated = prove("wd.Q42: wdt.P31 wd.Q5", apart);
+    let stated = prove("wd.Q42 (wdt.P31 wd.Q5)", apart);
     assert_eq!(
         stated.lines().collect::<Vec<_>>(),
-        ["proven (derived)", "  wd.Q42: wdt.P31 wd.Q5 is asserted"]
+        ["proven (derived)", "  (wd.Q42 (wdt.P31 wd.Q5)) is asserted"]
+    );
+    // A triple is a description of its subject, not the definition of it:
+    // written as a definition, the same words ask another question.
+    assert_eq!(
+        first_line(&prove("wd.Q42: wdt.P31 wd.Q5", apart)),
+        "unknown (not-derivable-within-axioms)"
     );
 }
 
@@ -292,7 +317,7 @@ fn names_come_from_the_iri_unless_the_caller_says_otherwise() {
     let out = kernel(&["import", file]);
     assert_eq!(
         stdout(&out),
-        "'http://example.org/vocab#a': 'http://example.org/vocab#knows' 'http://example.org/not-foaf/b'\n"
+        "'http://example.org/vocab#a'\n  'http://example.org/vocab#knows' 'http://example.org/not-foaf/b'\n"
     );
     // …and the import says how to shorten the names.
     assert!(
@@ -316,7 +341,7 @@ fn names_come_from_the_iri_unless_the_caller_says_otherwise() {
     ]);
     assert_eq!(
         stdout(&out),
-        "ex.a: ex.knows 'http://example.org/not-foaf/b'\nex: namespace 'http://example.org/vocab#'\n"
+        "ex.a\n  ex.knows 'http://example.org/not-foaf/b'\nex: namespace 'http://example.org/vocab#'\n"
     );
     assert!(stderr(&out).starts_with("imported mine (turtle): 2 links from 1 statements\n"));
 
@@ -325,7 +350,7 @@ fn names_come_from_the_iri_unless_the_caller_says_otherwise() {
     let out = kernel(&["import", file, "--declared-prefixes"]);
     assert_eq!(
         stdout(&out),
-        "ex.a: ex.knows 'http://example.org/not-foaf/b'\nex: namespace 'http://example.org/vocab#'\n"
+        "ex.a\n  ex.knows 'http://example.org/not-foaf/b'\nex: namespace 'http://example.org/vocab#'\n"
     );
 }
 
@@ -341,27 +366,27 @@ fn import_options_choose_the_namespace_the_labels_and_the_rules() {
         "upper",
     ]);
     assert!(out.status.success(), "{}", stderr(&out));
-    assert!(stdout(&out).contains("upper.Hominid: upper.subclass upper.Primate\n"));
+    assert!(stdout(&out).contains("upper.Hominid\n  upper.subclass upper.Primate\n"));
     assert!(stderr(&out).starts_with("imported merge (kif): "));
 
     // An implication is kept as it was written, and is a rule on request.
     let plain = stdout(&kernel(&["import", &fixture("sumo.kif")]));
     let written =
-        "((kif.=> (sumo.instance ?PERSON sumo.Human)) (sumo.instance ?PERSON sumo.Hominid))\n";
+        "(kif.=> (sumo.instance ?PERSON sumo.Human) (sumo.instance ?PERSON sumo.Hominid))\n";
     assert!(plain.contains(written));
     assert!(!plain.contains("rule "));
     let out = kernel(&["import", &fixture("sumo.kif"), "--rules"]);
     let ruled = stdout(&out);
     assert!(ruled.contains(written));
     assert!(ruled.contains(
-        "    ($PERSON: sumo.instance sumo.Human) ($PERSON: sumo.instance sumo.Hominid)\n"
+        ": rule ($PERSON (sumo.instance sumo.Human)) ($PERSON (sumo.instance sumo.Hominid))\n"
     ));
     assert!(stderr(&out).contains("implications that were also written as rules: 1"));
     let theory = write_temp("sumo.lino", &ruled);
-    let fact = write_temp("douglas.lino", "wd.Q42: sumo.instance sumo.Human\n");
+    let fact = write_temp("douglas.lino", "wd.Q42\n  sumo.instance sumo.Human\n");
     let out = kernel(&[
         "prove",
-        "wd.Q42: sumo.instance sumo.Hominid",
+        "wd.Q42 (sumo.instance sumo.Hominid)",
         "--network",
         theory.to_str().expect("utf-8 path"),
         fact.to_str().expect("utf-8 path"),
@@ -370,19 +395,19 @@ fn import_options_choose_the_namespace_the_labels_and_the_rules() {
 
     // Labels of one language out of the many a Wikidata item carries.
     let all = stdout(&kernel(&["import", &fixture("Q42.json")]));
-    assert!(all.contains("    rdfs.label (@en 'Douglas Adams')\n"));
-    assert!(all.contains("    rdfs.label (@ru 'Дуглас Адамс')\n"));
+    assert!(all.contains("  rdfs.label (@en 'Douglas Adams')\n"));
+    assert!(all.contains("  rdfs.label (@ru 'Дуглас Адамс')\n"));
     let russian = stdout(&kernel(&[
         "import",
         &fixture("Q42.json"),
         "--language",
         "ru",
     ]));
-    assert!(russian.contains("    rdfs.label (@ru 'Дуглас Адамс')\n"));
+    assert!(russian.contains("  rdfs.label (@ru 'Дуглас Адамс')\n"));
     assert!(!russian.contains("@en"));
 
     // Text that is not one line is kept whole.
-    assert!(plain.contains("(sumo.documentation sumo.EnglishLanguage) (xsd.string ~1{"));
+    assert!(plain.contains("  sumo.documentation sumo.EnglishLanguage (xsd.string ~1{"));
     let net = Network::from_lino("sumo", &plain).expect("reads back");
     let duplets = net.duplets();
     let mut names = Vec::new();
