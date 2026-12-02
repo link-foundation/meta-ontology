@@ -9,8 +9,9 @@ kernel to another runtime: a port is correct when it passes
 build for the battery in `js/parity.mjs`.
 
 How the notation is spelled, and why, is argued in [`notation.md`](notation.md);
-what was imported and merged, and what it cost, is measured in
-[`popular-ontologies.md`](popular-ontologies.md).
+what was done wrong on the way, and what replaced it, is recorded in
+[`lessons.md`](lessons.md); what was imported and merged, and what it cost,
+is measured in [`popular-ontologies.md`](popular-ontologies.md).
 
 ## 1. Frozen surface
 
@@ -59,60 +60,110 @@ Duplet  ::= { id: Term, source: Term, target: Term }
 - `id: v` denotes the point `(id: v v)`; `id: a b c` denotes
   `(id: a (b c))` (source, then the rest as one left-nested target).
 - An **anonymous** duplet is a pair whose id *is* its own structure: the
-  pair `(a b)` is stored as `((a b): a b)`. Indentation under a statement
-  that is not a definition produces such pairs (`(parent child)`), and so do
-  premises such as `(in $x $y)`. They are indexed by head;
+  pair `(a b)` is stored as `((a b): a b)`. A **description** is such a
+  pair, from the described link to what is said of it (`(x (p o))`, §3), and
+  so are facts such as `(in a b)`. They are indexed by head and by property;
   `Duplet::is_anonymous` identifies them.
-- The **typing idiom** is a self-loop: `x: t x`. `types_of(x)` returns every
-  `t` so declared, giving multiple inheritance without any special facts.
+- The **typing idiom** is a self-loop: `x: t x`. `types_of(x)` returns the
+  `t` of that definition and the `u` of every description `(x (u x))`, which
+  is how an additional parent is written under the link; that is multiple
+  inheritance without any special facts.
 
 ## 3. Notation
 
 The kernel reads and writes Links Notation through the `links-notation`
-crate (0.32). `notation.rs` adds four conventions on top of the parser.
+crate (0.32). `notation.rs` adds the conventions below on top of the parser.
 
-**One definition per name.** A name is the set of duplets carrying it, so
-one name may hold several statements. In source text they are written as
-*one* definition whose members are listed under the conjunction word of the
-foundation:
+**A text says two different things about a name**, and the reader keeps
+them apart:
+
+| | what it is | how it is written | what is stored |
+|-|------------|-------------------|----------------|
+| **definition** | the link itself: what the name cannot exist without | `name: source target`, once | the duplet `(name: source target)` |
+| **description** | a property of the link, which can be added or taken away | indented under the definition, or under the bare name | an anonymous link from the name, `(name (property value))` |
 
 ```lino
-owl.DataRange:
-  and
-    rdfs.Class owl.DataRange
-    rdfs.subClassOf rdfs.Datatype
+owl.DataRange: rdfs.Class owl.DataRange
+  rdfs.subClassOf rdfs.Datatype
 ```
 
-This is the default spelling, and the one the writer (`to_lino`,
-`write_definitions`) produces. Three more spellings read as exactly the same
-links:
+stores the definition `(owl.DataRange: rdfs.Class owl.DataRange)` and the
+description `(owl.DataRange (rdfs.subClassOf rdfs.Datatype))`. It does not
+store a second link named `owl.DataRange`.
+
+**Definition.** `x: a b`, `x:` with `a b` indented under it, and `(x: a b)`
+are the same link. `x:` with nothing after it is an error. A definition may
+carry its content: a rule is `r: rule premises conclusions`, a theorem
+`t: theorem premises conclusions`, a pattern type `p: pattern shape` (§5, §8).
+
+**Description.** These three layouts store the same anonymous link:
+
+| layout | text |
+|--------|------|
+| under the definition (default) | `x: a b` and, indented, `p o` |
+| under the bare name | `x` and, indented, `p o` |
+| on one line | `x (p o)` |
+
+A bare name on a line of its own asserts nothing; it is the place to indent
+descriptions under, which is how one file describes a name that another file
+defines. A description is a link, so it can be described in turn: a line
+indented under `p o` stores `((x (p o)) (q r))`. A triple from another
+ontology is a description of its subject (§11).
+
+**Several parents.** A second parent is a description, `child: parent-a
+child` with `parent-b child` indented under it, and the rule
+`described-parent-is-typing` (`networks/rules/typing.lino`) derives the
+typing, so `is-a`, `supertypes` and `prove` answer as for a definition.
+
+**Conjunction.** Only when a name cannot exist without *several* links is
+the definition a group under the conjunction word of the foundation:
+
+```lino
+square:
+  and
+    rectangle square
+    rhombus square
+```
+
+This stores one duplet per member and leaves no trace of `and`. Three more
+spellings read as exactly the same links and hash the same:
 
 | spelling | text |
 |----------|------|
-| duplet | `owl.DataRange: and ((rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype))` |
-| prefix | `owl.DataRange: and (rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype)` |
-| infix (triplet) | `owl.DataRange: (rdfs.Class owl.DataRange) and (rdfs.subClassOf rdfs.Datatype)` |
+| duplet | `square: and ((rectangle square) (rhombus square))` |
+| prefix | `square: and (rectangle square) (rhombus square)` |
+| infix (triplet) | `square: (rectangle square) and (rhombus square)` |
 
-Holding several statements *is* their conjunction, so `and` leaves no trace
-in the stored links: every spelling stores the two duplets
-`(owl.DataRange: rdfs.Class owl.DataRange)` and
-`(owl.DataRange: rdfs.subClassOf rdfs.Datatype)`, and all hash the same.
+In `networks/` the conjunction is used for the premises and conclusions of
+rules and theorems, and for nothing else; `data/` does not use it.
 
-**Alternatives.** The disjunction word (`or`) is written the same four ways
-but cannot be eliminated: `x: or (a x) (b x)` is stored as the single link
-`(x: or ((a x) (b x)))`, and the rules of `networks/rules/alternatives.lino`
-take it apart (an alternative is settled when the others are refuted).
-`and` and `or` nest in each other.
+**A union type is `or`.** The disjunction word is written the same four ways
+but cannot be eliminated: `shape: or (circle shape) (square shape)` is
+stored as the single link `(shape: or ((circle shape) (square shape)))`,
+which asserts neither alternative. The rules of
+`networks/rules/alternatives.lino` take it apart (an alternative is settled
+when the others are refuted). `and` and `or` nest in each other.
 
-**Errors are explicit.** A flat infix group that mixes the two words, a
-group with a member that is not a parenthesised link (`x: (a x) and b`) and
-a block with a single member are rejected. Everywhere else the two words are
-plain names: `and: type and` defines the name `and`.
+**Errors are explicit.** A slip must not silently become another network.
+Refused, each with a message that says what to write: `x:` with no body; a
+group under a bare name (the colon was forgotten); `and` or `or` between
+plain names (`shape: circle or square`); values after a group; a flat group
+that mixes the two words; a member that is not a parenthesised link; a group
+with a single member; a line indented with a tab. Everywhere else the two
+words are plain names: `and: connective and` defines the name `and`.
 
 **Repeating a definition is reported.** Two sibling statements with the same
-id (`x: a x` on one line, `x: b x` on the next) still read as the two links,
-so no existing text changes meaning, but `redefinitions` / `lint` report
-them and exit with status 2. No network in this repository contains one.
+id (`x: a x` on one line, `x: b x` on the next) still read as two links, so
+no existing text changes meaning, but `redefinitions` / `lint` report them
+and exit with status 2. No file in `networks/` or `data/` contains one
+(`kernel lint networks data`: `44 files, 0 names defined twice`), and a test
+fails when two files of one corpus define a name differently.
+
+**Writing.** `to_lino` and `write_definitions` produce the default layout: a
+definition on one line, its descriptions indented under it, a described name
+without a definition written bare, a description of a single word written
+as `(x p)`. A statement about a *link* (the provenance of a definition, §9)
+is a mention record, `((x: a b)) (p o)`.
 
 What the parser itself accepts was measured, not remembered
 (`experiments/lino_parser_limits.rs`, 29 cases):
@@ -127,7 +178,7 @@ What the parser itself accepts was measured, not remembered
   silently change shape, so `parse_document` rejects it with an error that
   names the line; `\r\n` line ends are normalised to `\n`.
 
-**Writing.** A name that is not a bare reference is quoted
+**Names in writing.** A name that is not a bare reference is quoted
 (`links_notation::quote_reference`); a name that no quoting can carry (the
 empty name, one holding a line break or another control character) is
 written as the versioned literal `~1{hex of its UTF-8}`. All three read back
@@ -157,24 +208,33 @@ order.
   of the pattern is ground, then unifies candidates. `query` joins a list of
   patterns through shared variables; `query_since` restricts one pattern to
   facts with `serial >= since` (the semi-naive delta).
-- **Pattern types.** `p: pattern p` plus a shape makes `p` a type whose
-  instances are the links matching the shape; `conforms(x, p)` checks it.
-  `is_a` and `supertypes` walk the typing closure.
-- **Rule shape (data).** A rule is one definition that lists its marker and
-  its shape:
+- **Pattern types.** `p: pattern shape` makes `p` a type whose instances
+  are the links matching the shape (`typing.instance: pattern ($x: $t $x)`);
+  `conforms(x, p)` checks it. `is_a` and `supertypes` walk the typing
+  closure.
+- **Rule shape (data).** A rule cannot exist without its premises and
+  conclusions, so they are its definition: one link, `kind premises
+  conclusions`.
 
   ```lino
-  rdfs9:
-    and
-      rule rdfs9
-      (($x: rdf.type $c) ($c: rdfs.subClassOf $d)) ($x: rdf.type $d)
+  rdfs9: rule (and ($c (rdfs.subClassOf $d)) ($s (rdf.type $c))) ($s (rdf.type $d))
   ```
 
-  The shape is `(premises) (conclusions)`. Several premises or conclusions
-  are a list; a premise may be negated with the negation word
-  (`(not p)`, read against the facts derived so far), may be a typing
-  premise `($x: $t $x)`, a mentioned link `($s: $p $o)` or an anonymous pair
-  `($p $x)`. Conclusions use the same shapes.
+  Several premises, or several conclusions, are a conjunction. A premise may
+  be negated with the negation word (`(not p)`, read against the facts
+  derived so far), and is a definition pattern `($x: $t $x)`, a description
+  pattern `($s ($p $o))` or any other anonymous pair `(in $x $y)`.
+  Conclusions use the same shapes. A long rule is written as a block, by
+  convention (the writer puts every definition on one line):
+
+  ```lino
+  alignments.sub-class:
+    rule
+    and
+      $c (rdfs.subClassOf $d)
+      $d (rdfs.subClassOf $e)
+    $c (rdfs.subClassOf $e)
+  ```
 - **Engine.** `derive` / `saturate` run semi-naive forward chaining: each
   round applies every rule to the delta, instantiates conclusions, drops
   terms deeper than `max-depth` (counted in `truncated`), stops at a fixed
@@ -215,19 +275,20 @@ their kinds are declared in `networks/kernel/foundation.lino`:
 | `role.value` | `evidence-for`, `evidence-against`, `evidence-both`, `evidence-none` | `true`, `false`, `both`, `neither` |
 | `role.verdict` | `verdict-for`, `verdict-against`, `verdict-both`, `verdict-none` | `proven`, `refuted`, `unknown`, `unknown` |
 
-A foundation is declared as one definition, and inherits with `extends`:
+A foundation is defined once; what it extends and what it binds describe
+it, so a binding can be added or overridden without touching the definition:
 
 ```lino
-closed-world:
-  and
-    foundation closed-world
-    extends core
-    evidence-none false
-    verdict-none refuted
+closed-world: foundation closed-world
+  extends core
+  evidence-none false
+  verdict-none refuted
 ```
 
-The registry follows `relative-meta-logic`'s `(foundation ...)` form:
-declarations of one name in several documents merge, `extends` inherits
+A binding is a description `role word` of the foundation's name; anything
+else written under a foundation is an error that names it. The registry
+follows `relative-meta-logic`'s `(foundation ...)` form: descriptions of one
+foundation in several documents merge, `extends` inherits
 (cycle-safe), and the binding closest to the selected foundation wins.
 Every binding reports where it comes from: `host-seed` (nothing in the data
 declares it), `links-defined` (declared in data, agreeing with the host
@@ -286,8 +347,10 @@ bounds) and `symbolic` (`&`, `|`, `~` for the notation and the negation).
   instances can only be read off a complete closure, so a bounded one
   answers `unknown` / `resource-bound`.
 - A statement may be stored as data and proved by name: `marked(word)`
-  collects every definition typed with `word`
-  (`t: theorem t` plus a shape), which is how `networks/theorems/self.lino`
+  collects every definition of the form `t: word premises conclusions`
+  (`every-type-is-a-term: theorem ($x: $t $x) ($t: $u $t)`; a link
+  `t: word t` only types `t` and carries no statement), which is how
+  `networks/theorems/self.lino`
   states eleven theorems about the ontology itself and `entails --marked
   theorem` proves them all.
 
@@ -295,16 +358,37 @@ bounds) and `symbolic` (`&`, `|`, `~` for the notation and the negation).
 
 `merge(inputs: [(context, Network)], policy) -> Merged`.
 
-1. Read `exclusive: a b` and `functional: p p` from the policy
-   (`Policy::from_network`; `networks/policies/merge.lino`).
-2. Walk the inputs in order. Facts that cannot stand together (the two
-   names of an `exclusive` pair asserted by different inputs, or two targets
-   for one source of a `functional` relation) are **isolated**, not dropped:
-   each is kept under a name scoped by its context
-   (`theories.zfc.zfc.regularity`, `a.capital`), and the records
-   `isolated: scoped-name context` and `conflict: left right` are added.
-3. Every kept fact gets `provenance: (fact) context`; a fact stated by two
-   inputs is stored once with two provenance records.
+1. Read the policy (`Policy::read`; `networks/policies/merge.lino`). A
+   policy *describes* the two policy words: a pair of names indented under
+   `exclusive`, a property indented under `functional`.
+
+   ```lino
+   exclusive
+     zfc.regularity afa.anti-foundation
+   functional
+     capital
+   ```
+
+   A policy written as a definition (`exclusive: a b`) defines the word and
+   states nothing, so it is refused instead of merging with no policy.
+2. Walk the inputs in order. Facts that cannot stand together (the
+   definitions of the two names of an `exclusive` pair stated by different
+   inputs, or two descriptions that give one link different values of a
+   `functional` property) are **isolated**, not dropped: each is kept under
+   a name scoped by its context (`theories.zfc.zfc.regularity`,
+   `a.capital`) and is described by `isolated context`; the side that met
+   it is also described by `conflict other-name`.
+3. Every kept fact is described by `provenance context`; a fact stated by
+   two inputs is stored once with two provenance records. The record of a
+   description is nested under it, the record of a definition is a mention
+   record:
+
+   ```lino
+   schema.Person
+     rdfs.subClassOf schema.Thing
+       provenance schema
+   ((zfc.pairing: axiom zfc.pairing)) (provenance zfc)
+   ```
 
 The output is deterministic (inputs in the given order, facts in insertion
 order) and the conflicts found do not depend on the order of the inputs.
@@ -318,7 +402,8 @@ value in each context.
 ## 10. Lexicons and rewriting
 
 - A lexicon is `base: lexicon base` plus entries `base.name: word name`.
-  Entry ids are namespaced by base so several lexicons coexist.
+  An entry is a definition: the entry *is* the link from the word to the
+  name. Entry ids are namespaced by base so several lexicons coexist.
 - `render(network, lexicon)` renames every name that has an entry to its
   word. A dotted name is rendered part by part (`role.value` is
   `роль.значение`), variables are left alone, and the words the foundation
@@ -343,15 +428,30 @@ Notation. An importer can only produce text; the kernel then reads that text
 like any other network, so a mistake in an importer cannot make the kernel
 prove something about links that were never written.
 
+A statement of a foreign ontology says something *about* its subject and
+does not say what the subject is, so every importer writes a **description**
+of the subject and never a definition (the only definitions an import
+contains are its namespace links):
+
+```lino
+schema.Person
+  rdf.type rdfs.Class
+  rdfs.subClassOf schema.Thing
+```
+
 | format | read by | statement → link |
 |--------|---------|------------------|
-| `ntriples`, `nquads`, `turtle` | `turtle.rs` | `s p o` → `s: p o` |
+| `ntriples`, `nquads`, `turtle` | `turtle.rs` | `s p o` → the description `(s (p o))` |
 | `rdfxml` | `rdfxml.rs`, `xml.rs` | the same triples |
 | `jsonld` | `jsonld.rs` | the same triples (inline contexts only) |
-| `kif` | `kif.rs` | `(subclass Human Hominid)` → `sumo.Human: sumo.subclass sumo.Hominid`; more arguments are curried; formulas are anonymous `kif.=>` links |
-| `wikidata` | `wikidata.rs` | truthy claims, `wd.Q42: wdt.P31 wd.Q5` |
-| `conceptnet` | `conceptnet.rs` | `cn.c/en/cat: cn.r/IsA cn.c/en/animal` |
+| `kif` | `kif.rs` | `(subclass Human Hominid)` → `sumo.Human` described by `sumo.subclass sumo.Hominid`; more arguments are curried; formulas are anonymous `kif.=>` links |
+| `wikidata` | `wikidata.rs` | truthy claims: `wd.Q42` described by `wdt.P31 wd.Q5` |
+| `conceptnet` | `conceptnet.rs` | `cn.c/en/human` described by `cn.r/IsA cn.c/en/primate` |
 | `framenet` | `framenet.rs` | frames, frame elements, lexical units, frame relations, semantic types |
+
+Descriptions of one subject from any number of documents accumulate under
+its name, and a rule over imported data matches a description,
+`($s (rdfs.subClassOf $o))`.
 
 - **Names.** An IRI becomes `prefix.local`. The prefix of a namespace is
   what the caller asked for, else the built-in table of well-known
@@ -408,7 +508,7 @@ case every-type-is-defined
 - An answer is text and is compared with the expected text. A query that
   fails answers `error: …`; notation the reader rejects answers `invalid`.
 
-The corpus has fourteen suites and seventy-three cases. It is discovered by
+The corpus has fourteen suites, seventy-six cases and 552 checks. It is discovered by
 listing the directory, so adding a suite needs no code change in any host.
 
 ## 13. JSON API
@@ -515,8 +615,9 @@ check and the pack check on every push.
 
 ## 15. Porting checklist
 
-1. Implement §2–§6 exactly (left nesting, the typing idiom, the four
-   spellings of a definition, bounds, refinement, sha256 of sorted colours).
+1. Implement §2–§6 exactly (left nesting, the typing idiom, definition and
+   description, the four spellings of a group, the refused texts, bounds,
+   refinement, sha256 of sorted colours).
 2. Implement §7–§8: the twenty-three roles, the registry rules, the four
    evidence states, and `unknown` on every bounded derivation.
 3. Implement §9–§10 as libraries over the kernel.
