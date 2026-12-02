@@ -1,8 +1,6 @@
-es:
-  and
-    lexicon es
-    label Spanish
-    coverage full
+es: lexicon es
+  label Spanish
+  coverage full
 es.i: yo i
 es.you: tú you
 es.someone: alguien someone

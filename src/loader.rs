@@ -7,22 +7,32 @@
 //! Two spellings are read, and a file may mix them:
 //!
 //! - **statements**, the spelling the kernel networks use and the one
-//!   `data/` is written in: a name is defined once and its statements are
-//!   the members of that definition,
+//!   `data/` is written in. A name has one *definition*, the link it does
+//!   not exist without, and any number of *descriptions*, the lines
+//!   indented under it:
 //!
 //!   ```text
-//!   thing:
-//!     and
-//!       concept thing
-//!       label Thing
-//!       definition thing is something or someone
-//!       mapping schema.Thing
-//!       defines concept
+//!   thing: concept thing
+//!     label Thing
+//!     definition thing is something or someone
+//!     mapping schema.Thing
 //!   ru: lexicon ru
+//!     label Russian
 //!   ru.i: я i
 //!   github: allowlist proper noun GitHub
 //!   ```
 //!
+//!   A file that is not the one defining a name describes it under the
+//!   bare name, which asserts nothing by itself:
+//!
+//!   ```text
+//!   thing
+//!     owner link_foundation
+//!     defines concept
+//!   ```
+//!
+//!   The field `definition` holds a definition *in words*, for a reader;
+//!   the definition the kernel checks is the link `thing: concept thing`.
 //!   These are read by the kernel's own reader ([`crate::kernel::notation`]),
 //!   so the dictionary is also a network the kernel can be asked about;
 //! - **records**, the parenthesised spelling the dictionary was first
@@ -147,13 +157,22 @@ fn absorb_file(
 
     let foundation = Foundation::core();
     let mut search_from = 0;
+    let mut statement = 1;
     for link in links {
-        if let LiNo::Link { id: Some(name), .. } = &link {
+        if let Some(name) = bare_name(&link) {
+            // A name alone at the margin asserts nothing: what is indented
+            // under it describes it.
+            statement = described_line(&text, name, search_from);
+            continue;
+        }
+        if let Some(name) = stated_name(&link) {
             let duplets =
                 statements_of(&link, &foundation).map_err(|e| parse_error(e.to_string()))?;
-            let source_line = statement_line(&text, name, &mut search_from);
-            let at = (source_uri.as_ref(), source_line);
-            absorb_statement(name, &duplets, ontology, exponents, at);
+            if is_statement(&link) {
+                statement = statement_line(&text, &name, &mut search_from);
+            }
+            let at = (source_uri.as_ref(), statement);
+            absorb_statement(&name, &duplets, ontology, exponents, at);
             continue;
         }
         let link = flatten_group(link);
@@ -161,6 +180,36 @@ fn absorb_file(
         absorb_top_level(link, ontology, exponents, &source_uri, source_line);
     }
     Ok(())
+}
+
+/// The name a statement is about: the name a definition defines, or the
+/// name a description is indented under.
+///
+/// The parser returns an indented line as the pair of its parent and
+/// itself. The parent is a definition (`thing: concept thing`) or a name
+/// that stands alone on its line (`thing`); a record in parentheses,
+/// `(thing (label Thing))`, is neither and keeps its own reading.
+fn stated_name(node: &LiNo<String>) -> Option<String> {
+    match node {
+        LiNo::Link { id: Some(name), .. } => Some(name.clone()),
+        LiNo::Link { id: None, values } => match values.as_slice() {
+            [LiNo::Link { id: Some(name), .. }, _] => Some(name.clone()),
+            [parent, _] => bare_name(parent).map(str::to_owned),
+            _ => None,
+        },
+        LiNo::Ref(_) => None,
+    }
+}
+
+/// The name of a line that holds one name and nothing else.
+fn bare_name(node: &LiNo<String>) -> Option<&str> {
+    match node {
+        LiNo::Link { id: None, values } => match values.as_slice() {
+            [LiNo::Ref(name)] => Some(name),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 const fn is_statement(node: &LiNo<String>) -> bool {
@@ -173,23 +222,29 @@ fn starts_a_statement(line: &str) -> bool {
     !line.is_empty() && !line.starts_with(['(', ' ', '\t', '#'])
 }
 
-/// Fold one definition, `name: …`, into the ontology.
+/// Fold what one statement says about `name` into the ontology.
 ///
-/// `duplets` are the statements of the definition as the kernel reads them:
-/// one per member of an `and` block, each `(name: source target)`. A member
-/// is read as the words it is written with, the first being what it says:
+/// `duplets` are the links of the statement as the kernel reads them: the
+/// definition `(name: source target)`, or a description `(name property)`
+/// that was indented under the name. Each is read as the words it is
+/// written with, the first being what it says:
 ///
-/// | member | meaning |
-/// |--------|---------|
-/// | `concept name` | `name` is a concept, declared here |
+/// | line | meaning |
+/// |------|---------|
+/// | `name: concept name` | `name` is a concept, declared here |
 /// | `label …`, `origin …`, `category …`, `allolex …`, `alias …`, `definition …`, `id …` | fields of the concept |
 /// | `mapping external` (or `mapping external kind`) | a cross-ontology mapping, `~` unless a kind is given |
 /// | `owner …`, `classification …`, `tag …`, `lifecycle …` | governance |
 /// | `source_uri …`, `agent …`, `license …`, `review_state …` | provenance |
-/// | `allowlist reason…` | `name` is an allowed word, not a concept |
-/// | `lexicon name` | `name` is a language; `name.concept: form concept` is then an exponent |
+/// | `name: allowlist reason…` | `name` is an allowed word, not a concept |
+/// | `name: lexicon name` | `name` is a language; `name.concept: form concept` is then an exponent |
 /// | `schema_version n` (on `dataset`) | version of the catalog contract |
 /// | `kind other`, any other word | a relationship from `name` to `other` |
+///
+/// The first line of each kind is the definition, the link the name does
+/// not exist without; every other line is a description indented under it.
+/// A file written before that distinction, with all of them as members of
+/// one `and` block, reads the same.
 fn absorb_statement(
     name: &str,
     duplets: &[Duplet],
@@ -197,7 +252,8 @@ fn absorb_statement(
     exponents: &mut Vec<Exponent>,
     (source_uri, source_line): (&str, usize),
 ) {
-    let members: Vec<Vec<String>> = duplets.iter().map(member_words).collect();
+    let said: Vec<Term> = duplets.iter().map(said_of).collect();
+    let members: Vec<Vec<String>> = said.iter().map(term_words).collect();
     let says = |key: &str| {
         members
             .iter()
@@ -205,6 +261,11 @@ fn absorb_statement(
     };
     if says("lexicon") {
         ontology.languages.insert(name.to_string());
+        return;
+    }
+    if ontology.languages.contains(name) {
+        // What describes a language (its label, its coverage) is for the
+        // kernel network; the dictionary keeps only its words.
         return;
     }
     if let [duplet] = duplets {
@@ -221,7 +282,7 @@ fn absorb_statement(
 
     let declares = says("concept");
     let mut fields = Vec::new();
-    for (duplet, mut words) in duplets.iter().zip(members) {
+    for (said, mut words) in said.iter().zip(members) {
         let key = words.remove(0);
         match key.as_str() {
             "allowlist" => {
@@ -235,7 +296,8 @@ fn absorb_statement(
             "concept" if words == [name] => {}
             _ if is_field(&key) => fields.push((key, words)),
             _ => {
-                if let (Term::Name(kind), Term::Name(to)) = (&duplet.source, &duplet.target) {
+                let Term::Pair(kind, to) = said else { continue };
+                if let (Term::Name(kind), Term::Name(to)) = (&**kind, &**to) {
                     if kind != to {
                         ontology.relationships.push(Relationship {
                             from: relation_identity(name),
@@ -263,18 +325,31 @@ fn absorb_statement(
     }
 }
 
+/// What a link says about the name it is read for: the `source target` of
+/// its definition, or the property of a description `(name property)`.
+fn said_of(duplet: &Duplet) -> Term {
+    if duplet.is_anonymous() {
+        duplet.target.clone()
+    } else {
+        Term::pair(duplet.source.clone(), duplet.target.clone())
+    }
+}
+
 /// The language and concept of a lexicon entry, `ru.i: я i`.
 ///
 /// It is one only when `ru` has been declared a language (`ru: lexicon ru`),
 /// the same condition under which the kernel reads it as a lexicon entry.
 fn exponent_of(name: &str, duplet: &Duplet, ontology: &Ontology) -> Option<(String, String)> {
+    if duplet.is_anonymous() {
+        return None;
+    }
     let (language, concept) = name.split_once('.')?;
     let target = duplet.target.as_name()?;
     (target == concept && ontology.languages.contains(language))
         .then(|| (language.to_string(), concept.to_string()))
 }
 
-/// The words of a member, in the order they are written.
+/// The words of a mentioned link, in the order they are written.
 fn member_words(duplet: &Duplet) -> Vec<String> {
     let mut words = term_words(&duplet.source);
     words.extend(term_words(&duplet.target));
@@ -694,6 +769,16 @@ fn source_line(text: &str, node: &LiNo<String>, search_from: &mut usize) -> usiz
     text[..offset].bytes().filter(|byte| *byte == b'\n').count() + 1
 }
 
+/// The line on which `name` stands alone at the margin, searching forward
+/// from the last definition; the line of that definition when it does not.
+fn described_line(text: &str, name: &str, search_from: usize) -> usize {
+    let before = text[..search_from].bytes().filter(|b| *b == b'\n').count();
+    text[search_from..]
+        .lines()
+        .position(|line| line == name)
+        .map_or(before.max(1), |at| before + at + 1)
+}
+
 /// The line on which the definition of `name` starts, searching forward.
 fn statement_line(text: &str, name: &str, search_from: &mut usize) -> usize {
     let mut offset = *search_from;
@@ -760,6 +845,73 @@ mod tests {
             .into_iter()
             .map(flatten_group)
             .collect()
+    }
+
+    fn loaded(text: &str) -> Ontology {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "meta-ontology-loader-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("statements.lino");
+        std::fs::write(&path, text).unwrap();
+        let mut ontology = Ontology::default();
+        load_file(&path, &mut ontology).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        ontology
+    }
+
+    #[test]
+    fn a_definition_and_its_descriptions_are_one_concept() {
+        let ontology = loaded(concat!(
+            "thing: concept thing\n",
+            "  label Thing\n",
+            "  definition thing is something or someone\n",
+            "  mapping schema.Thing\n",
+            "  defines concept\n",
+            "concept: concept concept\n",
+            "thing\n",
+            "  owner link_foundation\n",
+            "  tag foundational\n",
+            "ru: lexicon ru\n",
+            "  label Russian\n",
+            "ru.thing: вещь thing\n",
+            "github: allowlist proper noun GitHub\n",
+        ));
+        let names: Vec<&String> = ontology.concepts.keys().collect();
+        assert_eq!(names, ["concept", "thing"], "a language is not a concept");
+        let thing = &ontology.concepts["thing"];
+        assert_eq!(thing.label, "Thing");
+        assert_eq!(thing.definitions.len(), 1);
+        assert_eq!(thing.mappings[0].external, "schema.Thing");
+        assert_eq!(thing.governance.owners, ["link_foundation"]);
+        assert_eq!(thing.governance.tags, ["foundational"]);
+        assert_eq!(thing.exponents["ru"], "вещь");
+        // The concept is where its definition is, not where it is described.
+        assert_eq!(thing.provenance.source_line, 1);
+        let [relationship] = ontology.relationships.as_slice() else {
+            panic!("{:?}", ontology.relationships);
+        };
+        assert_eq!(relationship.kind, "defines");
+        assert_eq!(relationship.provenance.source_line, 1);
+        assert!(ontology.allowlist.contains("github"));
+        assert!(ontology.languages.contains("ru"));
+    }
+
+    #[test]
+    fn an_and_block_written_before_the_distinction_reads_the_same() {
+        let block = loaded("thing:\n  and\n    concept thing\n    label Thing\n    tag old\n");
+        let lines = loaded("thing: concept thing\n  label Thing\n  tag old\n");
+        assert_eq!(block.concepts["thing"].label, lines.concepts["thing"].label);
+        assert_eq!(
+            block.concepts["thing"].governance.tags,
+            lines.concepts["thing"].governance.tags
+        );
+        // A record in parentheses is still a record, not a description.
+        let record = loaded("(thing (label Thing))\n");
+        assert_eq!(record.concepts["thing"].label, "Thing");
     }
 
     #[test]

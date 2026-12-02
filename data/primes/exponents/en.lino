@@ -1,8 +1,6 @@
-en:
-  and
-    lexicon en
-    label English
-    coverage full
+en: lexicon en
+  label English
+  coverage full
 en.i: I i
 en.you: you you
 en.someone: someone someone

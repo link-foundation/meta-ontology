@@ -42,10 +42,7 @@ during: allowlist english preposition
 until: allowlist english preposition
 till: allowlist english preposition
 than: allowlist english conjunction
-that:
-  and
-    allowlist english pronoun conjunction
-    allowlist english pronoun
+that: allowlist english pronoun conjunction
 which: allowlist english pronoun
 who: allowlist english pronoun
 whom: allowlist english pronoun

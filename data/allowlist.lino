@@ -81,26 +81,11 @@ crate: allowlist rust term for package
 crates: allowlist rust term plural
 crates.io: allowlist proper noun Rust registry
 docs.rs: allowlist proper noun Rust documentation hosting
-tokio:
-  and
-    allowlist proper noun async runtime
-    allowlist proper noun crate name
-axum:
-  and
-    allowlist proper noun web framework
-    allowlist proper noun crate name
-serde:
-  and
-    allowlist proper noun serialization framework
-    allowlist proper noun
-clap:
-  and
-    allowlist proper noun argument parser
-    allowlist proper noun crate name
-regex:
-  and
-    allowlist proper noun regular expression library
-    allowlist crate name
+tokio: allowlist proper noun async runtime crate name
+axum: allowlist proper noun web framework crate name
+serde: allowlist proper noun serialization framework
+clap: allowlist proper noun argument parser crate name
+regex: allowlist proper noun regular expression library crate name
 petgraph: allowlist proper noun graph library
 react: allowlist proper noun React library
 vite: allowlist proper noun Vite build tool
@@ -184,10 +169,7 @@ hypernymy: allowlist linguistic technical term
 lemma: allowlist linguistic technical term
 lemmas: allowlist linguistic technical term plural
 lemmatisation: allowlist linguistic technical term
-lemmatised:
-  and
-    allowlist linguistic technical term past
-    allowlist linguistic technical term
+lemmatised: allowlist linguistic technical term past
 lemmatiser: allowlist linguistic technical term
 axiomatised: allowlist rare past tense
 tokenizer: allowlist programming term
@@ -240,10 +222,7 @@ doublet: allowlist lino term
 doublets: allowlist lino term plural
 triplet: allowlist lino term
 triplets: allowlist lino term plural
-enum:
-  and
-    allowlist rust term
-    allowlist data type
+enum: allowlist rust term data type
 struct: allowlist rust term
 mod: allowlist rust keyword abbreviation
 trait: allowlist rust term

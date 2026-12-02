@@ -1,8 +1,6 @@
-ru:
-  and
-    lexicon ru
-    label Russian
-    coverage full
+ru: lexicon ru
+  label Russian
+  coverage full
 ru.i: я i
 ru.you: ты you
 ru.someone: кто-то someone
