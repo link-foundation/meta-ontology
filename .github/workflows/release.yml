@@ -318,6 +318,9 @@ jobs:
       - name: Rust/JS parity
         run: node js/parity.mjs
 
+      - name: Pack the npm package and ask the packed kernel
+        run: node js/pack-check.mjs
+
   # === CODE COVERAGE ===
   # Generate and upload code coverage using cargo-llvm-cov
   coverage:

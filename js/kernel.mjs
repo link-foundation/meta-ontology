@@ -4,14 +4,18 @@
 // minimal pointer ABI, so this loader needs nothing but the WebAssembly
 // object: no binding generator, no npm dependencies.
 
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-/** Default location of the wasm artefact built by `npm run build`. */
-export const DEFAULT_WASM = path.join(
+/** The module as the published package carries it (copied by `npm pack`). */
+export const BUNDLED_WASM = path.join(here, 'kernel.wasm');
+
+/** Location of the wasm artefact built by `npm run build` in a checkout. */
+export const BUILT_WASM = path.join(
   here,
   '..',
   'target',
@@ -19,6 +23,12 @@ export const DEFAULT_WASM = path.join(
   'release',
   'meta_ontology_kernel_wasm.wasm',
 );
+
+/**
+ * Default module: the one a fresh build of the checkout produced when there
+ * is one, so that tests never run a stale copy; the bundled one otherwise.
+ */
+export const DEFAULT_WASM = existsSync(BUILT_WASM) ? BUILT_WASM : BUNDLED_WASM;
 
 const HEADER = 4;
 const encoder = new TextEncoder();
