@@ -43,6 +43,7 @@
 //! What is read about a name does not depend on the order of the files: a
 //! statement about a concept may come before the file that declares it.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use links_notation::{parse_lino_to_links, LiNo};
@@ -92,11 +93,8 @@ pub fn load_from_dir<P: AsRef<Path>>(dir: P) -> Result<Ontology, LoadError> {
         paths.push(path.to_path_buf());
     }
     paths.sort();
-    let mut exponents = Vec::new();
-    for path in paths {
-        absorb_file(&path, &mut ontology, &mut exponents)?;
-    }
-    attach_exponents(exponents, &mut ontology);
+    let sources = paths.iter().map(|path| read_source(path));
+    absorb_sources(&sources.collect::<Result<Vec<_>, _>>()?, &mut ontology)?;
     ontology.refresh_catalog_state();
     ontology.rebuild_network();
     Ok(ontology)
@@ -104,9 +102,7 @@ pub fn load_from_dir<P: AsRef<Path>>(dir: P) -> Result<Ontology, LoadError> {
 
 /// Load a single `.lino` file into the ontology.
 pub fn load_file(path: &Path, ontology: &mut Ontology) -> Result<(), LoadError> {
-    let mut exponents = Vec::new();
-    absorb_file(path, ontology, &mut exponents)?;
-    attach_exponents(exponents, ontology);
+    absorb_sources(&[read_source(path)?], ontology)?;
     ontology.refresh_catalog_state();
     ontology.rebuild_network();
     Ok(())
@@ -133,51 +129,118 @@ fn attach_exponents(exponents: Vec<Exponent>, ontology: &mut Ontology) {
     }
 }
 
-fn absorb_file(
-    path: &Path,
-    ontology: &mut Ontology,
-    exponents: &mut Vec<Exponent>,
-) -> Result<(), LoadError> {
-    let text = std::fs::read_to_string(path).map_err(|source| LoadError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    let source_uri = path.to_string_lossy();
-    let parse_error = |message: String| LoadError::Parse {
-        path: path.to_path_buf(),
-        message,
+/// A file as it was read: where it is, its text and its links.
+struct Source {
+    path: PathBuf,
+    text: String,
+    links: Vec<LiNo<String>>,
+}
+
+impl Source {
+    fn parse_error(&self, message: String) -> LoadError {
+        let path = self.path.clone();
+        LoadError::Parse { path, message }
+    }
+}
+
+fn read_source(path: &Path) -> Result<Source, LoadError> {
+    let path = path.to_path_buf();
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(source) => return Err(LoadError::Io { path, source }),
     };
-    let mut links = parse_lino_to_links(&text).map_err(|e| parse_error(format!("{e}")))?;
+    let mut source = Source {
+        path,
+        text,
+        links: Vec::new(),
+    };
+    let text = &source.text;
+    let mut links = parse_lino_to_links(text).map_err(|e| source.parse_error(format!("{e}")))?;
     if links.iter().any(is_statement) || text.lines().any(starts_a_statement) {
         // A document with statements goes through the kernel's reader, which
         // refuses what the parser would silently read as something else (a
         // definition indented with tabs).
-        links = parse_document(&source_uri, &text).map_err(|e| parse_error(e.to_string()))?;
+        links = parse_document(&source.path.to_string_lossy(), text)
+            .map_err(|e| source.parse_error(e.to_string()))?;
     }
+    source.links = links;
+    Ok(source)
+}
 
+/// Fold the files into the ontology, in the order given.
+///
+/// The languages are found first, in every file: what a line says depends
+/// on them (`ru.i: я i` is a word of `ru` only when `ru` is a language, and
+/// what describes a language is not a concept), and it must not depend on
+/// whether `ru: lexicon ru` is written above that line or below it.
+fn absorb_sources(sources: &[Source], ontology: &mut Ontology) -> Result<(), LoadError> {
     let foundation = Foundation::core();
+    for source in sources {
+        for link in source.links.iter().filter(|link| is_statement(link)) {
+            let Some(name) = stated_name(link) else {
+                continue;
+            };
+            let duplets =
+                statements_of(link, &foundation).map_err(|e| source.parse_error(e.to_string()))?;
+            let lexicon = [String::from("lexicon"), name.clone()];
+            if duplets.iter().any(|d| term_words(&said_of(d)) == lexicon) {
+                ontology.languages.insert(name);
+            }
+        }
+    }
+    let mut exponents = Vec::new();
+    let mut defined = BTreeSet::new();
+    for source in sources {
+        absorb_file(
+            source,
+            &foundation,
+            ontology,
+            (&mut exponents, &mut defined),
+        )?;
+    }
+    attach_exponents(exponents, ontology);
+    Ok(())
+}
+
+/// What is gathered while the files are read: the words the languages have
+/// for the concepts, and the names a definition declared a concept.
+type Gathered<'a> = (&'a mut Vec<Exponent>, &'a mut BTreeSet<String>);
+
+fn absorb_file(
+    source: &Source,
+    foundation: &Foundation,
+    ontology: &mut Ontology,
+    (exponents, defined): Gathered,
+) -> Result<(), LoadError> {
+    let text = &source.text;
+    let source_uri = source.path.to_string_lossy();
     let mut search_from = 0;
     let mut statement = 1;
-    for link in links {
-        if let Some(name) = bare_name(&link) {
+    for link in &source.links {
+        if let Some(name) = bare_name(link) {
             // A name alone at the margin asserts nothing: what is indented
             // under it describes it.
-            statement = described_line(&text, name, search_from);
+            statement = described_line(text, name, search_from);
             continue;
         }
-        if let Some(name) = stated_name(&link) {
+        if let Some(name) = stated_name(link) {
             let duplets =
-                statements_of(&link, &foundation).map_err(|e| parse_error(e.to_string()))?;
-            if is_statement(&link) {
-                statement = statement_line(&text, &name, &mut search_from);
+                statements_of(link, foundation).map_err(|e| source.parse_error(e.to_string()))?;
+            if is_statement(link) {
+                statement = statement_line(text, &name, &mut search_from);
             }
             let at = (source_uri.as_ref(), statement);
-            absorb_statement(&name, &duplets, ontology, exponents, at);
+            if absorb_statement(&name, &duplets, ontology, exponents, at) {
+                defined.insert(name);
+            }
             continue;
         }
-        let link = flatten_group(link);
-        let source_line = source_line(&text, &link, &mut search_from);
-        absorb_top_level(link, ontology, exponents, &source_uri, source_line);
+        let link = flatten_group(link.clone());
+        let at = (
+            source_uri.as_ref(),
+            source_line(text, &link, &mut search_from),
+        );
+        absorb_top_level(link, ontology, exponents, defined, at);
     }
     Ok(())
 }
@@ -245,13 +308,15 @@ fn starts_a_statement(line: &str) -> bool {
 /// not exist without; every other line is a description indented under it.
 /// A file written before that distinction, with all of them as members of
 /// one `and` block, reads the same.
+///
+/// The answer is whether the statement declared `name` a concept.
 fn absorb_statement(
     name: &str,
     duplets: &[Duplet],
     ontology: &mut Ontology,
     exponents: &mut Vec<Exponent>,
     (source_uri, source_line): (&str, usize),
-) {
+) -> bool {
     let said: Vec<Term> = duplets.iter().map(said_of).collect();
     let members: Vec<Vec<String>> = said.iter().map(term_words).collect();
     let says = |key: &str| {
@@ -259,14 +324,11 @@ fn absorb_statement(
             .iter()
             .any(|words| words.len() == 2 && words[0] == key && words[1] == name)
     };
-    if says("lexicon") {
-        ontology.languages.insert(name.to_string());
-        return;
-    }
     if ontology.languages.contains(name) {
-        // What describes a language (its label, its coverage) is for the
-        // kernel network; the dictionary keeps only its words.
-        return;
+        // A language was found before any line was read. What describes it
+        // (its label, its coverage) is for the kernel network; the
+        // dictionary keeps only its words.
+        return false;
     }
     if let [duplet] = duplets {
         if let Some((language, concept)) = exponent_of(name, duplet, ontology) {
@@ -276,7 +338,7 @@ fn absorb_statement(
                 concept,
                 form,
             });
-            return;
+            return false;
         }
     }
 
@@ -311,7 +373,7 @@ fn absorb_statement(
         }
     }
     if !declares && fields.is_empty() {
-        return;
+        return false;
     }
     let concept = ontology.concept_mut_or_insert(name, source_uri, source_line);
     if declares {
@@ -323,6 +385,7 @@ fn absorb_statement(
             absorb_field(concept, &key, words);
         }
     }
+    declares
 }
 
 /// What a link says about the name it is read for: the `source target` of
@@ -397,8 +460,8 @@ fn absorb_top_level(
     node: LiNo<String>,
     ontology: &mut Ontology,
     exponents: &mut Vec<Exponent>,
-    source_uri: &str,
-    source_line: usize,
+    defined: &BTreeSet<String>,
+    (source_uri, source_line): (&str, usize),
 ) {
     match node {
         LiNo::Ref(_) => {
@@ -443,7 +506,12 @@ fn absorb_top_level(
                     absorb_governance(&values, ontology, source_uri, source_line);
                 }
                 Some("language_label" | "coverage") | None => {} // metadata only for now
-                Some(_) => absorb_concept(values, ontology, source_uri, source_line),
+                Some(name) => {
+                    // A record declares its concept where it stands; written
+                    // for a name that has a definition, it describes it.
+                    let declares = !defined.contains(name);
+                    absorb_concept(values, ontology, (source_uri, source_line), declares);
+                }
             }
         }
     }
@@ -452,16 +520,18 @@ fn absorb_top_level(
 fn absorb_concept(
     values: Vec<LiNo<String>>,
     ontology: &mut Ontology,
-    source_uri: &str,
-    source_line: usize,
+    (source_uri, source_line): (&str, usize),
+    declares: bool,
 ) {
     let mut iter = values.into_iter();
     let Some(LiNo::Ref(name)) = iter.next() else {
         return;
     };
     let concept = ontology.concept_mut_or_insert(&name, source_uri, source_line);
-    concept.provenance.source_uri = source_uri.to_string();
-    concept.provenance.source_line = source_line;
+    if declares {
+        concept.provenance.source_uri = source_uri.to_string();
+        concept.provenance.source_line = source_line;
+    }
     for child in iter {
         if let LiNo::Link { values: kids, .. } = child {
             let key = first_ref(&kids).cloned().unwrap_or_default();
@@ -836,103 +906,5 @@ fn flatten_words(v: &LiNo<String>) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parse(text: &str) -> Vec<LiNo<String>> {
-        parse_lino_to_links(text)
-            .expect("fixture parses")
-            .into_iter()
-            .map(flatten_group)
-            .collect()
-    }
-
-    fn loaded(text: &str) -> Ontology {
-        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let dir = std::env::temp_dir().join(format!(
-            "meta-ontology-loader-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("statements.lino");
-        std::fs::write(&path, text).unwrap();
-        let mut ontology = Ontology::default();
-        load_file(&path, &mut ontology).unwrap();
-        std::fs::remove_dir_all(&dir).unwrap();
-        ontology
-    }
-
-    #[test]
-    fn a_definition_and_its_descriptions_are_one_concept() {
-        let ontology = loaded(concat!(
-            "thing: concept thing\n",
-            "  label Thing\n",
-            "  definition thing is something or someone\n",
-            "  mapping schema.Thing\n",
-            "  defines concept\n",
-            "concept: concept concept\n",
-            "thing\n",
-            "  owner link_foundation\n",
-            "  tag foundational\n",
-            "ru: lexicon ru\n",
-            "  label Russian\n",
-            "ru.thing: вещь thing\n",
-            "github: allowlist proper noun GitHub\n",
-        ));
-        let names: Vec<&String> = ontology.concepts.keys().collect();
-        assert_eq!(names, ["concept", "thing"], "a language is not a concept");
-        let thing = &ontology.concepts["thing"];
-        assert_eq!(thing.label, "Thing");
-        assert_eq!(thing.definitions.len(), 1);
-        assert_eq!(thing.mappings[0].external, "schema.Thing");
-        assert_eq!(thing.governance.owners, ["link_foundation"]);
-        assert_eq!(thing.governance.tags, ["foundational"]);
-        assert_eq!(thing.exponents["ru"], "вещь");
-        // The concept is where its definition is, not where it is described.
-        assert_eq!(thing.provenance.source_line, 1);
-        let [relationship] = ontology.relationships.as_slice() else {
-            panic!("{:?}", ontology.relationships);
-        };
-        assert_eq!(relationship.kind, "defines");
-        assert_eq!(relationship.provenance.source_line, 1);
-        assert!(ontology.allowlist.contains("github"));
-        assert!(ontology.languages.contains("ru"));
-    }
-
-    #[test]
-    fn an_and_block_written_before_the_distinction_reads_the_same() {
-        let block = loaded("thing:\n  and\n    concept thing\n    label Thing\n    tag old\n");
-        let lines = loaded("thing: concept thing\n  label Thing\n  tag old\n");
-        assert_eq!(block.concepts["thing"].label, lines.concepts["thing"].label);
-        assert_eq!(
-            block.concepts["thing"].governance.tags,
-            lines.concepts["thing"].governance.tags
-        );
-        // A record in parentheses is still a record, not a description.
-        let record = loaded("(thing (label Thing))\n");
-        assert_eq!(record.concepts["thing"].label, "Thing");
-    }
-
-    #[test]
-    fn multi_line_records_read_like_single_line_records() {
-        let single = parse("(link (label Link) (definition link is a connection))\n");
-        let multi = parse("(link\n  (label Link)\n  (definition link is a connection))\n");
-        assert_eq!(single, multi);
-        let single = parse("(governance thing (owner link_foundation) (tag foundational))\n");
-        let multi = parse("(governance thing\n  (owner link_foundation)\n  (tag foundational))\n");
-        assert_eq!(single, multi);
-    }
-
-    #[test]
-    fn single_line_shapes_are_left_alone() {
-        for text in [
-            "(mapping thing ~ owl_Thing)\n",
-            "(allowlist a (reason english article))\n",
-            "(dataset (schema_version 1))\n",
-        ] {
-            let raw = parse_lino_to_links(text).expect("fixture parses");
-            assert_eq!(parse(text), raw);
-        }
-    }
-}
+#[path = "loader_tests.rs"]
+mod tests;
