@@ -611,3 +611,20 @@ system: allowlist english noun
 unit: allowlist english noun
 universal: allowlist english adjective
 well: allowlist english adverb
+ambiguous: allowlist english adjective
+arithmetic: allowlist english noun
+back: allowlist english adverb
+chart: allowlist english noun
+converts: allowlist english common verb
+disk: allowlist english noun
+dumps: allowlist english noun plural
+exporter: allowlist english noun
+grammar: allowlist english noun
+grammars: allowlist english noun plural
+larger: allowlist english adjective comparative
+plain: allowlist english adjective
+prefixes: allowlist english noun plural
+replaced: allowlist english common verb past
+sentence: allowlist english noun
+six: allowlist english quantifier
+table: allowlist english noun

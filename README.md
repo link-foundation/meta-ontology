@@ -25,8 +25,17 @@ The ontology has two layers and one notation. See the vision in
   shipped, and the default itself can be redefined.
 - The ontology proves statements about itself: eleven theorems are stored
   as data and proven by the kernel.
-- Importers for nine published formats (`src/import/`), and a deterministic
-  merge that keeps where every link came from and isolates what conflicts.
+- Importers for nine published ontology formats and for plain text
+  (`src/import/`), an exporter that writes any network back as
+  `ntriples`, `nquads`, `turtle` or `jsonld` (so `kernel export` converts
+  between formats), a table of prefixes that is a network and can be
+  replaced, and a deterministic merge that keeps where every link came from, isolates what
+  conflicts and can run on disk for dumps larger than memory.
+- Parsing as rules: a chart parser written as six kernel rules
+  (`networks/grammar/parser.lino`) reads text imported with
+  `--format text` under a grammar that is data; English, Russian, Spanish
+  and arithmetic grammars are shipped, and an ambiguous sentence has one
+  parse per reading.
 - Lossless rewriting of every shipped network into Russian and Spanish.
 - A definition is one thing and what describes a name is another: a name
   is defined once, by the link it cannot exist without, and what describes
