@@ -1,0 +1,317 @@
+//! Terms and duplets: the only data shapes the frozen kernel knows about.
+//!
+//! A *duplet* is a link `(id: source target)`. Every concept, type, term,
+//! object, class, rule, axiom, label and provenance record in the kernel is a
+//! duplet; n-ary links are links of links (right-nested pairs), so no unary
+//! node ever exists. Names are symbolic and namespace-scoped (`owl.Class`),
+//! never sequential numbers.
+
+use std::fmt;
+
+/// A term is the thing a duplet position can hold.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Term {
+    /// A symbolic, namespace-scoped name such as `type` or `owl.Class`.
+    /// Names starting with `$` are pattern variables.
+    Name(String),
+    /// An anonymous nested link `(source target)` identified by its structure.
+    Pair(Box<Self>, Box<Self>),
+    /// A nested identified link `(id: source target)` that is *mentioned*
+    /// (for example inside a rule or a negation) rather than asserted.
+    Link(Box<Duplet>),
+}
+
+/// A duplet `(id: source target)`; the single primitive of the kernel.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Duplet {
+    /// The name of the link. Several duplets may share one name: a name is
+    /// the set of duplets carrying it (this is how multiple inheritance and
+    /// multi-valued labels work).
+    pub id: Term,
+    /// Source end.
+    pub source: Term,
+    /// Target end.
+    pub target: Term,
+}
+
+impl Term {
+    /// Build a symbolic name.
+    pub fn name(name: impl Into<String>) -> Self {
+        Self::Name(name.into())
+    }
+
+    /// Build an anonymous pair `(a b)`.
+    #[must_use]
+    pub fn pair(a: Self, b: Self) -> Self {
+        Self::Pair(Box::new(a), Box::new(b))
+    }
+
+    /// Build a mentioned link `(id: a b)`.
+    #[must_use]
+    pub fn link(id: Self, source: Self, target: Self) -> Self {
+        Self::Link(Box::new(Duplet { id, source, target }))
+    }
+
+    /// True for pattern variables (`$x`).
+    #[must_use]
+    pub fn is_variable(&self) -> bool {
+        matches!(self, Self::Name(n) if n.starts_with('$'))
+    }
+
+    /// True when the term contains no variables.
+    #[must_use]
+    pub fn is_ground(&self) -> bool {
+        match self {
+            Self::Name(_) => !self.is_variable(),
+            Self::Pair(a, b) => a.is_ground() && b.is_ground(),
+            Self::Link(d) => d.is_ground(),
+        }
+    }
+
+    /// The symbolic name when the term is one.
+    #[must_use]
+    pub fn as_name(&self) -> Option<&str> {
+        match self {
+            Self::Name(n) => Some(n),
+            _ => None,
+        }
+    }
+
+    /// View this term as a duplet: pairs become `((a b): a b)`, mentioned
+    /// links become themselves and names become points `(n: n n)`.
+    #[must_use]
+    pub fn to_duplet(&self) -> Duplet {
+        match self {
+            Self::Name(_) => Duplet {
+                id: self.clone(),
+                source: self.clone(),
+                target: self.clone(),
+            },
+            Self::Pair(a, b) => Duplet {
+                id: self.clone(),
+                source: (**a).clone(),
+                target: (**b).clone(),
+            },
+            Self::Link(d) => (**d).clone(),
+        }
+    }
+
+    /// Nesting depth (names have depth 0).
+    #[must_use]
+    pub fn depth(&self) -> usize {
+        match self {
+            Self::Name(_) => 0,
+            Self::Pair(a, b) => 1 + a.depth().max(b.depth()),
+            Self::Link(d) => 1 + d.depth(),
+        }
+    }
+
+    /// Rename every symbolic name using `f`; the structure is kept intact.
+    #[must_use]
+    pub fn map_names(&self, f: &dyn Fn(&str) -> String) -> Self {
+        match self {
+            Self::Name(n) => Self::Name(f(n)),
+            Self::Pair(a, b) => Self::pair(a.map_names(f), b.map_names(f)),
+            Self::Link(d) => Self::Link(Box::new(d.map_names(f))),
+        }
+    }
+
+    /// Collect every symbolic name mentioned in this term.
+    pub fn collect_names<'a>(&'a self, out: &mut Vec<&'a str>) {
+        match self {
+            Self::Name(n) => out.push(n),
+            Self::Pair(a, b) => {
+                a.collect_names(out);
+                b.collect_names(out);
+            }
+            Self::Link(d) => d.collect_names(out),
+        }
+    }
+
+    /// Flatten a right-nested pair list `(a (b (c d)))` into `[a, b, c, d]`.
+    #[must_use]
+    pub fn flatten_list(&self) -> Vec<&Self> {
+        let mut out = Vec::new();
+        let mut cur = self;
+        while let Self::Pair(a, b) = cur {
+            out.push(&**a);
+            cur = b;
+        }
+        out.push(cur);
+        out
+    }
+}
+
+impl Duplet {
+    /// Build a duplet.
+    #[must_use]
+    pub const fn new(id: Term, source: Term, target: Term) -> Self {
+        Self { id, source, target }
+    }
+
+    /// A point `(n: n n)`: the self-referential duplet of a name.
+    pub fn point(name: impl Into<String>) -> Self {
+        let t = Term::name(name);
+        Self::new(t.clone(), t.clone(), t)
+    }
+
+    /// True when no position contains a variable.
+    #[must_use]
+    pub fn is_ground(&self) -> bool {
+        self.id.is_ground() && self.source.is_ground() && self.target.is_ground()
+    }
+
+    /// Nesting depth of the deepest position.
+    #[must_use]
+    pub fn depth(&self) -> usize {
+        self.id
+            .depth()
+            .max(self.source.depth())
+            .max(self.target.depth())
+    }
+
+    /// Rename every symbolic name using `f`.
+    #[must_use]
+    pub fn map_names(&self, f: &dyn Fn(&str) -> String) -> Self {
+        Self::new(
+            self.id.map_names(f),
+            self.source.map_names(f),
+            self.target.map_names(f),
+        )
+    }
+
+    /// Collect every symbolic name mentioned in this duplet.
+    pub fn collect_names<'a>(&'a self, out: &mut Vec<&'a str>) {
+        self.id.collect_names(out);
+        self.source.collect_names(out);
+        self.target.collect_names(out);
+    }
+
+    /// True when the duplet is an anonymous top-level pair whose identity is
+    /// its own structure.
+    #[must_use]
+    pub fn is_anonymous(&self) -> bool {
+        matches!(&self.id, Term::Pair(a, b) if **a == self.source && **b == self.target)
+    }
+
+    /// Links Notation can only name duplets with symbolic ids, so a duplet
+    /// whose id is a compound term that is not its own structure is
+    /// normalised into the anonymous list `(id source target)`.
+    #[must_use]
+    pub fn normalized(self) -> Self {
+        match &self.id {
+            Term::Name(_) => self,
+            _ if self.is_anonymous() => self,
+            _ => Term::pair(self.id.clone(), Term::pair(self.source, self.target)).to_duplet(),
+        }
+    }
+
+    /// The duplet as a mentioned term.
+    #[must_use]
+    pub fn to_term(&self) -> Term {
+        if self.is_anonymous() {
+            self.id.clone()
+        } else {
+            Term::Link(Box::new(self.clone()))
+        }
+    }
+}
+
+/// Quote a name for Links Notation when it contains characters that would
+/// otherwise break the reference syntax.
+fn write_name(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
+    let needs_quotes = name.is_empty()
+        || name
+            .chars()
+            .any(|c| c.is_whitespace() || matches!(c, '(' | ')' | ':' | '\'' | '"'));
+    if !needs_quotes {
+        return f.write_str(name);
+    }
+    if name.contains('\'') {
+        write!(f, "\"{}\"", name.replace('"', "\\\""))
+    } else {
+        write!(f, "'{name}'")
+    }
+}
+
+impl fmt::Display for Term {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Name(n) => write_name(f, n),
+            Self::Pair(a, b) => write!(f, "({a} {b})"),
+            Self::Link(d) => write!(f, "({}: {} {})", d.id, d.source, d.target),
+        }
+    }
+}
+
+impl fmt::Display for Duplet {
+    /// Top-level, low-parentheses Links Notation: `id: source target`, or
+    /// `(source target)` for anonymous duplets.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_anonymous() {
+            write!(f, "({} {})", self.source, self.target)
+        } else {
+            write!(f, "{}: {} {}", self.id, self.source, self.target)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_round_trip_shapes() {
+        let d = Duplet::new(
+            Term::name("rule"),
+            Term::pair(
+                Term::name("a"),
+                Term::link(Term::name("x"), Term::name("y"), Term::name("x")),
+            ),
+            Term::name("b c"),
+        );
+        assert_eq!(d.to_string(), "rule: (a (x: y x)) 'b c'");
+        assert_eq!(Duplet::point("type").to_string(), "type: type type");
+        let anon = Term::pair(Term::name("a"), Term::name("b")).to_duplet();
+        assert!(anon.is_anonymous());
+        assert_eq!(anon.to_string(), "(a b)");
+    }
+
+    #[test]
+    fn variables_and_groundness() {
+        let v = Term::name("$x");
+        assert!(v.is_variable());
+        assert!(!v.is_ground());
+        let d = Duplet::new(v, Term::name("a"), Term::name("b"));
+        assert!(!d.is_ground());
+        assert!(Duplet::point("a").is_ground());
+    }
+
+    #[test]
+    fn compound_ids_are_normalised_to_lists() {
+        let d = Duplet::new(
+            Term::pair(Term::name("s"), Term::name("zero")),
+            Term::name("nat"),
+            Term::pair(Term::name("s"), Term::name("zero")),
+        )
+        .normalized();
+        assert!(d.is_anonymous());
+        assert_eq!(d.to_string(), "((s zero) (nat (s zero)))");
+        assert_eq!(Duplet::point("a").normalized(), Duplet::point("a"));
+    }
+
+    #[test]
+    fn flatten_and_depth() {
+        let list = Term::pair(
+            Term::name("a"),
+            Term::pair(Term::name("b"), Term::name("c")),
+        );
+        let items: Vec<String> = list
+            .flatten_list()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(items, ["a", "b", "c"]);
+        assert_eq!(list.depth(), 2);
+    }
+}

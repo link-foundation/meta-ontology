@@ -9,6 +9,7 @@
 
 pub mod catalog;
 pub mod ingestion;
+pub mod kernel;
 pub mod loader;
 pub mod ontology;
 pub mod words;

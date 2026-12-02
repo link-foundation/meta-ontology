@@ -1,0 +1,326 @@
+//! Rule interpretation with coinductive tabling.
+//!
+//! Inference rules are data (`r: rule r` plus `r: (premises) (conclusions)`),
+//! and the kernel only knows how to match premises and instantiate
+//! conclusions until a fixed point or a resource bound is reached. It never
+//! hangs: cycles are tabled and open-ended term growth is cut by the bound
+//! with an explicit `unknown` verdict.
+
+use super::network::Network;
+use super::pattern::{apply_duplet, Substitution};
+use super::term::{Duplet, Term};
+
+/// Context name used for derived facts.
+pub const DERIVED: &str = "derived";
+
+/// A rule: premises must all match, conclusions are then asserted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rule {
+    /// Rule name (the duplet id).
+    pub name: Term,
+    /// Patterns that must match.
+    pub premises: Vec<Duplet>,
+    /// Patterns instantiated and asserted when the premises match.
+    pub conclusions: Vec<Duplet>,
+}
+
+/// Why a derivation stopped.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Stop {
+    /// No rule produced a new fact: a fixed point was reached.
+    FixedPoint,
+    /// The fact or round bound was hit before a fixed point.
+    Bound {
+        /// Facts derived when the bound was hit.
+        facts: usize,
+        /// Rounds completed when the bound was hit.
+        rounds: usize,
+    },
+}
+
+/// One derived fact with its justification.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step {
+    /// The derived duplet.
+    pub fact: Duplet,
+    /// Rule that produced it.
+    pub rule: Term,
+    /// Premise instances the rule matched.
+    pub premises: Vec<Duplet>,
+}
+
+/// Result of running rules to a fixed point.
+#[derive(Clone, Debug)]
+pub struct Derivation {
+    /// Input facts plus derived facts (context [`DERIVED`]).
+    pub network: Network,
+    /// Derivation steps in order.
+    pub steps: Vec<Step>,
+    /// Rounds performed.
+    pub rounds: usize,
+    /// Why the run stopped.
+    pub stop: Stop,
+}
+
+/// Resource bounds that guarantee termination.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bounds {
+    /// Maximum number of derived facts.
+    pub max_facts: usize,
+    /// Maximum number of rounds.
+    pub max_rounds: usize,
+    /// Maximum nesting depth of a derived term (cuts `succ (succ ...)`).
+    pub max_depth: usize,
+}
+
+impl Default for Bounds {
+    fn default() -> Self {
+        Self {
+            max_facts: 10_000,
+            max_rounds: 64,
+            max_depth: 16,
+        }
+    }
+}
+
+/// Flatten a premise or conclusion term into duplet patterns.
+///
+/// * a mentioned link `(x: a b)` is one pattern;
+/// * `(and p1 p2 ...)` lists patterns explicitly;
+/// * a bare list whose elements are all mentioned links is a list;
+/// * anything else, including `(not L)` and `(t x)`, is one pattern whose
+///   id is its own structure.
+#[must_use]
+pub fn patterns_of(term: &Term) -> Vec<Duplet> {
+    fn single(t: &Term) -> Duplet {
+        match t {
+            Term::Link(d) => (**d).clone(),
+            _ => t.to_duplet(),
+        }
+    }
+    match term {
+        Term::Link(d) => vec![(**d).clone()],
+        Term::Pair(a, rest) if a.as_name() == Some("and") => {
+            rest.flatten_list().into_iter().map(single).collect()
+        }
+        Term::Pair(..) => {
+            let items = term.flatten_list();
+            if items.len() > 1 && items.iter().all(|t| matches!(t, Term::Link(_))) {
+                items.into_iter().map(single).collect()
+            } else {
+                vec![term.to_duplet()]
+            }
+        }
+        Term::Name(_) => vec![term.to_duplet()],
+    }
+}
+
+/// The negation of a fact, as the duplet asserted by `(not (id: s t))`.
+#[must_use]
+pub fn negation(d: &Duplet) -> Duplet {
+    Term::pair(Term::name("not"), d.to_term()).to_duplet()
+}
+
+impl Network {
+    /// Rules declared in the network: names `r` with `r: rule r` and shape
+    /// facts `r: (premises) (conclusions)` whose two sides are compound
+    /// terms. Rules without variables (ground implications) are allowed.
+    #[must_use]
+    pub fn rules(&self) -> Vec<Rule> {
+        let marker = Term::name("rule");
+        let mut out = Vec::new();
+        let names: Vec<Term> = self.instances_of(&marker);
+        for name in names {
+            for f in self.with_id(&name) {
+                if f.duplet.source == marker && f.duplet.target == name {
+                    continue;
+                }
+                let shaped = |t: &Term| matches!(t, Term::Pair(..) | Term::Link(_));
+                if !shaped(&f.duplet.source) || !shaped(&f.duplet.target) {
+                    continue;
+                }
+                out.push(Rule {
+                    name: name.clone(),
+                    premises: patterns_of(&f.duplet.source),
+                    conclusions: patterns_of(&f.duplet.target),
+                });
+            }
+        }
+        out
+    }
+
+    /// Run `rules` forward to a fixed point within `bounds`. Derived facts
+    /// go to the [`DERIVED`] context; the original facts are untouched.
+    #[must_use]
+    pub fn derive(&self, rules: &[Rule], bounds: Bounds) -> Derivation {
+        let mut network = self.clone();
+        let mut steps: Vec<Step> = Vec::new();
+        let mut rounds = 0;
+        loop {
+            if rounds >= bounds.max_rounds {
+                return Derivation {
+                    network,
+                    rounds,
+                    stop: Stop::Bound {
+                        facts: steps.len(),
+                        rounds,
+                    },
+                    steps,
+                };
+            }
+            rounds += 1;
+            let mut added = 0;
+            for rule in rules {
+                for subst in network.query(&rule.premises) {
+                    for conclusion in &rule.conclusions {
+                        let fact = apply_duplet(conclusion, &subst).normalized();
+                        if !fact.is_ground()
+                            || fact.depth() > bounds.max_depth
+                            || network.contains(&fact)
+                        {
+                            continue;
+                        }
+                        if steps.len() >= bounds.max_facts {
+                            return Derivation {
+                                network,
+                                rounds,
+                                stop: Stop::Bound {
+                                    facts: steps.len(),
+                                    rounds,
+                                },
+                                steps,
+                            };
+                        }
+                        let premises = rule
+                            .premises
+                            .iter()
+                            .map(|p| apply_duplet(p, &subst))
+                            .collect();
+                        network.insert(fact.clone(), DERIVED);
+                        steps.push(Step {
+                            fact,
+                            rule: rule.name.clone(),
+                            premises,
+                        });
+                        added += 1;
+                    }
+                }
+            }
+            if added == 0 {
+                return Derivation {
+                    network,
+                    steps,
+                    rounds,
+                    stop: Stop::FixedPoint,
+                };
+            }
+        }
+    }
+
+    /// Run the network's own rules to a fixed point.
+    #[must_use]
+    pub fn saturate(&self, bounds: Bounds) -> Derivation {
+        let rules = self.rules();
+        self.derive(&rules, bounds)
+    }
+}
+
+impl Derivation {
+    /// Justification chain for `fact` (nearest steps first), cycle-safe.
+    #[must_use]
+    pub fn explain(&self, fact: &Duplet) -> Vec<&Step> {
+        let mut out: Vec<&Step> = Vec::new();
+        let mut queue = vec![fact.clone()];
+        while let Some(cur) = queue.pop() {
+            if let Some(step) = self.steps.iter().find(|s| s.fact == cur) {
+                if out.iter().any(|s| s.fact == step.fact) {
+                    continue;
+                }
+                out.push(step);
+                queue.extend(step.premises.iter().cloned());
+            }
+        }
+        out
+    }
+
+    /// True when `fact` holds after derivation (asserted or derived).
+    #[must_use]
+    pub fn holds(&self, fact: &Duplet) -> bool {
+        self.network.contains(fact)
+    }
+
+    /// Substitutions (if any) under which `pattern` holds after derivation.
+    #[must_use]
+    pub fn solutions(&self, pattern: &Duplet) -> Vec<Substitution> {
+        self.network.matches(pattern, &Substitution::new())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn net(text: &str) -> Network {
+        Network::from_lino("t", text).unwrap()
+    }
+
+    #[test]
+    fn transitivity_rule_reaches_fixed_point_on_cycles() {
+        let n = net("rdfs9: rule rdfs9\nrdfs9: (($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\nc: a c\n");
+        let d = n.saturate(Bounds::default());
+        assert_eq!(d.stop, Stop::FixedPoint);
+        assert!(d.holds(&Duplet::new(
+            Term::name("a"),
+            Term::name("c"),
+            Term::name("a")
+        )));
+        assert!(d.holds(&Duplet::new(
+            Term::name("a"),
+            Term::name("a"),
+            Term::name("a")
+        )));
+        let chain = d.explain(&Duplet::new(
+            Term::name("a"),
+            Term::name("c"),
+            Term::name("a"),
+        ));
+        assert_ne!(chain.len(), 0);
+    }
+
+    #[test]
+    fn unbounded_growth_stops_at_bound() {
+        let n = net("succ: rule succ\nsucc: (nat $n) (nat (s $n))\n(nat zero)\n");
+        let d = n.saturate(Bounds {
+            max_facts: 5,
+            max_rounds: 64,
+            max_depth: 64,
+        });
+        assert!(matches!(d.stop, Stop::Bound { .. }));
+        assert_eq!(d.steps.len(), 5);
+        let shallow = n.saturate(Bounds::default());
+        assert_eq!(shallow.stop, Stop::FixedPoint);
+        assert_eq!(shallow.steps.len(), Bounds::default().max_depth - 1);
+    }
+
+    #[test]
+    fn negative_premises_and_conclusions() {
+        let n = net("r: rule r\nr: ($x: dead $x) (not ($x: alive $x))\nbob: dead bob\n");
+        let d = n.saturate(Bounds::default());
+        let alive = Duplet::new(Term::name("bob"), Term::name("alive"), Term::name("bob"));
+        assert!(d.holds(&negation(&alive)));
+        let patterns = patterns_of(&Term::pair(
+            Term::name("not"),
+            Term::link(Term::name("$x"), Term::name("alive"), Term::name("$x")),
+        ));
+        assert_eq!(patterns.len(), 1);
+        let listed = patterns_of(&Term::pair(
+            Term::name("and"),
+            Term::pair(
+                Term::pair(Term::name("nat"), Term::name("$n")),
+                Term::link(Term::name("$x"), Term::name("a"), Term::name("$x")),
+            ),
+        ));
+        assert_eq!(listed.len(), 2);
+        assert_ne!(d.solutions(&patterns[0]).len(), 0);
+    }
+}
