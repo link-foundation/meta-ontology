@@ -1,0 +1,289 @@
+//! The command line of `meta-ontology kernel`: its subcommands and the
+//! options several of them share.
+
+use std::path::PathBuf;
+
+use clap::{Args, Subcommand};
+
+/// The foundation a command reads and evaluates its networks under.
+///
+/// A foundation is the vocabulary the kernel recognises (`rule`, `not`,
+/// `and`, `or`, ...), its resource bounds and the words its verdicts are
+/// reported in. The default is `core`; another one is declared as links in
+/// a `.lino` file and selected by name.
+#[derive(Args, Debug, Clone, Default)]
+pub struct FoundationArgs {
+    /// Name of the foundation to use (default `core`).
+    #[arg(long, value_name = "NAME")]
+    pub foundation: Option<String>,
+    /// `.lino` files or directories declaring foundations.
+    #[arg(long = "foundations", value_name = "PATH", num_args = 1..)]
+    pub foundations: Vec<String>,
+}
+
+/// How the resources of foreign ontologies are named.
+///
+/// The name of an IRI depends on the IRI alone: a well-known namespace has
+/// one short name (`rdfs.`, `owl.`, `schema.`, `wd.`...), any other IRI
+/// keeps its full text. So one resource has one name in every file, however
+/// each file abbreviates it, and files merge on what they share.
+#[derive(Args, Debug, Clone, Default)]
+pub struct NamingArgs {
+    /// A `prefix=IRI` pair naming a namespace; it wins over the built-in
+    /// prefixes. May be repeated.
+    #[arg(long = "prefix", value_name = "PREFIX=IRI")]
+    pub prefixes: Vec<String>,
+    /// Also use the prefixes each file declares for itself (`@prefix`,
+    /// `xmlns:`, `@context`). Two files that give one prefix to two
+    /// namespaces are then refused.
+    #[arg(long = "declared-prefixes")]
+    pub declared_prefixes: bool,
+}
+
+/// Networks are given as files, directories, or `name=path` pairs.
+///
+/// A file becomes one context named after its stem, a directory becomes one
+/// context per file named after the relative path with dots
+/// (`theories/zfc.lino` is `theories.zfc`), and `name=path` overrides the
+/// context name of a file.
+///
+/// A file that is not Links Notation is imported first, its format told
+/// from its extension: `.nt`, `.nq`, `.ttl`, `.rdf`/`.owl`/`.xml`,
+/// `.jsonld`, `.kif`, `.json` (Wikidata entities or JSON-LD) and
+/// `.csv`/`.tsv` (`ConceptNet` assertions). `sumo=dir` reads every file of
+/// a directory into the one namespace `sumo`.
+#[derive(Args, Debug, Clone, Default)]
+pub struct NetworkArgs {
+    /// `.lino` files, directories or `name=path` pairs to load.
+    #[arg(long = "network", short = 'n', value_name = "PATH", num_args = 1..)]
+    pub networks: Vec<String>,
+    /// Print the JSON API response instead of a human rendering.
+    #[arg(long)]
+    pub json: bool,
+    #[command(flatten)]
+    pub foundation: FoundationArgs,
+    #[command(flatten)]
+    pub naming: NamingArgs,
+}
+
+/// Resource bounds for rule saturation (default 10000 facts, 64 rounds,
+/// depth 16).
+#[derive(Args, Debug, Clone, Copy, Default)]
+pub struct BoundsArgs {
+    /// Maximum number of derived facts.
+    #[arg(long = "max-facts")]
+    pub facts: Option<u64>,
+    /// Maximum number of rounds.
+    #[arg(long = "max-rounds")]
+    pub rounds: Option<u64>,
+    /// Maximum nesting depth of a derived term.
+    #[arg(long = "max-depth")]
+    pub depth: Option<u64>,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum KernelCmd {
+    /// Print kernel and API version.
+    Version,
+    /// Read a foreign ontology into Links Notation.
+    ///
+    /// One statement becomes one link: an RDF triple `s p o` is `s: p o`,
+    /// KIF `(subclass Human Hominid)` is `sumo.Human: sumo.subclass
+    /// sumo.Hominid`. The links go to stdout; what was read and what was
+    /// left out goes to stderr. Every other command takes foreign files
+    /// directly (`kernel merge schema.ttl sumo=Merge.kif`); this one is for
+    /// keeping the result and for the options.
+    Import {
+        /// File to read, or `-` for stdin (then give `--format`).
+        file: String,
+        /// Format, when the file name does not tell: ntriples, nquads,
+        /// turtle, rdfxml, jsonld, kif, wikidata, conceptnet or framenet.
+        #[arg(long, value_name = "FORMAT")]
+        format: Option<String>,
+        /// Name of the import: the context of its links and the scope of
+        /// its blank nodes (default: the file's stem).
+        #[arg(long, value_name = "NAME")]
+        context: Option<String>,
+        /// Prefix of names that have no namespace of their own, such as
+        /// KIF symbols (default: the context).
+        #[arg(long, value_name = "PREFIX")]
+        namespace: Option<String>,
+        /// Base IRI that relative IRIs are resolved against.
+        #[arg(long, value_name = "IRI")]
+        base: Option<String>,
+        #[command(flatten)]
+        naming: NamingArgs,
+        /// Keep labels in this language only (Wikidata); may be repeated.
+        #[arg(long = "language", value_name = "TAG")]
+        languages: Vec<String>,
+        /// Also read Horn implications as kernel rules (KIF).
+        #[arg(long)]
+        rules: bool,
+        /// Print the JSON API response instead of the links.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        foundation: FoundationArgs,
+    },
+    /// List the foreign formats `import` reads.
+    Formats,
+    /// Merge networks deterministically with a policy, keeping provenance.
+    ///
+    /// Foreign ontologies are imported first, so
+    /// `kernel merge schema.ttl sumo=Merge.kif wd=Q42.json` unifies them
+    /// into one network that remembers which link came from where.
+    Merge {
+        /// Input networks (files, directories or `name=path`), in order.
+        inputs: Vec<String>,
+        /// Policy network (`exclusive: a b`, `functional: p`).
+        #[arg(long, value_name = "PATH")]
+        policy: Option<PathBuf>,
+        /// Print the JSON API response instead of the merged `.lino`.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        foundation: FoundationArgs,
+        #[command(flatten)]
+        naming: NamingArgs,
+    },
+    /// Check that no name is defined twice among sibling statements.
+    ///
+    /// A name with several statements is written once, as an `and` block;
+    /// repeating `name:` on a following line reads as a mistake. Exit code 2
+    /// when a file defines a name twice.
+    Lint {
+        /// `.lino` files or directories to check.
+        paths: Vec<String>,
+        /// Print the JSON API response instead of one line per finding.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Report the active foundation: every role, its word and who defined it.
+    ///
+    /// The report is byte-identical across the Rust and JS runtimes.
+    Foundation {
+        /// Networks that may declare foundations of their own.
+        #[arg(long = "network", short = 'n', value_name = "PATH", num_args = 1..)]
+        networks: Vec<String>,
+        /// Print the foundation as a `.lino` declaration instead.
+        #[arg(long)]
+        lino: bool,
+        /// Print the JSON API response instead of the report.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        foundation: FoundationArgs,
+    },
+    /// Prove a goal from the network's axioms and rules.
+    ///
+    /// Exit code 2 when the verdict is not `proven` (refuted or unknown).
+    Prove {
+        /// Goal duplet, e.g. `a: c a` or `(in x y)`.
+        goal: String,
+        #[command(flatten)]
+        net: NetworkArgs,
+        #[command(flatten)]
+        bounds: BoundsArgs,
+    },
+    /// Prove a statement about every matching link of the network.
+    ///
+    /// The statement has the shape of a rule, `(premises) (conclusions)`:
+    /// whenever the premises match, the conclusions hold. Variables that
+    /// occur only in the conclusions are existential, so
+    /// `($x: $t $x) ($t: $u $t)` reads "every type in use is defined".
+    /// Exit code 2 when the verdict is not `proven`; the trace then lists
+    /// the counterexamples.
+    Entails {
+        /// Statement, e.g. `($x: $t $x) ($t: $u $t)`.
+        #[arg(required_unless_present = "marked")]
+        statement: Option<String>,
+        /// Check every statement stored as data under this marker word
+        /// (`t: theorem t` with a shape `t: (premises) (conclusions)`).
+        #[arg(long, value_name = "WORD", conflicts_with = "statement")]
+        marked: Option<String>,
+        /// Ask about the links as written: apply no rule.
+        #[arg(long)]
+        stated: bool,
+        /// List up to this many instances in the trace (default 8).
+        #[arg(long, value_name = "N")]
+        listed: Option<u64>,
+        #[command(flatten)]
+        net: NetworkArgs,
+        #[command(flatten)]
+        bounds: BoundsArgs,
+    },
+    /// Four-valued (Belnap) value of a goal, optionally within contexts.
+    Value {
+        /// Goal duplet.
+        goal: String,
+        /// Restrict evaluation to these contexts.
+        #[arg(long = "context", short = 'c', value_name = "NAME")]
+        contexts: Vec<String>,
+        #[command(flatten)]
+        net: NetworkArgs,
+        #[command(flatten)]
+        bounds: BoundsArgs,
+    },
+    /// Coinductive equivalence proof between two terms.
+    ///
+    /// Exit code 2 when the verdict is not `proven`.
+    Equivalent {
+        /// First term.
+        a: String,
+        /// Second term.
+        b: String,
+        /// `structural` (bisimulation) or `named` (names matter).
+        #[arg(long, default_value = "structural")]
+        mode: String,
+        #[command(flatten)]
+        net: NetworkArgs,
+    },
+    /// Content-addressed canonical hash of a network.
+    Hash {
+        /// `structural` or `named`.
+        #[arg(long, default_value = "structural")]
+        mode: String,
+        /// Also print the canonical serialisation.
+        #[arg(long)]
+        canonical: bool,
+        #[command(flatten)]
+        net: NetworkArgs,
+    },
+    /// Canonical serialisation (insertion order and sorted) of a network.
+    Normalize {
+        #[command(flatten)]
+        net: NetworkArgs,
+    },
+    /// Run the network's rules to a fixed point and print the result.
+    Derive {
+        #[command(flatten)]
+        net: NetworkArgs,
+        #[command(flatten)]
+        bounds: BoundsArgs,
+    },
+    /// Rewrite a network into another language base with a lexicon.
+    ///
+    /// Exit code 2 when the rewriting is not lossless or the lexicon does
+    /// not cover every name (`complete false`).
+    Render {
+        /// Lexicon base, e.g. `ru` or `es`.
+        #[arg(long)]
+        base: String,
+        /// Lexicon networks; defaults to the network itself.
+        #[arg(long = "lexicon", short = 'l', value_name = "PATH")]
+        lexicons: Vec<String>,
+        #[command(flatten)]
+        net: NetworkArgs,
+    },
+    /// Run `.lino` conformance suites against a base network.
+    ///
+    /// Exit code 1 when any check fails.
+    Conformance {
+        /// Suite files or directories.
+        suites: Vec<String>,
+        #[command(flatten)]
+        net: NetworkArgs,
+    },
+    /// Serve the JSON API: one request per stdin line, one response per line.
+    Api,
+}

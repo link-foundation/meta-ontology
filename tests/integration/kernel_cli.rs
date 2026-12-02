@@ -10,7 +10,7 @@ fn ensure_built() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_meta-ontology"))
 }
 
-fn kernel(args: &[&str]) -> Output {
+pub fn kernel(args: &[&str]) -> Output {
     Command::new(ensure_built())
         .arg("kernel")
         .args(args)
@@ -19,15 +19,15 @@ fn kernel(args: &[&str]) -> Output {
         .expect("run kernel command")
 }
 
-fn stdout(output: &Output) -> String {
+pub fn stdout(output: &Output) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-fn stderr(output: &Output) -> String {
+pub fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
-fn write_temp(name: &str, text: &str) -> PathBuf {
+pub fn write_temp(name: &str, text: &str) -> PathBuf {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join(name);
     std::fs::write(&path, text).expect("write temp lino");

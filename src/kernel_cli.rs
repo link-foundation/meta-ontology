@@ -1,232 +1,68 @@
 //! `meta-ontology kernel ...` subcommands.
 //!
-//! Every subcommand is a thin layer over the kernel's JSON API
-//! ([`meta_ontology::kernel::api::run_value`]): the CLI reads `.lino` files
-//! into a request, runs it, and prints either the raw JSON (`--json`) or a
-//! human rendering of the same response. Because the WASM build and the JS
-//! runner go through the same entry point, whatever the CLI prints can be
-//! checked against the other runtimes verbatim.
+//! Every subcommand is a thin layer over the kernel's JSON API as a host
+//! that also reads foreign formats serves it
+//! ([`meta_ontology::import::api::run_value`]): the CLI reads `.lino` files
+//! (and Turtle, RDF/XML, KIF, ... files, which are imported first) into a
+//! request, runs it, and prints either the raw JSON (`--json`) or a human
+//! rendering of the same response. Because the WASM build and the JS runner
+//! go through the same entry point, whatever the CLI prints can be checked
+//! against the other runtimes verbatim.
 
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use clap::{Args, Subcommand};
 use serde_json::{json, Value};
 
-use meta_ontology::kernel::api::run_value;
+use meta_ontology::import::api::run_value;
+use meta_ontology::import::{framenet, Format};
 
-/// The foundation a command reads and evaluates its networks under.
-///
-/// A foundation is the vocabulary the kernel recognises (`rule`, `not`,
-/// `and`, `or`, ...), its resource bounds and the words its verdicts are
-/// reported in. The default is `core`; another one is declared as links in
-/// a `.lino` file and selected by name.
-#[derive(Args, Debug, Clone, Default)]
-pub struct FoundationArgs {
-    /// Name of the foundation to use (default `core`).
-    #[arg(long, value_name = "NAME")]
-    pub foundation: Option<String>,
-    /// `.lino` files or directories declaring foundations.
-    #[arg(long = "foundations", value_name = "PATH", num_args = 1..)]
-    pub foundations: Vec<String>,
-}
+mod args;
 
-/// Networks are given as `.lino` files, directories, or `name=path` pairs.
-///
-/// A file becomes one context named after its stem, a directory becomes one
-/// context per file named after the relative path with dots
-/// (`theories/zfc.lino` is `theories.zfc`), and `name=path` overrides the
-/// context name of a file.
-#[derive(Args, Debug, Clone, Default)]
-pub struct NetworkArgs {
-    /// `.lino` files, directories or `name=path` pairs to load.
-    #[arg(long = "network", short = 'n', value_name = "PATH", num_args = 1..)]
-    pub networks: Vec<String>,
-    /// Print the JSON API response instead of a human rendering.
-    #[arg(long)]
-    pub json: bool,
-    #[command(flatten)]
-    pub foundation: FoundationArgs,
-}
-
-/// Resource bounds for rule saturation (default 10000 facts, 64 rounds,
-/// depth 16).
-#[derive(Args, Debug, Clone, Copy, Default)]
-pub struct BoundsArgs {
-    /// Maximum number of derived facts.
-    #[arg(long = "max-facts")]
-    pub facts: Option<u64>,
-    /// Maximum number of rounds.
-    #[arg(long = "max-rounds")]
-    pub rounds: Option<u64>,
-    /// Maximum nesting depth of a derived term.
-    #[arg(long = "max-depth")]
-    pub depth: Option<u64>,
-}
-
-#[derive(Subcommand, Debug)]
-pub enum KernelCmd {
-    /// Print kernel and API version.
-    Version,
-    /// Merge networks deterministically with a policy, keeping provenance.
-    Merge {
-        /// Input networks (files, directories or `name=path`), in order.
-        inputs: Vec<String>,
-        /// Policy network (`exclusive: a b`, `functional: p`).
-        #[arg(long, value_name = "PATH")]
-        policy: Option<PathBuf>,
-        /// Print the JSON API response instead of the merged `.lino`.
-        #[arg(long)]
-        json: bool,
-        #[command(flatten)]
-        foundation: FoundationArgs,
-    },
-    /// Check that no name is defined twice among sibling statements.
-    ///
-    /// A name with several statements is written once, as an `and` block;
-    /// repeating `name:` on a following line reads as a mistake. Exit code 2
-    /// when a file defines a name twice.
-    Lint {
-        /// `.lino` files or directories to check.
-        paths: Vec<String>,
-        /// Print the JSON API response instead of one line per finding.
-        #[arg(long)]
-        json: bool,
-    },
-    /// Report the active foundation: every role, its word and who defined it.
-    ///
-    /// The report is byte-identical across the Rust and JS runtimes.
-    Foundation {
-        /// Networks that may declare foundations of their own.
-        #[arg(long = "network", short = 'n', value_name = "PATH", num_args = 1..)]
-        networks: Vec<String>,
-        /// Print the foundation as a `.lino` declaration instead.
-        #[arg(long)]
-        lino: bool,
-        /// Print the JSON API response instead of the report.
-        #[arg(long)]
-        json: bool,
-        #[command(flatten)]
-        foundation: FoundationArgs,
-    },
-    /// Prove a goal from the network's axioms and rules.
-    ///
-    /// Exit code 2 when the verdict is not `proven` (refuted or unknown).
-    Prove {
-        /// Goal duplet, e.g. `a: c a` or `(in x y)`.
-        goal: String,
-        #[command(flatten)]
-        net: NetworkArgs,
-        #[command(flatten)]
-        bounds: BoundsArgs,
-    },
-    /// Prove a statement about every matching link of the network.
-    ///
-    /// The statement has the shape of a rule, `(premises) (conclusions)`:
-    /// whenever the premises match, the conclusions hold. Variables that
-    /// occur only in the conclusions are existential, so
-    /// `($x: $t $x) ($t: $u $t)` reads "every type in use is defined".
-    /// Exit code 2 when the verdict is not `proven`; the trace then lists
-    /// the counterexamples.
-    Entails {
-        /// Statement, e.g. `($x: $t $x) ($t: $u $t)`.
-        #[arg(required_unless_present = "marked")]
-        statement: Option<String>,
-        /// Check every statement stored as data under this marker word
-        /// (`t: theorem t` with a shape `t: (premises) (conclusions)`).
-        #[arg(long, value_name = "WORD", conflicts_with = "statement")]
-        marked: Option<String>,
-        /// Ask about the links as written: apply no rule.
-        #[arg(long)]
-        stated: bool,
-        /// List up to this many instances in the trace (default 8).
-        #[arg(long, value_name = "N")]
-        listed: Option<u64>,
-        #[command(flatten)]
-        net: NetworkArgs,
-        #[command(flatten)]
-        bounds: BoundsArgs,
-    },
-    /// Four-valued (Belnap) value of a goal, optionally within contexts.
-    Value {
-        /// Goal duplet.
-        goal: String,
-        /// Restrict evaluation to these contexts.
-        #[arg(long = "context", short = 'c', value_name = "NAME")]
-        contexts: Vec<String>,
-        #[command(flatten)]
-        net: NetworkArgs,
-        #[command(flatten)]
-        bounds: BoundsArgs,
-    },
-    /// Coinductive equivalence proof between two terms.
-    ///
-    /// Exit code 2 when the verdict is not `proven`.
-    Equivalent {
-        /// First term.
-        a: String,
-        /// Second term.
-        b: String,
-        /// `structural` (bisimulation) or `named` (names matter).
-        #[arg(long, default_value = "structural")]
-        mode: String,
-        #[command(flatten)]
-        net: NetworkArgs,
-    },
-    /// Content-addressed canonical hash of a network.
-    Hash {
-        /// `structural` or `named`.
-        #[arg(long, default_value = "structural")]
-        mode: String,
-        /// Also print the canonical serialisation.
-        #[arg(long)]
-        canonical: bool,
-        #[command(flatten)]
-        net: NetworkArgs,
-    },
-    /// Canonical serialisation (insertion order and sorted) of a network.
-    Normalize {
-        #[command(flatten)]
-        net: NetworkArgs,
-    },
-    /// Run the network's rules to a fixed point and print the result.
-    Derive {
-        #[command(flatten)]
-        net: NetworkArgs,
-        #[command(flatten)]
-        bounds: BoundsArgs,
-    },
-    /// Rewrite a network into another language base with a lexicon.
-    ///
-    /// Exit code 2 when the rewriting is not lossless or the lexicon does
-    /// not cover every name (`complete false`).
-    Render {
-        /// Lexicon base, e.g. `ru` or `es`.
-        #[arg(long)]
-        base: String,
-        /// Lexicon networks; defaults to the network itself.
-        #[arg(long = "lexicon", short = 'l', value_name = "PATH")]
-        lexicons: Vec<String>,
-        #[command(flatten)]
-        net: NetworkArgs,
-    },
-    /// Run `.lino` conformance suites against a base network.
-    ///
-    /// Exit code 1 when any check fails.
-    Conformance {
-        /// Suite files or directories.
-        suites: Vec<String>,
-        #[command(flatten)]
-        net: NetworkArgs,
-    },
-    /// Serve the JSON API: one request per stdin line, one response per line.
-    Api,
-}
+pub use args::KernelCmd;
+use args::{BoundsArgs, FoundationArgs, NamingArgs, NetworkArgs};
 
 fn fail(message: &str) -> ExitCode {
     eprintln!("error: {message}");
     ExitCode::from(1)
+}
+
+/// Extensions that are an ontology format and nothing else: files with
+/// them are read out of a directory beside its `.lino` files. (`.json`,
+/// `.csv` and `.tsv` are read when they are named, and so is `.xml`, except
+/// that the `FrameNet` documents of a directory are read: that database is
+/// published as one `.xml` file per frame.)
+const ONTOLOGY_EXTENSIONS: [&str; 7] = ["nt", "nq", "ttl", "rdf", "owl", "jsonld", "kif"];
+
+fn has_extension(path: &Path, extension: &str) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case(extension))
+}
+
+/// The files of `path` a network is read from: the file itself, or the
+/// `.lino` and foreign ontology files of the directory.
+fn network_files(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    if path.is_dir() {
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(path)
+            .map_err(|e| format!("{}: {e}", path.display()))?
+            .map(|e| e.map(|e| e.path()))
+            .collect::<Result<_, _>>()
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        entries.sort();
+        for entry in entries {
+            let known = entry.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+                e == "lino" || ONTOLOGY_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str())
+            });
+            if entry.is_dir() || known || has_extension(&entry, "xml") {
+                network_files(&entry, out)?;
+            }
+        }
+    } else {
+        out.push(path.to_path_buf());
+    }
+    Ok(())
 }
 
 fn lino_files(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
@@ -249,19 +85,24 @@ fn lino_files(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
 }
 
 /// Load `spec` (file, directory or `name=path`) into `{name, text}` entries.
+/// The entry of a foreign file also carries its `file` name, which is what
+/// asks for it to be imported.
 fn load_spec(spec: &str, out: &mut Vec<Value>) -> Result<(), String> {
     let (name, path) = match spec.split_once('=') {
         Some((n, p)) if !Path::new(spec).exists() => (Some(n), PathBuf::from(p)),
         _ => (None, PathBuf::from(spec)),
     };
     let mut files = Vec::new();
-    lino_files(&path, &mut files)?;
+    network_files(&path, &mut files)?;
     if files.is_empty() {
         return Err(format!("{}: no .lino files", path.display()));
     }
     for file in files {
         let text =
             std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        if path.is_dir() && has_extension(&file, "xml") && !framenet::looks_like(&text) {
+            continue;
+        }
         let context = match name {
             Some(n) if !path.is_dir() => n.to_owned(),
             _ if path.is_dir() => {
@@ -277,7 +118,19 @@ fn load_spec(spec: &str, out: &mut Vec<Value>) -> Result<(), String> {
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_default(),
         };
-        out.push(json!({ "name": context, "text": text }));
+        let file_name = file.file_name().map(|n| n.to_string_lossy().into_owned());
+        let foreign = file_name.filter(|n| Format::detect(n, &text).is_some());
+        // The text is moved, not copied: an ontology can be large.
+        let mut entry = json!({ "name": context });
+        entry["text"] = Value::String(text);
+        if let Some(file_name) = foreign {
+            entry["file"] = Value::String(file_name);
+            // The files of a named directory share one vocabulary.
+            if let Some(n) = name.filter(|_| path.is_dir()) {
+                entry["namespace"] = Value::String(n.to_owned());
+            }
+        }
+        out.push(entry);
     }
     Ok(())
 }
@@ -314,12 +167,31 @@ fn with_foundation(req: &mut Value, foundation: &FoundationArgs) -> Result<(), S
     Ok(())
 }
 
+/// Add the `prefixes` / `declared_prefixes` fields a command was given.
+fn with_naming(req: &mut Value, naming: &NamingArgs) -> Result<(), String> {
+    let mut prefixes = serde_json::Map::new();
+    for pair in &naming.prefixes {
+        let Some((prefix, namespace)) = pair.split_once('=') else {
+            return Err(format!("`--prefix {pair}` is not `prefix=IRI`"));
+        };
+        prefixes.insert(prefix.to_owned(), Value::String(namespace.to_owned()));
+    }
+    if !prefixes.is_empty() {
+        req["prefixes"] = Value::Object(prefixes);
+    }
+    if naming.declared_prefixes {
+        req["declared_prefixes"] = Value::Bool(true);
+    }
+    Ok(())
+}
+
 fn request(command: &str, net: &NetworkArgs) -> Result<Value, String> {
     if net.networks.is_empty() {
         return Err("at least one --network is required".into());
     }
     let mut req = json!({ "command": command, "network": load_specs(&net.networks)? });
     with_foundation(&mut req, &net.foundation)?;
+    with_naming(&mut req, &net.naming)?;
     Ok(req)
 }
 
@@ -340,12 +212,40 @@ fn text(value: &Value) -> String {
         .map_or_else(|| value.to_string(), str::to_owned)
 }
 
+/// Say on stderr what an import read and what it left out.
+fn report_import(import: &Value, name: &str) {
+    eprintln!(
+        "imported {name} ({}): {} links from {} statements",
+        text(&import["format"]),
+        import["links"],
+        import["statements"]
+    );
+    for note in lines(&import["notes"]) {
+        eprintln!("  {note}");
+    }
+    let declared = import["declared"].as_object();
+    if let Some(declared) = declared.filter(|d| !d.is_empty()) {
+        let pairs: Vec<String> = declared
+            .iter()
+            .map(|(prefix, namespace)| format!("{prefix}={}", text(namespace)))
+            .collect();
+        eprintln!(
+            "  names in {} declared namespaces keep their full IRI; to shorten them: --prefix {} (or --declared-prefixes)",
+            pairs.len(),
+            pairs.join(" --prefix ")
+        );
+    }
+}
+
 /// Print `response` as JSON or as a human rendering; the exit code follows
 /// `ok` (and the verdict/outcome where the command has one).
 fn finish(response: &Value, as_json: bool, render: impl Fn(&Value)) -> ExitCode {
     if as_json {
         println!("{response}");
     } else if response["ok"] == true {
+        for import in response["imports"].as_array().into_iter().flatten() {
+            report_import(import, &text(&import["name"]));
+        }
         render(response);
     } else {
         return fail(&text(&response["error"]));
@@ -368,7 +268,7 @@ fn run_api() -> ExitCode {
         if line.trim().is_empty() {
             continue;
         }
-        let response = meta_ontology::kernel::api::run_json(&line);
+        let response = meta_ontology::import::api::run_json(&line);
         if writeln!(stdout, "{response}").is_err() {
             return ExitCode::from(1);
         }
@@ -421,6 +321,77 @@ fn run_lint(paths: &[String], as_json: bool) -> ExitCode {
     code
 }
 
+/// What `kernel import` was asked on the command line.
+struct ImportArgs {
+    file: String,
+    format: Option<String>,
+    context: Option<String>,
+    namespace: Option<String>,
+    base: Option<String>,
+    naming: NamingArgs,
+    languages: Vec<String>,
+    rules: bool,
+}
+
+fn run_import(args: ImportArgs, foundation: &FoundationArgs, as_json: bool) -> ExitCode {
+    let path = Path::new(&args.file);
+    let from_stdin = args.file == "-";
+    if from_stdin && args.format.is_none() {
+        return fail(
+            "standard input has no file name to tell its format: give --format (`kernel formats` lists them)",
+        );
+    }
+    let read = if from_stdin {
+        std::io::read_to_string(std::io::stdin()).map_err(|e| format!("reading stdin: {e}"))
+    } else {
+        std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let document = match read {
+        Ok(document) => document,
+        Err(e) => return fail(&e),
+    };
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned());
+    let context = args
+        .context
+        .or_else(|| stem.filter(|_| !from_stdin))
+        .unwrap_or_else(|| "import".to_owned());
+    let mut req = json!({ "command": "import", "context": context });
+    // The text is moved, not copied: an ontology can be large.
+    req["text"] = Value::String(document);
+    if let Some(format) = args.format {
+        req["format"] = Value::String(format);
+    } else if !from_stdin {
+        req["file"] = Value::String(args.file.clone());
+    }
+    for (key, value) in [("namespace", args.namespace), ("base", args.base)] {
+        if let Some(value) = value {
+            req[key] = Value::String(value);
+        }
+    }
+    if let Err(e) = with_naming(&mut req, &args.naming) {
+        return fail(&e);
+    }
+    if !args.languages.is_empty() {
+        req["languages"] = json!(args.languages);
+    }
+    if args.rules {
+        req["rules"] = Value::Bool(true);
+    }
+    if let Err(e) = with_foundation(&mut req, foundation) {
+        return fail(&e);
+    }
+    finish(&run_value(&req), as_json, |r| {
+        print!("{}", text(&r["lino"]));
+        report_import(r, &text(&r["context"]));
+        let graphs = r["documents"].as_array().map_or(0, Vec::len);
+        if graphs > 1 {
+            eprintln!(
+                "  {graphs} contexts (named graphs) are written as one network here; give the file to `kernel merge` (or use --json) to keep them apart"
+            );
+        }
+    })
+}
+
 fn run_foundation(
     networks: &[String],
     foundation: &FoundationArgs,
@@ -445,7 +416,7 @@ fn run_foundation(
 fn run_merge(
     inputs: &[String],
     policy: Option<&Path>,
-    foundation: &FoundationArgs,
+    (foundation, naming): (&FoundationArgs, &NamingArgs),
     as_json: bool,
 ) -> ExitCode {
     let inputs = match load_specs(inputs) {
@@ -453,7 +424,9 @@ fn run_merge(
         Err(e) => return fail(&e),
     };
     let mut req = json!({ "command": "merge", "inputs": inputs });
-    if let Err(e) = with_foundation(&mut req, foundation) {
+    if let Err(e) =
+        with_foundation(&mut req, foundation).and_then(|()| with_naming(&mut req, naming))
+    {
         return fail(&e);
     }
     if let Some(path) = policy {
@@ -513,7 +486,9 @@ fn run_conformance(suites: &[String], net: &NetworkArgs) -> ExitCode {
         let name = file.display().to_string();
         let mut req =
             json!({ "command": "conformance", "name": name, "suite": text, "base": base });
-        if let Err(e) = with_foundation(&mut req, &net.foundation) {
+        if let Err(e) = with_foundation(&mut req, &net.foundation)
+            .and_then(|()| with_naming(&mut req, &net.naming))
+        {
             return fail(&e);
         }
         let response = run_value(&req);
@@ -550,12 +525,43 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
             );
         }),
         KernelCmd::Api => run_api(),
+        KernelCmd::Import {
+            file,
+            format,
+            context,
+            namespace,
+            base,
+            naming,
+            languages,
+            rules,
+            json,
+            foundation,
+        } => run_import(
+            ImportArgs {
+                file,
+                format,
+                context,
+                namespace,
+                base,
+                naming,
+                languages,
+                rules,
+            },
+            &foundation,
+            json,
+        ),
+        KernelCmd::Formats => finish(&run_value(&json!({ "command": "formats" })), false, |r| {
+            for format in lines(&r["formats"]) {
+                println!("{format}");
+            }
+        }),
         KernelCmd::Merge {
             inputs,
             policy,
             json,
             foundation,
-        } => run_merge(&inputs, policy.as_deref(), &foundation, json),
+            naming,
+        } => run_merge(&inputs, policy.as_deref(), (&foundation, &naming), json),
         KernelCmd::Lint { paths, json } => run_lint(&paths, json),
         KernelCmd::Foundation {
             networks,
