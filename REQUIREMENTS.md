@@ -12,8 +12,9 @@ They come from two issues and one review:
 - the review of
   [pull request #12](https://github.com/link-foundation/meta-ontology/pull/12)
   asked for redefinable foundations, proofs about the ontology itself, import
-  and merge of the published ontologies, one definition per name, and one
-  vision for the whole repository (R26–R30).
+  and merge of the published ontologies, one definition per name, one vision
+  for the whole repository, a definition kept apart from a description, and
+  a record of what was done wrong on the way (R26–R32).
 
 Per‑requirement solutions and the tests that verify them are in
 [docs/case-studies/issue-1/requirements-and-solutions.md](docs/case-studies/issue-1/requirements-and-solutions.md)
@@ -100,8 +101,9 @@ in [`docs/plan/07-ci-coverage-check.md`](docs/plan/07-ci-coverage-check.md).
 ### R14 — Multiple alternative correct definitions
 Each concept **MAY** have any number of `definition` entries. All definitions
 are equally valid; the loader **MUST** preserve them in insertion order. There
-is no "primary" definition flag. They are members of the one definition of
-the name (R29), not repeated definitions of it.
+is no "primary" definition flag. A `definition` entry is a definition in
+words, for a reader: it describes the name (R31) and is not a second
+definition of it (R29).
 
 ## Tooling and CI
 
@@ -191,8 +193,9 @@ of the single duplet primitive `(id: source target)`; n‑ary structures
 **MUST** compose as links of links with no unary nodes; circular and
 self‑referential definitions (`type: type type`) **MUST** be accepted and
 every traversal **MUST** terminate on them. Multiple inheritance **MUST** be
-native: a name with several types holds several typing links, written as the
-members of one definition (R29).
+native: a name that cannot exist without several types holds several typing
+links, written as one conjunction (R29), and a type that is added to a name
+is a description of it that the typing closure reads as a type (R31).
 
 ### R20 — Theories as executable data (K7)
 Complete formal encodings of RDF/RDFS, OWL 2 (RL), ZFC, AFA and dependent
@@ -264,13 +267,13 @@ be counted and reported. What joins ontologies that were written apart
 merged **MUST** be reported as such, with the reason.
 
 ### R29 — One definition per name (K26)
-A name **MUST** be defined once. Several statements of one name **MUST** be
-the members of one definition under the conjunction word; alternatives
-**MUST** be expressible under the disjunction word. The default spelling
-**MUST** be the indented block, which needs no parentheses; the infix, prefix
-and duplet spellings **MUST** read as the same links. A name defined by two
-sibling statements **MUST** be reported by a lint that runs in CI over
-`networks/` and `data/`.
+A name **MUST** be defined once, and the same name **MUST NOT** be written
+as a definition on two lines. A definition that needs several links at once
+**MUST** be one group under the conjunction word; the indented block, the
+infix, the prefix and the duplet spellings of a group **MUST** read as the
+same links. A name defined by two sibling statements **MUST** be reported by
+a lint that runs in CI over `networks/` and `data/`, and two files of one
+corpus **MUST NOT** define a name differently.
 
 ### R30 — One consistent vision (K27)
 The dictionary of issue #1 and the kernel of issue #11 **MUST** be one
@@ -280,6 +283,27 @@ mappings of the dictionary name nodes of the imported ontologies and are
 joined by the alignments. `REQUIREMENTS.md`, `ROADMAP.md`, `README.md` and
 `docs/plan/` **MUST** describe the repository as it is, and a number they
 quote **MUST** be one a test asserts or a command prints.
+
+### R31 — A definition is not a description (K28)
+The *definition* of a name is the link it cannot exist without; a
+*description* is a property of the link that can be added or taken away.
+They **MUST** be different links and **MUST** be written differently: the
+definition as `name: source target`, on one line or indented under `name:`,
+and a description indented under the definition or under the bare name. The
+conjunction word **MUST NOT** be used to attach properties to a name. A
+union type **MUST** be defined under the disjunction word, as one link that
+asserts none of its alternatives. A statement of a foreign ontology **MUST**
+be imported as a description of its subject. A text in which a slip would
+silently read as a different network (an empty definition, a group under a
+bare name, a keyword between plain names, values after a group) **MUST** be
+refused with a message that says what to write. Every shipped file, every
+writer and every document **MUST** use the one default layout.
+
+### R32 — What was done wrong is documented (K29)
+Every notation and practice this work used and then replaced **MUST** be
+recorded with the *bad*, the *better* and the *best* form side by side, the
+reason for each step, and the check that now keeps the rule
+(`docs/case-studies/issue-11/lessons.md`).
 
 ## Traceability
 

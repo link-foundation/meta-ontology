@@ -2,14 +2,18 @@
 
 Every requirement stated or implied in issue #11 and in the review of pull
 request #12, with the prior art that was considered, the solution implemented
-in this pull request, and where it is verified. Identifiers K1–K27 are also
-used in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md) (as groups R18–R30) and
+in this pull request, and where it is verified. Identifiers K1–K29 are also
+used in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md) (as groups R18–R32) and
 in [`ROADMAP.md`](../../../ROADMAP.md) milestone M6.
 
-K1–K22 come from the issue text. K23–K27 come from the review comment on the
-pull request, which asked for redefinable foundations, proofs about the
-ontology itself, import and merge of the published ontologies, one definition
-per name in the notation, and one consistent vision across the repository.
+K1–K22 come from the issue text. K23–K27 come from the first review comment
+on the pull request, which asked for redefinable foundations, proofs about
+the ontology itself, import and merge of the published ontologies, one
+definition per name in the notation, and one consistent vision across the
+repository. K28 and K29 come from the second review comment, which asked
+that a definition and a description not be mixed, that a union type be
+defined with `or`, and that everything done wrong in this pull request be
+documented as bad, better and best.
 
 Paths are relative to the repository root. "Suite" means a file under
 `networks/conformance/` executed by `meta-ontology kernel conformance` and by
@@ -59,14 +63,10 @@ Paths are relative to the repository root. "Suite" means a file under
   `foundations/{closed-world,kleene,paraconsistent,small,symbolic}.lino`,
   `semantics/operational.lino`, `theorems/self.lino`,
   `alignments/upper.lino` and the fourteen suites of `conformance/`.
-  A rule is one definition whose members are its marker and its
-  `(premises) (conclusions)` pair:
+  A rule is one definition, `kind premises conclusions`:
 
   ```lino
-  alignments.instance:
-    and
-      rule alignments.instance
-      (and ($x: rdf.type $c) ($c: rdfs.subClassOf $d)) ($x: rdf.type $d)
+  alignments.instance: rule (and ($x (rdf.type $c)) ($c (rdfs.subClassOf $d))) ($x (rdf.type $d))
   ```
 
 - **Verification.** Changing a theory changes conformance results without
@@ -131,8 +131,11 @@ Paths are relative to the repository root. "Suite" means a file under
 - **Solution.** `src/kernel/term.rs`: `Term::{Name, Pair, Link}` and
   `Duplet { id, source, target }`. Lists fold left (`(a b c)` =
   `((a b) c)`), so a triple is one pair of pairs. `id: v` is `(id: v v)`
-  (a point), never a unary node.
-- **Verification.** `term.rs` and `network.rs` unit tests;
+  (a point), never a unary node. A term is immutable and its parts are
+  shared, so a copy of a term is a reference to it: a description
+  `(x (p o))` shows `(p o)` in its id and as its target and holds it once.
+- **Verification.** `term.rs` and `network.rs` unit tests
+  (`a_copy_of_a_term_shares_its_parts` for the sharing);
   `networks/semantics/operational.lino` records the left nesting and suite
   `semantics.lino` checks it (`lists-nest-to-the-left`).
 
@@ -182,11 +185,14 @@ Paths are relative to the repository root. "Suite" means a file under
   (`research/online-research.md` §11).
 - **Solution.** `src/kernel/merge.rs`: inputs are `(context, network)` pairs
   merged in order; a `Policy` is read from data (`networks/policies/merge.lino`:
-  an `exclusive` block of pairs that cannot hold together, and
-  `functional` properties). When two inputs conflict, *both* sides are kept,
-  each under its context-prefixed name (`a.capital`, `b.capital`), with
-  `isolated` and `conflict` records; every output fact gets
-  `provenance: (fact) context`, once per input that stated it. Output ordering
+  the pairs that cannot hold together indented under the word `exclusive`,
+  and the properties with one value under `functional`). When two inputs
+  conflict, *both* sides are kept, each under its context-prefixed name
+  (`a.capital`, `b.capital`), and `isolated` and `conflict` describe those
+  names; every output fact is described by `provenance context`, once per
+  input that stated it: indented under a description, and after the
+  definition written in doubled parentheses,
+  `((set: type set)) (provenance a)`. Output ordering
   is deterministic (input order, then fact order). An input may be a foreign
   ontology file: it is imported first (K25).
 - **Verification.** Suite `merge.lino` (three cases, including order
@@ -265,8 +271,9 @@ Paths are relative to the repository root. "Suite" means a file under
 
 ### K15 — Name-first, namespace-scoped identity; no sequential numeric ids
 
-- **Solution.** `Term::Name(String)` is the only identifier; `Fact.serial` is
-  an internal ordinal used only for semi-naive deltas and never serialised.
+- **Solution.** `Term::Name`, a symbolic name, is the only identifier;
+  `Fact.serial` is an internal ordinal used only for semi-naive deltas and
+  never serialised.
   Namespaces are dotted names (`owl.Class`, `wd.Q42`, `sumo.Entity`); an
   imported IRI becomes `prefix.local` and the prefix is itself a link
   (`rdfs: namespace <IRI>`).
@@ -301,8 +308,8 @@ Paths are relative to the repository root. "Suite" means a file under
 
 ### K18 — Language-agnostic conformance corpus verifiable by any runtime
 
-- **Solution.** `networks/conformance/*.lino`: fourteen suites, 73 cases,
-  523 checks, written with the directives `case`, `given`, `include`,
+- **Solution.** `networks/conformance/*.lino`: fourteen suites, 76 cases,
+  552 checks, written with the directives `case`, `given`, `include`,
   `bounds`, `foundation` and `expect`, and answering 35 query kinds (the list
   is data, K17). Executed by Rust (`tests/integration/kernel.rs`,
   `kernel conformance`) and by Node (`js/conformance.mjs`) through the
@@ -430,7 +437,9 @@ Paths are relative to the repository root. "Suite" means a file under
 - **Solution.** `src/import` reads nine formats into links, outside the
   kernel: N-Triples, N-Quads, Turtle, RDF/XML, JSON-LD, SUO-KIF, Wikidata
   entity JSON, ConceptNet assertion tables and FrameNet frame XML. One
-  statement becomes one duplet (`s: p o`); a name is `prefix.local` with the
+  statement becomes one link that describes its subject: the triple `s p o`
+  is `p o` indented under `s`, the link `(s (p o))`, and never a definition
+  of `s` (K28); a name is `prefix.local` with the
   same prefix for the same namespace whichever document it came from, so
   ontologies meet on shared names when merged. Nothing is fetched. Every
   command that takes a network takes a foreign file
@@ -449,52 +458,40 @@ Paths are relative to the repository root. "Suite" means a file under
   [`raw-data/popular-ontologies-report.md`](raw-data/popular-ontologies-report.md),
   script `experiments/popular-ontologies/run.sh`): the published files of 22
   sources, 7,052,673 statements read into 7,016,954 links; 1,247 documents
-  merged into one network of 706,634 facts with 356,965 provenance links,
-  twice with the same bytes; `wd.Q42: rdf.type sumo.Entity` proven across
+  merged into one network of 706,626 facts with 356,961 provenance links,
+  twice with the same bytes; `wd.Q42 (rdf.type sumo.Entity)` proven across
   Wikidata, DBpedia, the alignments and SUMO with a nine-step trace.
 - **Limits, stated exactly.** BabelNet is not imported: its data requires
   registration and is licensed for non-commercial use only. WordNet, OpenCyc
-  and the Gene Ontology were each imported whole, but merging all three with
-  the rest in one process exceeded the memory of the machine used (about
-  3 GB); the merge that was measured leaves those three out. ConceptNet was
+  and the Gene Ontology were each imported whole, but the merge holds its
+  inputs in memory, and with the smallest of the three added it exceeded
+  the 3.1 GB the container of the run is capped at (two attempts, both in
+  the report); the merge that was measured leaves those three out, and one
+  network of all the sources was not produced. ConceptNet was
   measured on a slice of its assertion table and Wikidata on a sample of
   entities, since their full dumps are tens of gigabytes.
 
 ### K26 — One definition per name; the most readable notation by default
 
 - **Requirement.** "What I clearly don't like is direct redefinition of the
-  link/term on a next line, that reads as an error." Several statements of
-  one name are one definition with `and`; alternatives use `or`; all the
-  equivalent spellings must work, and the most readable one with the fewest
-  parentheses is the default.
-- **Solution.** `src/kernel/notation.rs`. The default is the indented block,
-  with no parentheses:
-
-  ```lino
-  owl.DataRange:
-    and
-      rdfs.Class owl.DataRange
-      rdfs.subClassOf rdfs.Datatype
-  ```
-
-  The infix (triplet) form, the prefix form and the duplet form read as the
-  same links. `and` is taken apart when the text is read, so no network
-  changes its hash; `or` is stored as one link and settled by the rules of
-  `networks/rules/alternatives.lino`. Malformed groups are errors with a
-  message. Every network of the repository was rewritten to the default form
-  (`experiments/convert_to_single_definitions.py`), the writer produces it,
-  `kernel lint` reports a name defined twice, and `kernel normalize` rewrites
-  any accepted spelling into the default one. The other idea of the review,
-  one main type with the further parents nested as anonymous links, was
-  implemented, measured and kept for what it says (a statement *about* a
-  definition); [`notation.md`](notation.md) gives the four reasons it is not
-  the default.
-- **Verification.** Suite `notation.lino` (nine cases);
-  `tests/integration/kernel.rs` `no_network_file_defines_a_name_twice`
-  (CI fails if a redefinition comes back); CLI tests
+  link/term on a next line, that reads as an error." All the equivalent
+  spellings must work, and the most readable one with the fewest parentheses
+  is the default.
+- **Solution.** `src/kernel/notation.rs`. A name is written with a colon
+  once. The first answer to this requirement put everything said about a
+  name into one indented `and` block; the second review showed that this
+  mixes two different things, and K28 replaced it. What remains of it is
+  what was right: a definition that needs several links at once is one group
+  under `and`, in four spellings (block, infix, prefix, duplet) that read as
+  the same links and normalise to the block; `kernel lint` reports a name
+  defined twice; `kernel normalize` rewrites any accepted spelling into the
+  default one.
+- **Verification.** Suite `notation.lino` (twelve cases);
+  `tests/integration/kernel.rs` `no_network_file_defines_a_name_twice` and
+  `every_name_has_one_definition_in_its_corpus` (CI fails if a redefinition
+  comes back); CLI tests
   `lint_reports_a_name_defined_twice_and_accepts_the_networks` and
-  `every_spelling_of_a_conjunction_normalises_to_the_indented_one`; JS test
-  "a name is defined once and every spelling of a conjunction reads alike";
+  `every_spelling_of_a_conjunction_normalises_to_the_indented_one`;
   `experiments/lino_and_spellings.rs`.
 
 ### K27 — One consistent vision; nothing deferred
@@ -511,7 +508,8 @@ Paths are relative to the repository root. "Suite" means a file under
   (K22, K26), and the JS host is an installable package checked in CI (K19).
 - **One notation, one reader.** The vision could not be consistent while the
   dictionary was written differently from the networks. `data/` was
-  re-spelled in the statement form with one definition per name and is read
+  re-spelled with one definition per name and its descriptions indented
+  under it (K28) and is read
   by `kernel::notation::parse_document`; a mapping names a foreign term the
   way the importers write it (`schema.Thing`), so a mapping and an imported
   ontology meet in one link; the exponent tables are kernel lexicons in the
@@ -535,6 +533,82 @@ Paths are relative to the repository root. "Suite" means a file under
   mappings, the scripts, definition words, file order); the counts quoted in
   the documents are the ones the tests assert.
 
+### K28 — A definition is not a description; a union type is `or`
+
+- **Requirement.** "I think we should not mix definition and description.
+  Description can be added separately to any link … And definition is
+  something the link cannot exist without, so in most places our `and` usage
+  for combined types may be wrong, and we must fix that. May be true union
+  type like in Rust and so on must be defined via `or`, not `and`. … Double
+  check everything, and only use the most correct and consistent way
+  possible."
+- **Solution.** The reader (`src/kernel/notation.rs`) keeps the two apart.
+  The definition is the link itself, `name: source target`, once. A
+  description is an anonymous link from the name to a property,
+  `(name (property value))`, written indented under the definition, under
+  the bare name, or on one line; the three layouts are one link.
+
+  ```lino
+  owl.DataRange: rdfs.Class owl.DataRange
+    rdfs.subClassOf rdfs.Datatype
+  ```
+
+  Every use of `and` was reviewed: 508 group lines stood in `networks/` and
+  `data/`, and 426 of them attached properties to a name. They became
+  descriptions. The 82 that remain are the premises and conclusions of rules
+  and theorems (76) and the six cases of the `notation` suite that test the
+  group itself. None of the 508 was a union; a union type is defined under
+  `or` and stored as one link that asserts none of its alternatives
+  (`networks/rules/alternatives.lino`). The same model was applied wherever
+  a statement is written or read: a rule, a theorem and a pattern type carry
+  their content in their definition; the importers write a triple as a
+  description of its subject; a foundation is defined once and its bindings
+  describe it; a merge policy describes the policy words; provenance,
+  `isolated` and `conflict` describe the fact they are about; the dictionary
+  under `data/` and the loader follow the same layout; the writer produces
+  it. Texts in which a slip would silently read as another network are
+  refused with a message that says what to write.
+- **Limits, stated exactly.** A description `(x (u x))` is read as an
+  additional parent of `x`, so a reflexive statement such as
+  `p` described by `rdfs.subPropertyOf p` also reads as a typing; this is
+  listed as the one ambiguity that is kept in [`notation.md`](notation.md).
+  A hand-written block for a long rule is a convention; the writer puts
+  every definition on one line.
+- **Verification.** Suite `notation.lino` (twelve cases, among them
+  `a-description-is-not-a-second-definition`,
+  `or-keeps-the-alternatives-in-one-link` and
+  `malformed-groups-are-explicit-errors`); `src/kernel/notation_tests.rs`
+  (`a_definition_of_nothing_is_an_explicit_error`,
+  `a_group_under_a_bare_name_is_an_explicit_error`,
+  `a_keyword_between_plain_names_is_an_explicit_error`,
+  `the_writer_puts_a_description_under_its_link`); CLI test
+  `every_layout_of_a_description_normalises_to_the_indented_one`; JS test
+  "a definition and a description are different links, whatever their
+  layout"; `tests/integration/kernel.rs`
+  `every_name_has_one_definition_in_its_corpus` and
+  `every_network_file_reads_back_from_its_own_serialisation`;
+  `experiments/lino_definition_and_description.rs` (what the parser returns
+  for each layout).
+
+### K29 — What was done wrong is documented
+
+- **Requirement.** "Everything we did wrong at the course of this pull
+  request must be documented, so we have clear examples on bad, better and
+  best, and why in docs."
+- **Solution.** [`lessons.md`](lessons.md). Part A puts the three notations
+  this pull request went through side by side for every kind of statement
+  (several statements about one name, a dictionary entry, a rule, an
+  imported triple, a statement made in another file, a merge policy,
+  provenance, a foundation, several parents, a union type), each with the
+  reason for the step. Part B lists the texts that used to read silently as
+  something else and are now errors. Part C lists the defects found in the
+  code, and Part D the mistakes of process (claims not measured, numbers
+  quoted from memory, a review comment read late). The two earlier notations
+  can be read in the history at commits `f2c52a7` and `21c53ba`.
+- **Verification.** Every example in the document was checked against the
+  history or against the output of the program; the rules it ends with are
+  the ones the tests and suites named under K26 and K28 keep.
+
 ## F. Process requirements from the issue text
 
 | Requirement | Where |
@@ -543,5 +617,5 @@ Paths are relative to the repository root. "Suite" means a file under
 | Deep case study with online research | `research/online-research.md` |
 | List every requirement, propose solutions and plans | this file; `docs/plan/08-trust-kernel.md` |
 | Check existing components and libraries | `research/online-research.md` §13 (pinned versions) and the "prior art" lines above |
-| Prefer fewer parentheses, indented nested style in `.lino` | all files under `networks/`; K26 |
+| Prefer fewer parentheses, indented nested style in `.lino` | all files under `networks/` and `data/`; K26, K28 |
 | Copy only the best ideas from other repositories | `(Type: Type Type)` self-loops from `ui`/RML, bisimulation merge idea from `meta-language`, the foundation registry of RML (K23); numeric ids and host tables were deliberately not copied |

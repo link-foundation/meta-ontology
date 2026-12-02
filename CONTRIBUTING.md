@@ -255,11 +255,19 @@ dictionary under `data/` and the networks under `networks/` (foundations,
 theories, rules, lexicons, theorems, the conformance corpus). The grammar is
 in [`docs/plan/04-ontology-data.md`](docs/plan/04-ontology-data.md) and
 [`docs/case-studies/issue-11/notation.md`](docs/case-studies/issue-11/notation.md).
-Two rules matter most:
+What was tried before the present notation, and why it was replaced, is in
+[`docs/case-studies/issue-11/lessons.md`](docs/case-studies/issue-11/lessons.md);
+read it before changing how a file is laid out. Three rules matter most:
 
-- **A name is defined once.** Several statements about one name are the
-  members of one indented `and` block; the same name is never written on the
-  left of two lines.
+- **A name is defined once.** The definition is the link the name cannot
+  exist without, `name: source target`; the same name is never written with
+  a colon on two lines.
+- **What describes a name is indented under it.** A property that can be
+  added or taken away is a description, not part of the definition: a line
+  indented under the definition, or under the bare name when the name is
+  defined in another file. `and` is only for a definition that needs
+  several links at once (the premises of a rule), and a union type is
+  defined with `or`.
 - **Meaning is data.** A new theory, rule, policy or language is a `.lino`
   file with a conformance suite, not a change to `src/kernel/`, which is
   frozen.

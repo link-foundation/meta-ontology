@@ -4,9 +4,10 @@ Goal: pin down how the `.lino` files under `data/` are organised, so
 contributors and the loader agree.
 
 The dictionary is written in the notation of `networks/` and is read by the
-kernel's reader. There is one notation in this repository; the decision and
-the spellings that were compared are in
-[`docs/case-studies/issue-11/notation.md`](../case-studies/issue-11/notation.md).
+kernel's reader. There is one notation in this repository; it is specified
+in [`docs/case-studies/issue-11/notation.md`](../case-studies/issue-11/notation.md),
+and the forms these files had before, with the reason each was replaced,
+are in [`docs/case-studies/issue-11/lessons.md`](../case-studies/issue-11/lessons.md).
 
 ## Folder layout
 
@@ -31,30 +32,38 @@ names a foreign term the way an importer writes it.
 
 ## File grammar
 
-Every statement is one link, `subject: predicate object…`, and **a name is
-defined once**. What holds together for one name is written as an indented
-`and` block:
+A file says two different things about a name, and writes them
+differently:
+
+- the **definition** is the link the name cannot exist without. It is
+  written once, `name: source target`;
+- a **description** is a property of the name, which can be added or taken
+  away. It is a line indented under the definition.
 
 ```
-thing:
-  and
-    concept thing
-    label Thing
-    origin lino
-    definition thing is something or someone
-    definition thing is the most general kind of concept
-    mapping schema.Thing
-    mapping owl.Thing
+thing: concept thing
+  label Thing
+  origin lino
+  definition thing is something or someone
+  definition thing is the most general kind of concept
+  mapping schema.Thing
+  mapping owl.Thing
 ```
 
-A name with a single statement stays on one line (`link: related concept`).
-Writing the same name on two lines is reported by `meta-ontology kernel lint
-data`, and a test keeps the shipped files clean. Indentation is spaces; a
-file indented with tabs is refused. `#` starts a comment.
+`thing: concept thing` is the definition: without it there is no concept
+`thing`. Each indented line is a link of its own, from `thing` to the
+property (`(thing (label Thing))`), not a second link named `thing`. The
+field called `definition` holds a definition *in words*, for a reader; it
+describes the concept like any other field.
+
+Writing the same name with a colon on two lines is reported by
+`meta-ontology kernel lint data`, and a test keeps the shipped files clean.
+Indentation is spaces; a file indented with tabs is refused. `#` starts a
+comment.
 
 ### Concept declaration
 
-- `concept thing` declares the concept; the subject is the canonical
+- `thing: concept thing` defines the concept; the name is the canonical
   identifier, lowercase, optionally with `-` or `_`.
 - `label Thing` — one human‑readable label; several words are written as
   they are (`label a long time`).
@@ -62,37 +71,37 @@ file indented with tabs is refused. `#` starts a comment.
   `openmetadata`, …).
 - `category substantive` — the NSM category, where there is one.
 - `allolex …`, `alias …` — other forms of the word.
-- Any number of `definition …` statements; each word of a definition is a
+- Any number of `definition …` lines; each word of a definition is a
   concept or an allowed word.
 - `owner …`, `classification …`, `tag …`, `lifecycle …` — governance.
 
-### Statements about a concept in another file
+### Describing a concept in another file
 
-A definition without `concept …` adds to a concept declared elsewhere, so
-`catalog.lino` can add governance to `thing` without redefining it:
+A name on a line of its own, without a colon, asserts nothing; it is the
+place to indent descriptions under. So `catalog.lino` adds governance to
+`thing` without defining it a second time:
 
 ```
-thing:
-  and
-    owner link_foundation
-    classification public
-    defines concept
+thing
+  owner link_foundation
+  classification public
+  defines concept
 ```
 
 ### Relationships
 
-A statement that is not a field is a typed relationship between two
-concepts: `defines concept` above, or `link: related concept`.
+A description that is not a field is a typed relationship between two
+concepts: `defines concept` above, or `related concept` under `link`.
 
 ### Mappings
 
 ```
-    mapping schema.Thing
-    mapping wd.Q35120
-    mapping sumo.Entity <
+  mapping schema.Thing
+  mapping wd.Q35120
+  mapping sumo.Entity <
 ```
 
-A mapping stands inside the definition of its concept. The foreign name is
+A mapping describes its concept and is indented under it. The foreign name is
 the one the importers write: a well‑known prefix, a dot, the local name
 (`schema.Thing`, `owl.Thing`, `rdfs.label`, `wd.Q35120`, `wdt.P31`,
 `sumo.Entity`, `skos.Concept`, `dcterms.identifier`, `foaf.name`). The
@@ -110,17 +119,17 @@ An exponent table is a kernel lexicon, the same shape as
 `networks/lexicon/*.lino`:
 
 ```
-ru:
-  and
-    lexicon ru
-    label Russian
-    coverage full
+ru: lexicon ru
+  label Russian
+  coverage full
 ru.i: я i
 ru.you: ты you
 ```
 
-`ru.i: я i` reads "in `ru`, the word for `i` is `я`". The word is written in
-the script of its language. `coverage full` or `coverage provisional` says
+`ru: lexicon ru` defines the language, and its label and coverage describe
+it. An entry is a definition, because the entry *is* the link from the word
+to the concept: `ru.i: я i` reads "in `ru`, the word for `i` is `я`". The
+word is written in the script of its language. `coverage full` or `coverage provisional` says
 how much of the table rests on a published NSM source.
 
 ### Allowed words
@@ -131,22 +140,28 @@ the: allowlist english article
 ```
 
 The words after `allowlist` are the reason, and a reason is required — it
-keeps the list honest.
+keeps the list honest. An allowed word is defined by its one reason; two
+reasons are written in that one line (`tokio: allowlist proper noun async
+runtime crate name`), not as two definitions.
 
-### The earlier spelling
+### The earlier spellings
 
 Files written as records, `(thing (label Thing) (definition …))`, still load
-and mean the same, and one file may mix both spellings. The shipped files
-use the statement form only.
+and mean the same, and one file may mix both spellings. So does a file that
+lists the definition and the descriptions of a name as the members of one
+`and` block, the form the shipped files had for a time. The shipped files
+use neither: a property is not part of what a name is, so it is not written
+inside its definition
+([lessons](../case-studies/issue-11/lessons.md)).
 
 ## Validation rules
 
 Each rule is kept by a test over the shipped files
 (`tests/unit/dictionary.rs`, `tests/integration/kernel.rs`):
 
-1. A name is defined once per file (`kernel lint data`). Statements about
-   one concept that stand in several files are joined; the same mapping
-   stated twice is one mapping.
+1. A name is defined once (`kernel lint data`), and no two files of `data/`
+   define one name differently. Descriptions of one concept that stand in
+   several files are joined; the same mapping stated twice is one mapping.
 2. Every word of a definition is a concept or an allowed word; cycles are
    *fine*.
 3. A mapping names a foreign term under a well‑known prefix, and each of the
@@ -172,8 +187,9 @@ relationships, provenance, governance) and prints
 ## Authoring workflow
 
 1. Open the relevant file.
-2. Add the statement to the definition of its concept, following the
-   grammar above.
+2. Indent the new line under the definition of its concept (or under the
+   bare name, in a file that does not define it), following the grammar
+   above.
 3. Run `cargo run -- validate`, `cargo run -- kernel lint data`,
    `cargo run -- check-words README.md` and `cargo test`.
 4. Commit; add a changelog fragment if it is a user‑facing change.

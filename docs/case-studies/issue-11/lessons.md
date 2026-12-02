@@ -374,6 +374,7 @@ was a wrong result that tests had not caught.
 | Thirteen concept words were also on the allow-list, so the coverage check could not tell which rule covered them | a test | a concept is not allow-listed |
 | Three concepts had no mapping to another ontology, and the definitions used 76 words that nothing covered | tests that state requirements R3 and R5 of issue #1 | mappings and entries added, tests kept |
 | `src/kernel/network.rs` grew to 1,276 lines; CI caps a file at 1,000 | the CI run of that push | the notation reader is a module of its own |
+| Reading a triple as a description doubled the memory of an import and of the merge (the merge went from 1.15 GB to 2.1 GB), and OpenCyc no longer imported under 2.5 GB. A copy of a term was a copy of its whole tree, and a description `(x (p o))` shows its property in its id, in its target and in every index | measuring the published ontologies again after the change of form; every test passed, since no result was wrong | terms are immutable and their parts are shared, so a copy is a reference (`a_copy_of_a_term_shares_its_parts`); an importer makes the term of an IRI once. The same merge takes 1.1 GB and writes the same bytes; [`popular-ontologies.md`](popular-ontologies.md) has the three measurements side by side |
 
 ## Part D. How the work was done
 
@@ -394,6 +395,9 @@ was a wrong result that tests had not caught.
 | D13 | A structural hash was used to show that two imports differ; it is blind to names, so the two were "equal". | — | Compare imports with the named hash; the documents say which hash a number is. |
 | D14 | Claiming a rule that nothing enforces ("a concept is declared once across all files") in a plan. | — | A rule in a document names the test that enforces it, or says that nothing does. Long rules are written as blocks *by convention*: the writer puts every definition on one line and nothing checks line length. |
 | D15 | Measuring memory by polling `/proc`: runs of a few milliseconds showed 92 kB. | A faster poll. | `wait4` accounting, with the floor of the method stated next to the numbers. |
+| D16 | After triples became descriptions, the documents kept the times and sizes measured before, on the ground that only the text form had changed. | Re-measuring when the documents were swept for old numbers; that is how the defect in the last row of part C was found. | A change of what a link *is* changes what it costs. The measurement is run again in the same change, and the old and new numbers stand side by side. |
+| D17 | "The machine has about 3 GB" was written from one failed run, and `free` on the same machine says 12 GB. | Asking for 6 GB; the command was ended by the system at 2.5 GB (exit 137). | Read the cap where it is set (`memory.max` of the control group: 3,135,365,120 bytes) and quote that, with both attempts in the report. A limit is stated as "this did not fit here, at this size", never as "this cannot be done". |
+| D18 | `run.sh` was edited while it was running. A shell reads its script as it goes, so the run ended in a syntax error after its last stage. | Checking that every stage had finished before the error. | A script that is running is not edited; the stages it wrote were run again from the finished script. |
 
 ## Before a change: the checklist these lessons give
 
@@ -406,4 +410,6 @@ was a wrong result that tests had not caught.
   and is the message pinned in `malformed-groups-are-explicit-errors`?
 - Was every number, message, name and parser behaviour in the documents
   pasted from a run made after the last change?
+- If the change touches what a link or a term is, were the large inputs
+  measured again (`experiments/popular-ontologies/run.sh`)?
 - Were the review comments fetched again before the push?

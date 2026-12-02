@@ -4,10 +4,10 @@ A staged plan for **meta‑ontology**: a public‑domain ontology that describes
 itself, with a frozen duplet‑link kernel under it, shipped as a library, a
 CLI, a WebAssembly package, a microservice and a web application.
 
-The requirement IDs (`R1` … `R30`) refer to [REQUIREMENTS.md](REQUIREMENTS.md).
+The requirement IDs (`R1` … `R32`) refer to [REQUIREMENTS.md](REQUIREMENTS.md).
 R1–R17 come from [issue #1](https://github.com/link-foundation/meta-ontology/issues/1),
 R18–R25 from [issue #11](https://github.com/link-foundation/meta-ontology/issues/11),
-R26–R30 from the review of pull request #12.
+R26–R32 from the review of pull request #12.
 
 ## How the milestones fit together
 
@@ -89,8 +89,10 @@ requirement with its verification in
 | R26 | Foundations as data: the simple core by default, five more shipped, the default itself redefinable | ✅ |
 | R27 | The ontology proves eleven theorems about itself (`networks/theorems/self.lino`, `kernel entails`) | ✅ |
 | R28 | Importers for nine formats; the ontologies of R1 imported from their published files and merged with provenance | ✅ for nine of the ten; 🚧 limits below |
-| R29 | One definition per name: the indented `and` block by default, `or` for alternatives, `kernel lint` in CI | ✅ |
+| R29 | One definition per name; a definition of several links is one `and` group in four spellings; `kernel lint` in CI | ✅ |
 | R30 | The dictionary is written in the kernel's notation and read by the kernel; one word per concept per language; these documents | ✅ |
+| R31 | A definition and a description are different links: descriptions indented under the one definition in every file, writer and importer; a union type under `or`; slips refused with a message | ✅ |
+| R32 | The replaced notations and practices recorded as bad, better and best with the reasons ([`lessons.md`](docs/case-studies/issue-11/lessons.md)) | ✅ |
 
 **Exit criteria for M6 (met):** `meta-ontology kernel conformance networks/conformance -n networks`
 and `node js/conformance.mjs` pass the same corpus; `node js/parity.mjs`
@@ -104,7 +106,9 @@ name defined twice; the audit lists one filed issue per affected repository.
   under a non‑commercial licence.
 - English WordNet, OpenCyc and the Gene Ontology each import whole, but were
   not merged with the other sources: the merge holds every input in memory,
-  and the machine used has about 3 GB.
+  and with the smallest of the three added it did not fit the 3.1 GB the
+  container of the run is capped at. One network of all the sources was not
+  produced.
 - ConceptNet was read as a slice of its assertion table and Wikidata as a
   sample of entities; their full dumps were not downloaded.
 

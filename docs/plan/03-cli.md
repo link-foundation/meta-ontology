@@ -77,7 +77,7 @@ ontology files; it does not read `data/` unless asked to.
 | `import` | Read a foreign ontology into Links Notation |
 | `formats` | List the foreign formats `import` reads |
 | `merge` | Merge networks deterministically with a policy, keeping provenance |
-| `lint` | Check that no name is defined twice among sibling statements |
+| `lint` | Check that no name is defined twice (what describes a name is indented under its one definition) |
 | `foundation` | Report the active foundation: every role, its word and who defined it |
 | `prove` | Prove a goal from the network's axioms and rules |
 | `entails` | Prove a statement about every matching link of the network |

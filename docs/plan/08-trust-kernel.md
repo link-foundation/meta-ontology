@@ -7,9 +7,10 @@ this file is the checklist.
 
 ## Kernel (`src/kernel/`)
 
-- [x] `term.rs` — `Term`, `Duplet`, left-nested lists, lino round trip.
-- [x] `notation.rs` — the reader: statements, the indented `and` block and its other spellings, comments, blank lines, `\r\n`; refuses tab indentation.
-- [x] `network.rs` — facts with context and serial; id/source/target/head indexes; load from files, directories, `name=path`; `lint` (a name defined twice).
+- [x] `term.rs` — `Term`, `Duplet`, left-nested lists, lino round trip;
+  terms are immutable and share their parts, so a copy is a reference.
+- [x] `notation.rs` — the reader and the writer: a definition and the descriptions indented under it are different links; the four spellings of an `and` or `or` group; comments, blank lines, `\r\n`; refuses an empty definition, a group under a bare name, a keyword between plain names, values after a group and tab indentation.
+- [x] `network.rs` — facts with context and serial; id/source/target/head/property indexes; load from files, directories, `name=path`; `lint` (a name defined twice).
 - [x] `pattern.rs` — unification, conjunctive joins, typing closure, pattern (shape) typing.
 - [x] `rules.rs` — rules as data, semi-naive forward chaining, bounds, provenance of derived facts.
 - [x] `bisimulation.rs` — partition refinement, structural/named modes, sha256 hash, equivalence proofs with trace.
@@ -39,7 +40,8 @@ this file is the checklist.
 - [x] `semantics/operational.lino` — self-hosted description of the kernel.
 - [x] `theorems/self.lino` — eleven theorems the ontology proves about itself.
 - [x] `conformance/*.lino` — fourteen suites.
-- [x] One definition per name in every file of `networks/` and `data/` (`kernel lint`, kept by a test).
+- [x] One definition per name in every file of `networks/` and `data/` (`kernel lint`, kept by a test), and no two files of one corpus define a name differently.
+- [x] What describes a name is indented under it and is not part of its definition; `and` stands only where a definition needs several links (premises and conclusions), and a union type is defined with `or`. The earlier forms and why they were replaced: [`lessons.md`](../case-studies/issue-11/lessons.md).
 
 ## Hosts
 

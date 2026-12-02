@@ -108,7 +108,7 @@ What *is* scanned: Markdown prose and the text of links.
 
 `data/allowlist.lino` (proper nouns and terms) and
 `data/allowlist-english.lino` (common English words) live in version
-control. Each entry is one statement in the notation of the rest of the
+control. Each entry is one definition in the notation of the rest of the
 data:
 
 ```

@@ -28,9 +28,10 @@ The ontology has two layers and one notation. See the vision in
 - Importers for nine published formats (`src/import/`), and a deterministic
   merge that keeps where every link came from and isolates what conflicts.
 - Lossless rewriting of every shipped network into Russian and Spanish.
-- One definition per name: a name is written once, with an indented `and`
-  block for what holds together and `or` for alternatives; `kernel lint`
-  reports a name that is defined twice.
+- A definition is one thing and what describes a name is another: a name
+  is defined once, by the link it cannot exist without, and what describes
+  it is indented under it. A type that is one of several types is defined
+  with `or`. `kernel lint` reports a name that is defined twice.
 - A conformance corpus that is itself `.lino`, run by Rust, WebAssembly and
   Node with parity checked in CI, and an npm package `meta-ontology-kernel`
   in `js/`.
@@ -67,21 +68,27 @@ reference each other — for example, `thing` is defined via `concept`,
 and `concept` is defined via `thing`. This is a network with cycles, not
 a tree, which is why we store it in Links Notation.
 
-Every statement is one link, `subject: predicate object`, and a name is
-defined once:
+A name is defined once, by one link, and what describes it is indented
+under that link:
 
 ```
-thing:
-  and
-    concept thing
-    label Thing
-    definition thing is something or someone
-    mapping schema.Thing
+thing: concept thing
+  label Thing
+  definition thing is something or someone
+  mapping schema.Thing
 ```
 
-The kernel knows nothing about `concept`, `label` or `mapping`; it knows
-links. What a word means is said by other links, down to a bootstrap that
-defines itself (`type: type type`).
+The first line is the definition, the link `thing` cannot exist without.
+Each indented line describes `thing`: it is a link of its own from `thing`
+to one of its properties, and it can be added later, in this file or
+in another one. The kernel knows nothing about `concept`, `label` or
+`mapping`; it knows links. What a word means is said by other links, down
+to a bootstrap that defines itself (`type: type type`).
+
+The notation is defined in
+[`docs/case-studies/issue-11/notation.md`](docs/case-studies/issue-11/notation.md).
+The earlier forms of it, and the reason for each change, are in
+[`docs/case-studies/issue-11/lessons.md`](docs/case-studies/issue-11/lessons.md).
 
 For the deep analysis see
 [`docs/case-studies/issue-1/`](docs/case-studies/issue-1/) and
@@ -148,7 +155,7 @@ cargo run -- kernel merge tests/fixtures/ontologies/schema.ttl \
   sumo=tests/fixtures/ontologies/sumo.kif networks/alignments/upper.lino \
   --policy networks/policies/merge.lino
 
-# Check that no name is defined twice
+# Check that every name is defined once
 cargo run -- kernel lint networks data
 
 # Same kernel compiled to WebAssembly, driven from Node

@@ -91,7 +91,7 @@ pub struct Mapping {
 ## Tests
 
 - `tests/unit/ontology.rs` — parse, lookup, a cycle is present.
-- `tests/unit/dictionary.rs` — the statement form, both spellings, the seed
+- `tests/unit/dictionary.rs` — definition and description, the earlier record spelling, the seed
   words, the mappings, the scripts of the exponents, no word that is both a
   concept and an allowed word.
 - `tests/unit/words.rs` — tokenizer fixtures.
