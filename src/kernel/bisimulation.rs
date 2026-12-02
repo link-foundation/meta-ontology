@@ -98,9 +98,10 @@ type Sig = [(&'static [u8], Vec<Hash>)];
 
 /// Moves out of a term. A name leads to the `(source target)` of each of its
 /// definitions, a structural pair to its two ends, a mentioned link to its
-/// id and ends. Any term also leads to each property it is described by:
-/// `(x (p o))` is a move from `x` to `(p o)`, so two links are equivalent
-/// only when their descriptions are.
+/// id and ends. Any term also leads to each link that describes it:
+/// `(x (p o))` is a move from `x` to that link, which in turn leads to its
+/// two ends and to what describes it. Two links are therefore equivalent
+/// only when their descriptions are, and the descriptions of those.
 fn successors(net: &Network, term: &Term) -> Vec<Move> {
     let mut out: Vec<Move> = match term {
         Term::Name(_) => net
@@ -120,7 +121,7 @@ fn successors(net: &Network, term: &Term) -> Vec<Move> {
     };
     for f in net.with_source(term) {
         if f.duplet.is_anonymous() {
-            out.push((b"described", vec![f.duplet.target.clone()]));
+            out.push((b"described", vec![f.duplet.id.clone()]));
         }
     }
     out
@@ -229,7 +230,8 @@ impl Partition {
 
     /// Canonical quotient as Links Notation: one link per distinct move of
     /// each class, classes named by colour prefix. A definition is written
-    /// `class: source target`, a description `class property`.
+    /// `class: source target`, a description `class describing`, where
+    /// `describing` is the class of the link that describes it.
     #[must_use]
     pub fn canonical_lino(&self, net: &Network) -> String {
         let short = |h: &Hash| format!("h.{}", &hex(h)[..16]);
@@ -404,6 +406,28 @@ mod tests {
                 .verdict,
             Verdict::Unknown
         );
+    }
+
+    /// What describes a description tells two links apart as much as the
+    /// description does: the move leads to the describing link, not only to
+    /// the property it names.
+    #[test]
+    fn the_description_of_a_description_distinguishes() {
+        let same = "a: t a\n  p o\n    since 2020\nb: t b\n  p o\n    since 2020\nt: t t\n";
+        let n = net(same);
+        let p = Partition::refine(&n, Mode::Structural);
+        let verdict = |p: &Partition, n: &Network| {
+            p.equivalent(n, &Term::name("a"), &Term::name("b")).verdict
+        };
+        assert_eq!(verdict(&p, &n), Verdict::Proven);
+        for other in [
+            "a: t a\n  p o\n    since 2020\nb: t b\n  p o\nt: t t\n",
+            "a: t a\n  p o\n    since (x (y z))\nb: t b\n  p o\n    since 2020\nt: t t\n",
+        ] {
+            let n = net(other);
+            let p = Partition::refine(&n, Mode::Structural);
+            assert_eq!(verdict(&p, &n), Verdict::Refuted, "{other}");
+        }
     }
 
     #[test]
