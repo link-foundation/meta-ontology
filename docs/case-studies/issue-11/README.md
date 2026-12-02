@@ -211,7 +211,7 @@ The result is:
 
 | Check | Where | Result at the last run |
 |-------|-------|------------------------|
-| Rust library tests (`src/kernel/*`, `src/import/*` and the rest of the crate) | `cargo test --all-features` | 188 passed |
+| Rust library tests (`src/kernel/*`, `src/import/*` and the rest of the crate) | `cargo test --all-features` | 189 passed |
 | Kernel integration (`tests/integration/kernel.rs`) | every `networks/**/*.lino` parses, reads back from its own serialisation and defines no name twice; the whole corpus passes; the core proves its theorems; the lexicons cover every network | 12 passed |
 | CLI integration (`tests/integration/kernel_cli.rs`) | `version`, `hash`, `prove`, `entails`, `value`, `merge` (in memory and on disk), `lint`, `normalize`, `foundation`, `render`, `conformance`, `api` | 15 passed |
 | Import integration (`tests/integration/import.rs`) | the ten formats (nine and plain text) over committed fixtures, five serialisations of one vocabulary, merge with provenance | 10 passed |
@@ -221,7 +221,7 @@ The result is:
 | JS conformance | `node js/conformance.mjs` | the same 15 suites, all passed |
 | Rust/JS parity | `node js/parity.mjs` | 86 requests, 0 differences |
 | Packed npm tarball | `node js/pack-check.mjs` | installs into an empty project and runs the kernel from there |
-| WASM module | zero imports, exports `memory`, `kernel_alloc`, `kernel_run_json`, `kernel_free_result` | 928,589 bytes, release build |
+| WASM module | zero imports, exports `memory`, `kernel_alloc`, `kernel_run_json`, `kernel_free_result` | 1,041,908 bytes, release build |
 | Published ontologies | `experiments/popular-ontologies/run.sh` | 7,052,672 statements imported; 1,247 documents merged into 706,624 facts, repeatably, in memory and on disk with the same lines; every imported source, the three large dumps included, merged on disk into 13,886,351 facts with no conflict and every name defined once; four cross-ontology goals proven and one left `unknown` |
 
 The last row is a measurement on downloaded files and is not part of CI; the
