@@ -59,7 +59,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use links_notation::{parse_lino_to_links, LiNo};
+use links_notation::{parse_lino_to_links, LiNo, StreamParseError, StreamParser};
 
 use super::foundation::{role, Foundation};
 use super::network::KernelError;
@@ -561,6 +561,16 @@ pub fn parse_document(context: &str, text: &str) -> Result<Vec<LiNo<String>>, Ke
     if text.trim().is_empty() {
         return Ok(Vec::new());
     }
+    check_layout(context, text)?;
+    parse_lino_to_links(text).map_err(|e| KernelError::Parse {
+        context: context.to_owned(),
+        message: e.to_string(),
+    })
+}
+
+/// The two refusals of [`parse_document`] that the parser would not make:
+/// a line indented with a tab and a definition with no body.
+fn check_layout(context: &str, text: &str) -> Result<(), KernelError> {
     let parse = |message: String| KernelError::Parse {
         context: context.to_owned(),
         message,
@@ -581,7 +591,7 @@ pub fn parse_document(context: &str, text: &str) -> Result<Vec<LiNo<String>>, Ke
              is written without the colon)"
         )));
     }
-    parse_lino_to_links(text).map_err(|e| parse(e.to_string()))
+    Ok(())
 }
 
 /// Parse a single term (`a`, `(a b)` or `(x: a b)`) from text.
@@ -638,41 +648,84 @@ pub fn desugar(nodes: &[LiNo<String>], f: &Foundation) -> Result<Vec<Duplet>, Ke
 /// and what happens then is for the merge policy to say.
 #[must_use]
 pub fn redefinitions(nodes: &[LiNo<String>]) -> Vec<Redefinition> {
-    let mut order: Vec<(String, String)> = Vec::new();
-    let mut counts: BTreeMap<(String, String), usize> = BTreeMap::new();
+    let mut siblings = Siblings::default();
     for node in nodes {
+        siblings.add(node);
+    }
+    siblings.redefinitions()
+}
+
+/// For each parent and name: where it was first defined, and how often.
+#[derive(Default)]
+struct Siblings {
+    seen: BTreeMap<(String, String), (usize, usize)>,
+}
+
+impl Siblings {
+    fn add(&mut self, node: &LiNo<String>) {
         let key = match node {
             LiNo::Link { id: Some(id), .. } => (String::new(), id.clone()),
             LiNo::Link { id: None, values } => match values.as_slice() {
                 [parent, LiNo::Link { id: Some(id), .. }] => {
                     (term_of(parent).to_string(), id.clone())
                 }
-                _ => continue,
+                _ => return,
             },
-            LiNo::Ref(_) => continue,
+            LiNo::Ref(_) => return,
         };
-        let count = counts.entry(key.clone()).or_insert(0);
-        if *count == 0 {
-            order.push(key);
-        }
-        *count += 1;
+        let next = self.seen.len();
+        self.seen.entry(key).or_insert((next, 0)).1 += 1;
     }
-    order
-        .into_iter()
-        .filter_map(|key| {
-            let count = counts[&key];
-            (count > 1).then_some(Redefinition {
-                parent: key.0,
-                id: key.1,
-                count,
-            })
-        })
-        .collect()
+
+    /// The names defined more than once, in the order they were first defined.
+    fn redefinitions(self) -> Vec<Redefinition> {
+        let mut found: Vec<_> = self.seen.into_iter().filter(|(_, (_, n))| *n > 1).collect();
+        found.sort_by_key(|(_, (first, _))| *first);
+        found
+            .into_iter()
+            .map(|((parent, id), (_, count))| Redefinition { parent, id, count })
+            .collect()
+    }
 }
 
-/// [`redefinitions`] of a document given as text.
+/// [`redefinitions`] of a document given as text, read one top-level
+/// statement at a time.
+///
+/// The stream reader of Links Notation ends a statement only where the
+/// whole-document reader would, so ten million lines are linted in the
+/// memory of their text and names, not of their tree. Where the stream
+/// reader stops, the document is read whole, so that the error is the one
+/// [`parse_document`] gives.
 pub fn lint(context: &str, text: &str) -> Result<Vec<Redefinition>, KernelError> {
-    Ok(redefinitions(&parse_document(context, text)?))
+    let unix;
+    let text = if text.contains('\r') {
+        unix = text.replace("\r\n", "\n");
+        unix.as_str()
+    } else {
+        text
+    };
+    check_layout(context, text)?;
+    let mut siblings = Siblings::default();
+    if stream_siblings(text, &mut siblings).is_err() {
+        return Ok(redefinitions(&parse_document(context, text)?));
+    }
+    Ok(siblings.redefinitions())
+}
+
+/// Count the definitions of every statement the stream reader completes.
+fn stream_siblings(text: &str, siblings: &mut Siblings) -> Result<(), StreamParseError> {
+    let mut stream = StreamParser::new();
+    stream.set_collect(false);
+    stream.set_max_buffer_size(text.len().max(1))?;
+    for line in text.split_inclusive('\n') {
+        for node in stream.write(line)? {
+            siblings.add(&node);
+        }
+    }
+    for node in stream.finish()? {
+        siblings.add(&node);
+    }
+    Ok(())
 }
 
 /// True when the duplet mentions a notation keyword of `f`, in which case

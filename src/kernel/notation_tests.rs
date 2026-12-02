@@ -486,6 +486,44 @@ fn lint_finds_names_defined_twice_among_siblings() {
     assert!(nested[0].parent.contains("given k"), "{}", nested[0].parent);
 }
 
+/// `lint` reads a statement at a time; it must find what reading the whole
+/// document finds, and refuse what it refuses with the same words.
+#[test]
+fn lint_reads_a_statement_at_a_time_as_the_whole_reader_does() {
+    let documents = [
+        "x: a x\ny: a y\nx: b x\n",
+        // A quote may run over lines: `b: y` is inside it, not a statement.
+        "a 'x\nb: y'\nb: z\n",
+        "a \"x\nb: y\"\nb: z\nb: w\n",
+        "a '''x\nb: y\n'''\nb: z\n",
+        // Children, comments and blank lines between them, `\r\n` line ends.
+        "x: a x\n  y: b y\n\n  # note\n  y: c y\nx\n  p o\n",
+        "x: a x\r\nx: b x\r\n",
+        "(x: a\n  b)\nx: c d\n",
+        "",
+        // What the reader refuses.
+        "(a: b c\n",
+        "x: a x\n\ty: b y\n",
+        "x:\ny: a y\n",
+    ];
+    for text in documents {
+        let whole = parse_document("t", text).map(|nodes| redefinitions(&nodes));
+        match (lint("t", text), whole) {
+            (Ok(streamed), Ok(whole)) => assert_eq!(streamed, whole, "{text:?}"),
+            (Err(streamed), Err(whole)) => {
+                assert_eq!(streamed.to_string(), whole.to_string(), "{text:?}");
+            }
+            (streamed, whole) => panic!("{text:?}: {streamed:?} but {whole:?}"),
+        }
+    }
+    // A statement larger than the stream reader's default buffer (10 MB)
+    // is still read as a statement and not left to the whole reader.
+    let long = format!("x: a '{}'\nx: b c\n", "z".repeat(11 << 20));
+    let mut siblings = Siblings::default();
+    stream_siblings(&long, &mut siblings).unwrap();
+    assert_eq!(siblings.redefinitions()[0].count, 2);
+}
+
 #[test]
 fn parse_errors_name_the_context() {
     let err = Network::from_lino("broken", "(a: b c\n").unwrap_err();
