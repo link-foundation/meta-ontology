@@ -37,6 +37,18 @@ case a-theorem-is-data-and-not-a-rule
   expect (entails ($x: $t $x) ($x: $x $x)) unknown
   expect (entails-reason ($x: $t $x) ($x: $x $x)) not-derivable-within-axioms
   expect (prove (concept: concept concept)) unknown
+case a-rule-of-plain-names-is-no-rule
+  include kernel.bootstrap
+  given k
+    a: type a
+    b: type b
+    names: rule a b
+    half: rule (a: type a) b
+    whole: rule (a: type a) (c: type c)
+  expect (statements rule) 1
+  expect (derived) 1
+  expect (prove (c: type c)) proven
+  expect (contains (names: rule a b)) true
 case one-undefined-word-breaks-the-proof
   include kernel.bootstrap
   include kernel.foundation

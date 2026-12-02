@@ -192,7 +192,9 @@ impl Network {
     /// with any other word (`theorem`, `lemma`, `conjecture`, ...) they are
     /// statements stored as data, to be checked by
     /// [`Derivation::entails`](super::rules::Derivation) and never applied.
-    /// A link `t: marker t` only types `t` and carries no statement.
+    /// A link `t: marker t` only types `t` and carries no statement. Each
+    /// side is a link or a list of links: a name alone states nothing, so
+    /// `t: marker a b` is a link like any other and no statement either.
     #[must_use]
     pub fn marked(&self, marker: &Term) -> Vec<Rule> {
         let foundation = self.foundation();
@@ -201,7 +203,9 @@ impl Network {
             let Term::Pair(premises, conclusions) = &f.duplet.target else {
                 continue;
             };
-            if f.duplet.is_anonymous() || !matches!(f.duplet.id, Term::Name(_)) {
+            let stated = |t: &Term| matches!(t, Term::Pair(..) | Term::Link(_));
+            let named = !f.duplet.is_anonymous() && matches!(f.duplet.id, Term::Name(_));
+            if !named || !stated(premises) || !stated(conclusions) {
                 continue;
             }
             out.push(Rule {
@@ -365,6 +369,22 @@ mod tests {
             Term::name("a"),
         ));
         assert_ne!(chain.len(), 0);
+    }
+
+    /// A side of a rule is a link. Plain names state nothing, so a link
+    /// from the rule word to two of them is no rule and derives nothing.
+    #[test]
+    fn a_rule_of_plain_names_is_no_rule() {
+        for text in [
+            "r: rule a b\n",
+            "r: rule a (b: c b)\n",
+            "r: rule (a: c a) b\n",
+        ] {
+            let n = net(&format!("a: a a\nb: b b\n{text}"));
+            assert!(n.rules().is_empty(), "{text}");
+            assert!(n.saturate(Bounds::default()).steps.is_empty(), "{text}");
+        }
+        assert_eq!(net("r: rule (a: c a) (b: c b)\n").rules().len(), 1);
     }
 
     #[test]
