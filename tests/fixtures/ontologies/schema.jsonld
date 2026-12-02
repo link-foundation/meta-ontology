@@ -1,0 +1,31 @@
+{
+  "@context": {
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "schema": "https://schema.org/",
+    "xsd": "http://www.w3.org/2001/XMLSchema#"
+  },
+  "@graph": [
+    {
+      "@id": "schema:Thing",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Thing",
+      "rdfs:comment": "Anything at all."
+    },
+    {
+      "@id": "schema:Person",
+      "@type": "rdfs:Class",
+      "rdfs:label": "Person",
+      "rdfs:comment": "A human being: alive, dead or made up.",
+      "rdfs:subClassOf": { "@id": "schema:Thing" }
+    },
+    {
+      "@id": "schema:name",
+      "@type": "rdf:Property",
+      "rdfs:label": { "@language": "en", "@value": "name" },
+      "schema:domainIncludes": { "@id": "schema:Thing" },
+      "schema:rangeIncludes": { "@id": "schema:Text" },
+      "schema:position": { "@type": "xsd:integer", "@value": "1" }
+    }
+  ]
+}

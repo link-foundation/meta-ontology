@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<frame name="Abandonment" ID="2031" xmlns="http://framenet.icsi.berkeley.edu">
+    <definition>&lt;def-root&gt;An &lt;fex name="Agent"&gt;Agent&lt;/fex&gt; leaves a Theme behind.&lt;/def-root&gt;</definition>
+    <FE coreType="Core" abbrev="Age" name="Agent" ID="12338">
+        <definition>The one who leaves.</definition>
+        <semType name="Sentient" ID="5"/>
+    </FE>
+    <FE coreType="Core" name="Theme" ID="12339">
+        <definition>What is left behind.</definition>
+    </FE>
+    <frameRelation type="Inherits from">
+        <relatedFrame ID="111">Intentionally_affect</relatedFrame>
+    </frameRelation>
+    <frameRelation type="See also">
+        <relatedFrame ID="1653">Quitting_a_place</relatedFrame>
+    </frameRelation>
+    <lexUnit status="Finished_Initial" POS="V" name="abandon.v" ID="14838" lemmaID="1">
+        <definition>FN: to leave for good.</definition>
+        <lexeme order="1" headword="false" breakBefore="false" POS="V" name="abandon"/>
+    </lexUnit>
+</frame>

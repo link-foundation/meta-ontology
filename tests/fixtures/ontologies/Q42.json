@@ -1,0 +1,16 @@
+{"entities": {"Q42": {
+  "type": "item", "id": "Q42",
+  "labels": {"en": {"language": "en", "value": "Douglas Adams"},
+             "ru": {"language": "ru", "value": "Дуглас Адамс"}},
+  "descriptions": {"en": {"language": "en", "value": "English writer and humorist"}},
+  "claims": {
+    "P31": [{"mainsnak": {"snaktype": "value", "property": "P31", "datatype": "wikibase-item",
+              "datavalue": {"type": "wikibase-entityid",
+                            "value": {"entity-type": "item", "numeric-id": 5, "id": "Q5"}}},
+             "type": "statement", "rank": "normal"}],
+    "P569": [{"mainsnak": {"snaktype": "value", "property": "P569", "datatype": "time",
+               "datavalue": {"type": "time",
+                             "value": {"time": "+1952-03-11T00:00:00Z", "precision": 11}}},
+              "type": "statement", "rank": "normal"}]
+  }
+}}}

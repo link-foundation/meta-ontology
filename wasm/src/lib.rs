@@ -1,9 +1,13 @@
-//! WASM build of the frozen trust kernel.
+//! WASM build of the frozen trust kernel and of the importers that feed it.
 //!
-//! The kernel sources are compiled verbatim from `../src/kernel` (one
-//! source tree, two runtimes), and the only thing added here is a minimal
-//! ABI so that any host with a `WebAssembly` implementation can call the
-//! JSON command API without a binding generator:
+//! The kernel sources are compiled verbatim from `../src/kernel` and the
+//! importers from `../src/import` (one source tree, two runtimes). The
+//! importers stay outside the kernel here as they do in the Rust crate: they
+//! turn Turtle, RDF/XML, JSON-LD, KIF, Wikidata JSON or `ConceptNet` tables
+//! into Links Notation, and the kernel then reads that text like any other.
+//! The only thing added here is a minimal ABI so that any host with a
+//! `WebAssembly` implementation can call the JSON command API without a
+//! binding generator:
 //!
 //! 1. `kernel_alloc(len)` returns a buffer the host writes the UTF-8 JSON
 //!    request into;
@@ -12,10 +16,18 @@
 //!    little-endian length of the UTF-8 JSON response that follows;
 //! 3. `kernel_free_result(ptr)` releases a result buffer.
 //!
+//! A request goes through [`import::api::run_json`]: `import` and `formats`
+//! are answered by the importers, a foreign document in any other request is
+//! imported first, and everything else reaches [`kernel::api::run_json`]
+//! unchanged.
+//!
 //! The host-side loader lives in `js/kernel.mjs`.
 
 #[path = "../../src/kernel/mod.rs"]
 pub mod kernel;
+
+#[path = "../../src/import/mod.rs"]
+pub mod import;
 
 /// Bytes reserved for the response length header.
 const HEADER: usize = 4;
@@ -47,7 +59,7 @@ pub unsafe extern "C" fn kernel_run_json(ptr: *mut u8, len: usize) -> *mut u8 {
     let request = unsafe { Vec::from_raw_parts(ptr, len, len.max(1)) };
     let response = String::from_utf8(request).map_or_else(
         |_| r#"{"ok":false,"error":"request is not valid UTF-8"}"#.to_owned(),
-        |text| kernel::api::run_json(&text),
+        |text| import::api::run_json(&text),
     );
     let body = response.into_bytes();
     let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
@@ -99,5 +111,25 @@ mod tests {
         assert!(text.contains("132b74a1b6d10aad729311638617222252b2e011746b549f2fdb4cfb3b2f243a"));
         // SAFETY: freeing the result exactly once.
         unsafe { kernel_free_result(out) };
+    }
+
+    #[test]
+    fn the_abi_serves_the_importers_too() {
+        let request = serde_json::json!({
+            "command": "hash",
+            "network": [{
+                "name": "zoo",
+                "format": "ntriples",
+                "text": "<http://www.w3.org/2002/07/owl#Thing> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n",
+            }],
+        });
+        let direct = import::api::run_value(&request);
+        assert_eq!(direct["ok"], true, "{direct}");
+        assert_eq!(direct["imports"][0]["links"], 3, "{direct}");
+        let lino = kernel::api::run_value(&serde_json::json!({
+            "command": "hash",
+            "network": "owl.Thing: rdf.type owl.Class\nowl: namespace 'http://www.w3.org/2002/07/owl#'\nrdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'\n",
+        }));
+        assert_eq!(direct["hash"], lino["hash"], "{direct} {lino}");
     }
 }
