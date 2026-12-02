@@ -1,28 +1,9 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-fn bin() -> PathBuf {
-    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    p.push("target");
-    p.push("debug");
-    p.push(if cfg!(windows) {
-        "meta-ontology.exe"
-    } else {
-        "meta-ontology"
-    });
-    p
-}
-
+/// The binary Cargo built for this test run (never a stale cached copy).
 fn ensure_built() -> PathBuf {
-    let path = bin();
-    if !path.exists() {
-        let status = Command::new("cargo")
-            .args(["build", "--bin", "meta-ontology"])
-            .status()
-            .expect("cargo build");
-        assert!(status.success(), "cargo build failed");
-    }
-    path
+    PathBuf::from(env!("CARGO_BIN_EXE_meta-ontology"))
 }
 
 #[test]
