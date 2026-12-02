@@ -172,3 +172,89 @@ test('the whole conformance corpus passes in JS', async () => {
   assert.equal(ok, true);
   assert.ok(results.length >= 12);
 });
+
+const fixtures = path.join(root, 'tests', 'fixtures', 'ontologies');
+const ontologies = () =>
+  loadSpecs([
+    `schema=${path.join(fixtures, 'schema.ttl')}`,
+    `dbpedia=${path.join(fixtures, 'dbpedia.nt')}`,
+    `sumo=${path.join(fixtures, 'sumo.kif')}`,
+    `wikidata=${path.join(fixtures, 'Q42.json')}`,
+    `conceptnet=${path.join(fixtures, 'conceptnet.csv')}`,
+    `framenet=${path.join(fixtures, 'framenet')}`,
+    `alignments=${path.join(root, 'networks', 'alignments')}`,
+  ]);
+
+test('the loader marks foreign ontology files for import', () => {
+  const loaded = ontologies();
+  assert.deepEqual(
+    loaded.map((d) => [d.name, d.file, d.namespace]),
+    [
+      ['schema', 'schema.ttl', undefined],
+      ['dbpedia', 'dbpedia.nt', undefined],
+      ['sumo', 'sumo.kif', undefined],
+      ['wikidata', 'Q42.json', undefined],
+      ['conceptnet', 'conceptnet.csv', undefined],
+      ['framenet.Abandonment', 'Abandonment.xml', 'framenet'],
+      ['alignments.upper', undefined, undefined],
+    ],
+  );
+});
+
+test('the kernel host reads the nine foreign formats', () => {
+  const formats = kernel.run({ command: 'formats' });
+  assert.deepEqual(formats.formats, [
+    'ntriples',
+    'nquads',
+    'turtle',
+    'rdfxml',
+    'jsonld',
+    'kif',
+    'wikidata',
+    'conceptnet',
+    'framenet',
+  ]);
+  const hashes = new Set();
+  for (const file of ['schema.ttl', 'schema.nt', 'schema.nq', 'schema.rdf', 'schema.jsonld']) {
+    const [document] = loadSpecs([`schema=${path.join(fixtures, file)}`]);
+    const imported = kernel.run({ command: 'import', context: 'schema', file, text: document.text });
+    assert.equal(imported.ok, true, file);
+    assert.equal(imported.links, 16, file);
+    assert.equal(imported.statements, 12, file);
+    assert.equal(kernel.run({ command: 'lint', network: imported.lino }).clean, true, file);
+    hashes.add(kernel.run({ command: 'hash', mode: 'named', network: [document] }).hash);
+  }
+  // One vocabulary in five serialisations is one network.
+  assert.equal(hashes.size, 1);
+});
+
+test('a malformed foreign document is refused with the line it fails at', () => {
+  const r = kernel.run({ command: 'import', format: 'ntriples', text: '<a> <b> .\n' });
+  assert.equal(r.ok, false);
+  assert.equal(r.error, 'line 1: expected an IRI, a prefixed name or a literal, found `.`');
+});
+
+test('ontologies that were written apart merge and prove together', () => {
+  const sources = ontologies();
+  const merged = kernel.run({ command: 'merge', inputs: sources });
+  assert.equal(merged.ok, true);
+  assert.equal(merged.facts, 187);
+  assert.equal(merged.conflicts.length, 0);
+  assert.equal(merged.imports.length, 6);
+  assert.match(merged.lino, /\n {4}\(wd\.Q42: wdt\.P31 wd\.Q5\) wikidata\n/u);
+  assert.match(merged.lino, /\n {4}\(sumo\.Hominid: sumo\.subclass sumo\.Primate\) sumo\n/u);
+
+  const proof = kernel.run({ command: 'prove', network: sources, goal: 'wd.Q42: rdf.type sumo.Entity' });
+  assert.equal(proof.verdict, 'proven');
+  assert.ok(proof.trace.length > 1);
+  const open = kernel.run({ command: 'prove', network: sources, goal: 'wd.Q42: rdf.type sumo.Human' });
+  assert.equal(open.verdict, 'unknown');
+  assert.equal(open.reason, 'not-derivable-within-axioms');
+  // Without the alignment network the ontologies do not meet.
+  const apart = kernel.run({
+    command: 'prove',
+    network: sources.filter((d) => d.name !== 'alignments.upper'),
+    goal: 'wd.Q42: rdf.type sumo.Entity',
+  });
+  assert.equal(apart.verdict, 'unknown');
+});

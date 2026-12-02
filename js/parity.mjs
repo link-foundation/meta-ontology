@@ -35,6 +35,19 @@ export function parityRequests() {
   const self = loadSpecs(
     ['kernel', 'semantics', 'foundations', 'theorems'].map((d) => `${d}=${path.join(root, 'networks', d)}`),
   );
+  // Foreign ontologies: the importers are compiled into both runtimes.
+  const fixtures = path.join(root, 'tests', 'fixtures', 'ontologies');
+  const fixture = (name) => readFileSync(path.join(fixtures, name), 'utf8');
+  const sources = loadSpecs([
+    `schema=${path.join(fixtures, 'schema.ttl')}`,
+    `dbpedia=${path.join(fixtures, 'dbpedia.nt')}`,
+    `sumo=${path.join(fixtures, 'sumo.kif')}`,
+    `wikidata=${path.join(fixtures, 'Q42.json')}`,
+    `conceptnet=${path.join(fixtures, 'conceptnet.csv')}`,
+    `framenet=${path.join(fixtures, 'framenet')}`,
+    `alignments=${path.join(root, 'networks', 'alignments')}`,
+  ]);
+  const declared = '@prefix ex: <http://example.org/vocab#> .\nex:a ex:knows ex:b .\n';
   const policy = readFileSync(path.join(root, 'networks', 'policies', 'merge.lino'), 'utf8');
   const requests = [
     { command: 'version' },
@@ -71,6 +84,37 @@ export function parityRequests() {
     { command: 'entails', network: zfc, statement: '($a: axiom $a) ($a: formula $f)', stated: true },
     { command: 'entails', network: bootstrap, statement: 'not a statement' },
     { command: 'nope' },
+    { command: 'formats' },
+    ...[
+      'schema.ttl',
+      'schema.nt',
+      'schema.nq',
+      'schema.rdf',
+      'schema.jsonld',
+      'dbpedia.nt',
+      'sumo.kif',
+      'Q42.json',
+      'conceptnet.csv',
+      'framenet/Abandonment.xml',
+    ].map((name) => ({ command: 'import', file: path.basename(name), text: fixture(name), context: 'fixture' })),
+    { command: 'import', format: 'kif', text: fixture('sumo.kif'), context: 'merge', namespace: 'sumo', rules: true },
+    { command: 'import', format: 'wikidata', text: fixture('Q42.json'), languages: ['ru'] },
+    { command: 'import', format: 'turtle', text: declared },
+    { command: 'import', format: 'turtle', text: declared, declared_prefixes: true },
+    { command: 'import', format: 'turtle', text: declared, prefixes: { v: 'http://example.org/vocab#' } },
+    { command: 'import', format: 'turtle', text: declared, foundation: 'small', foundations },
+    { command: 'import', format: 'ntriples', text: '<a> <b> .\n' },
+    { command: 'import', format: 'nope', text: '' },
+    { command: 'import', text: declared },
+    ...['schema.ttl', 'schema.rdf', 'schema.jsonld'].map((name) => ({
+      command: 'hash',
+      mode: 'named',
+      network: [{ name: 'schema', file: path.basename(name), text: fixture(name) }],
+    })),
+    { command: 'merge', inputs: sources },
+    { command: 'prove', network: sources, goal: 'wd.Q42: rdf.type sumo.Entity' },
+    { command: 'prove', network: sources, goal: 'wd.Q42: rdf.type sumo.Human' },
+    { command: 'lint', network: sources },
   ];
   for (const file of suiteFiles([path.join(root, 'networks', 'conformance')])) {
     requests.push({
