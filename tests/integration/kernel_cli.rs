@@ -268,3 +268,187 @@ fn api_answers_one_json_response_per_request_line() {
         "132b74a1b6d10aad729311638617222252b2e011746b549f2fdb4cfb3b2f243a"
     );
 }
+
+const SELF: [&str; 4] = [
+    "networks/kernel",
+    "networks/semantics",
+    "networks/foundations",
+    "networks/theorems",
+];
+
+#[test]
+fn lint_reports_a_name_defined_twice_and_accepts_the_networks() {
+    let twice = write_temp(
+        "twice.lino",
+        "owl.DataRange: rdfs.Class owl.DataRange\nowl.DataRange: rdfs.subClassOf rdfs.Datatype\n",
+    );
+    let out = kernel(&["lint", twice.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(stdout(&out).contains("`owl.DataRange` is defined 2 times; state it once"));
+    let once = write_temp(
+        "once.lino",
+        "owl.DataRange:\n  and\n    rdfs.Class owl.DataRange\n    rdfs.subClassOf rdfs.Datatype\n",
+    );
+    let out = kernel(&["lint", once.to_str().unwrap()]);
+    assert!(out.status.success(), "{}{}", stdout(&out), stderr(&out));
+    let all = kernel(&["lint", "networks"]);
+    assert!(all.status.success(), "{}{}", stdout(&all), stderr(&all));
+    assert!(stderr(&all).contains(" 0 names defined twice"));
+    let json: serde_json::Value = serde_json::from_str(&stdout(&kernel(&[
+        "lint",
+        "--json",
+        twice.to_str().unwrap(),
+    ])))
+    .expect("json");
+    assert_eq!(json["clean"], false);
+    assert_eq!(json["redefinitions"][0]["id"], "owl.DataRange");
+}
+
+#[test]
+fn every_spelling_of_a_conjunction_normalises_to_the_indented_one() {
+    let indented =
+        "owl.DataRange:\n  and\n    rdfs.Class owl.DataRange\n    rdfs.subClassOf rdfs.Datatype\n";
+    for spelling in [
+        indented,
+        "owl.DataRange: and ((rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype))\n",
+        "owl.DataRange: and (rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype)\n",
+        "owl.DataRange: (rdfs.Class owl.DataRange) and (rdfs.subClassOf rdfs.Datatype)\n",
+    ] {
+        let file = write_temp("spelling.lino", spelling);
+        let out = kernel(&["normalize", "-n", file.to_str().unwrap()]);
+        assert!(out.status.success(), "{}", stderr(&out));
+        assert_eq!(stdout(&out), indented, "{spelling}");
+    }
+}
+
+#[test]
+fn foundation_reports_the_default_and_a_redefinition() {
+    let core = kernel(&["foundation"]);
+    assert!(core.status.success(), "{}", stderr(&core));
+    let report = stdout(&core);
+    assert!(report.starts_with("foundation core\nlineage core\n"));
+    assert!(report.contains("role conjunction notation and host-seed host\n"));
+    let carried = kernel(&["foundation", "-n", "networks/kernel/foundation.lino"]);
+    assert!(stdout(&carried).contains("role conjunction notation and links-defined core\n"));
+    assert!(!stdout(&carried).contains("host-seed"));
+    let registry = ["networks/kernel/foundation.lino", "networks/foundations"];
+    let closed = kernel(&[
+        "foundation",
+        "--foundation",
+        "closed-world",
+        "--foundations",
+        registry[0],
+        registry[1],
+    ]);
+    assert!(closed.status.success(), "{}", stderr(&closed));
+    assert!(stdout(&closed).starts_with("foundation closed-world\nlineage closed-world core\n"));
+    assert!(stdout(&closed)
+        .contains("role verdict-none verdict refuted user-overridden closed-world\n"));
+    // The declaration it prints is itself a foundation the kernel reads.
+    let lino = kernel(&[
+        "foundation",
+        "--lino",
+        "--foundation",
+        "closed-world",
+        "--foundations",
+        registry[0],
+        registry[1],
+    ]);
+    let declared = write_temp("closed.lino", &stdout(&lino));
+    let again = kernel(&[
+        "foundation",
+        "--lino",
+        "--foundation",
+        "closed-world",
+        "--foundations",
+        declared.to_str().unwrap(),
+    ]);
+    assert_eq!(stdout(&again), stdout(&lino));
+    // The same goal under the default and under the redefinition.
+    let facts = write_temp("p.lino", "p: true p\n");
+    let open = kernel(&["prove", "q: true q", "-n", facts.to_str().unwrap()]);
+    assert!(stdout(&open).starts_with("unknown (not-derivable-within-axioms)"));
+    let shut = kernel(&[
+        "prove",
+        "q: true q",
+        "-n",
+        facts.to_str().unwrap(),
+        "--foundation",
+        "closed-world",
+        "--foundations",
+        registry[0],
+        registry[1],
+    ]);
+    assert!(stdout(&shut).starts_with("refuted (not-derivable-within-axioms)"));
+    let unknown = kernel(&["foundation", "--foundation", "nope"]);
+    assert_eq!(unknown.status.code(), Some(1));
+    assert!(stderr(&unknown).contains("foundation `nope` is not declared"));
+}
+
+#[test]
+fn entails_proves_the_theorems_the_ontology_states_about_itself() {
+    let mut args = vec!["entails", "--marked", "theorem", "-n"];
+    args.extend(SELF);
+    let all = kernel(&args);
+    assert!(all.status.success(), "{}{}", stdout(&all), stderr(&all));
+    let text = stdout(&all);
+    assert!(text.starts_with("proven (11 of 11 proven)\n"));
+    assert!(
+        text.contains("everything-used-is-defined: proven (derived)\n  (used $x) (defined $x)\n")
+    );
+    assert!(text.contains("nothing-is-both-stated-and-denied: proven (derived)\n"));
+    assert!(text.contains("  holds vacuously\n"));
+
+    // One undefined word: the statement is no longer proven, the trace names
+    // the counterexample and the exit code says so.
+    let broken = write_temp("broken.lino", "widget: gadget widget\n");
+    let mut args = vec!["entails", "(used $x) (defined $x)", "--listed", "2", "-n"];
+    args.extend(SELF);
+    args.push(broken.to_str().unwrap());
+    let open = kernel(&args);
+    assert_eq!(open.status.code(), Some(2));
+    assert!(stdout(&open).starts_with("unknown (not-derivable-within-axioms)\n"));
+    assert!(stdout(&open).contains("(used gadget) but (defined gadget) is not derivable"));
+
+    let mut args = vec!["entails", "--marked", "theorem", "--json", "-n"];
+    args.extend(SELF);
+    args.push(broken.to_str().unwrap());
+    let json: serde_json::Value = serde_json::from_str(&stdout(&kernel(&args))).expect("json");
+    assert_eq!(json["verdict"], "unknown");
+    assert_eq!(json["total"], 11);
+    assert_eq!(json["proven"], 8);
+}
+
+#[test]
+fn entails_refutes_by_counterexample_and_reads_what_is_written() {
+    let birds = write_temp(
+        "birds.lino",
+        "bird: type bird\na: bird a\nb: bird b\n(flies a)\n(not (flies b))\n",
+    );
+    let birds = birds.to_str().unwrap();
+    let refuted = kernel(&["entails", "($x: bird $x) (flies $x)", "-n", birds]);
+    assert_eq!(refuted.status.code(), Some(2));
+    assert!(stdout(&refuted).starts_with("refuted (negation-derived)\n"));
+    assert!(stdout(&refuted).contains("(b: bird b) but (not (flies b)) holds"));
+    // Over ZFC the closure never ends (omega has a successor for every
+    // member), so a statement about everything stays open...
+    let zfc = "networks/theories/zfc.lino";
+    let statement = "($a: axiom $a) ($a: formula $f)";
+    let open = kernel(&["entails", statement, "-n", zfc]);
+    assert_eq!(open.status.code(), Some(2));
+    assert!(stdout(&open).starts_with("unknown (resource-bound)\n"));
+    // ...while what the theory states is decided.
+    let stated = kernel(&["entails", statement, "--stated", "-n", zfc]);
+    assert!(
+        stated.status.success(),
+        "{}{}",
+        stdout(&stated),
+        stderr(&stated)
+    );
+    assert!(stdout(&stated).starts_with("proven (derived)\n"));
+    let neither = kernel(&["entails", "-n", zfc]);
+    assert!(!neither.status.success());
+    let malformed = kernel(&["entails", "just-a-name", "-n", zfc]);
+    assert_eq!(malformed.status.code(), Some(1));
+    assert!(stderr(&malformed).contains("a statement has the shape"));
+}

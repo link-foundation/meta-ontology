@@ -286,6 +286,26 @@ mod tests {
     }
 
     #[test]
+    fn a_link_pattern_meets_an_anonymous_link_nested() {
+        // `(flies b)` is the link whose id is its own structure; nested
+        // under `not` it is that same pair, and `($i: $s $t)` meets it.
+        let n = net("a: bird a\n(flies b)\n(not (flies b))\n(not (a: bird a))\n");
+        let parse = |text| crate::kernel::network::parse_duplet(text).unwrap();
+        let both = [parse("$i: $s $t"), parse("not ($i: $s $t)")];
+        let found = n.query(&both);
+        assert_eq!(found.len(), 2);
+        let ids: Vec<String> = found.iter().map(|s| s["$i"].to_string()).collect();
+        assert!(ids.contains(&"a".to_owned()));
+        assert!(ids.contains(&"(flies b)".to_owned()));
+        // Substituting gives the anonymous link back in its one spelling.
+        let anonymous = found.iter().find(|s| s["$i"] != Term::name("a")).unwrap();
+        assert_eq!(
+            apply_duplet(&both[1], anonymous).to_string(),
+            "(not (flies b))"
+        );
+    }
+
+    #[test]
     fn conjunctive_query_joins_on_shared_variables() {
         let n = net("a: t a\nb: a b\nt: type t\n");
         let patterns = [

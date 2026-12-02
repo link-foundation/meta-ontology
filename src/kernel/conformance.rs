@@ -397,6 +397,47 @@ fn closure<'a>(
     saturated.get_or_insert_with(|| net.saturate(bounds))
 }
 
+/// Every query kind an `expect` line may ask. The semantics network
+/// (`networks/semantics/operational.lino`) states one `query.<kind>` for
+/// each of them, and the test suite keeps the two lists equal.
+pub const QUERIES: [&str; 35] = [
+    "count",
+    "contains",
+    "equivalent",
+    "same-shape",
+    "hash",
+    "prove",
+    "reason",
+    "entails",
+    "entails-reason",
+    "instances",
+    "statements",
+    "unproven",
+    "stated",
+    "value",
+    "value-in",
+    "derived",
+    "truncated",
+    "stop",
+    "is-a",
+    "conforms",
+    "supertypes",
+    "render",
+    "lossless",
+    "missing",
+    "merge-conflicts",
+    "merge-contains",
+    "render-prove",
+    "render-value",
+    "foundation",
+    "word",
+    "status",
+    "self-defined",
+    "reads",
+    "reads-as",
+    "redefinitions",
+];
+
 /// Like [`answer_cached`] with explicit resource bounds for the rules.
 pub fn answer_bounded(
     net: &Network,
@@ -540,7 +581,9 @@ pub fn answer_bounded(
             let count = if kind == "merge-conflicts" {
                 args.len()
             } else {
-                args.len() - 1
+                args.len()
+                    .checked_sub(1)
+                    .ok_or_else(|| KernelError::Invalid("missing argument 0".to_owned()))?
             };
             for i in 0..count {
                 let ctx = arg_name(args, i)?;
@@ -706,6 +749,21 @@ mod tests {
         let text = "case m\n  given policy\n    exclusive: foundation anti-foundation\n    ru: lexicon ru\n    ru.set: множество set\n    ru.type: тип type\n  given zfc\n    set: type set\n    foundation: axiom foundation\n  given afa\n    set: type set\n    anti-foundation: axiom anti-foundation\n  expect (merge-conflicts zfc afa) 1\n  expect (merge-contains zfc afa (zfc.foundation: axiom zfc.foundation)) true\n  expect (merge-contains zfc afa (set: type set)) true\n  expect (render ru (set: type set)) (множество: тип множество)\n  expect (lossless ru zfc) true\n  expect (missing ru zfc) 2\n  expect (same-shape zfc afa) true\n";
         let report = run_document("t", text, &Network::new()).unwrap();
         assert!(report.ok(), "{}", report.summary());
+    }
+
+    #[test]
+    fn every_listed_query_kind_is_answered() {
+        let net = Network::from_lino("t", "a: a a\n").unwrap();
+        for kind in QUERIES {
+            // Without its arguments a known kind complains about them (or
+            // answers); only an unknown kind is rejected by name.
+            let outcome = answer_bounded(&net, &Term::name(kind), net.bounds(), &mut None);
+            if let Err(e) = outcome {
+                assert!(!e.to_string().contains("unknown query kind"), "{kind}: {e}");
+            }
+        }
+        let err = answer_bounded(&net, &Term::name("nope"), net.bounds(), &mut None).unwrap_err();
+        assert!(err.to_string().contains("unknown query kind `nope`"));
     }
 
     #[test]

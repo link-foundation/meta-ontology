@@ -262,7 +262,15 @@ impl Derivation {
                 .collect();
             shown.join(" ")
         };
-        let mut trace = vec![format!("{} instances of the premises", instances.len())];
+        let mut trace = vec![format!(
+            "{} {} of the premises",
+            instances.len(),
+            if instances.len() == 1 {
+                "instance"
+            } else {
+                "instances"
+            }
+        )];
         let mut holds: Vec<String> = Vec::new();
         // Counterexamples by kind: denied, missing, contested.
         let mut failures: [Vec<String>; 3] = [Vec::new(), Vec::new(), Vec::new()];
@@ -579,5 +587,67 @@ mod tests {
         let cut = growing.entails(&p, &c, bounds);
         assert_eq!(cut.verdict, Verdict::Unknown);
         assert_eq!(cut.reason, "resource-bound");
+    }
+
+    #[test]
+    fn existential_conclusions_are_read_together() {
+        // `$b` is not bound by the premise: both conclusions must hold of
+        // one and the same `$b`.
+        let n = net(
+            "kind: type kind\npart: type part\nbody: type body\nwheel: part wheel\ncar: kind car\ncar: has wheel\nboat: kind boat\nboat: has sail\nsail: body sail\n",
+        );
+        let bounds = n.bounds();
+        let (p, c) = statement("($x: kind $x) (and ($x: has $b) ($b: part $b))", &n);
+        let apart = n.entails(&p, &c, bounds);
+        assert_eq!(apart.verdict, Verdict::Unknown);
+        assert_eq!(apart.reason, "not-derivable-within-axioms");
+        assert_eq!(
+            apart.trace[1],
+            "(boat: kind boat) but (boat: has $b) ($b: part $b) is not derivable"
+        );
+        // A denial elsewhere never turns an existential into a contradiction.
+        let denied = net(
+            "kind: type kind\npart: type part\nwheel: part wheel\ncar: kind car\ncar: has wheel\n(not (car: has sail))\n",
+        );
+        let (p, c) = statement("($x: kind $x) (and ($x: has $b) ($b: part $b))", &denied);
+        let joined = denied.entails(&p, &c, denied.bounds());
+        assert_eq!(joined.verdict, Verdict::Proven);
+        assert_eq!(joined.reason, "derived");
+    }
+
+    #[test]
+    fn a_statement_over_what_is_written_ignores_the_rules() {
+        let n = net(
+            "bird: type bird\na: bird a\nfly:\n  and\n    rule fly\n    ($x: bird $x) (flies $x)\n",
+        );
+        let (p, c) = statement("($x: bird $x) (flies $x)", &n);
+        let bounds = n.bounds();
+        assert_eq!(n.entails(&p, &c, bounds).verdict, Verdict::Proven);
+        let stated = n.derive(&[], bounds).entails(&p, &c);
+        assert_eq!(stated.verdict, Verdict::Unknown);
+        assert_eq!(
+            stated.trace[1],
+            "(a: bird a) but (flies a) is not derivable"
+        );
+    }
+
+    #[test]
+    fn theorems_are_data_that_is_checked_and_never_applied() {
+        let n = net(
+            "theorem: type theorem\nbird: type bird\na: bird a\nall-birds-fly:\n  and\n    theorem all-birds-fly\n    ($x: bird $x) (flies $x)\n",
+        );
+        assert_eq!(n.rules().len(), 0);
+        let theorems = n.marked(&Term::name("theorem"));
+        assert_eq!(theorems.len(), 1);
+        assert_eq!(theorems[0].name, Term::name("all-birds-fly"));
+        // Were the theorem applied as a rule it would prove itself.
+        let open = n.entails(&theorems[0].premises, &theorems[0].conclusions, n.bounds());
+        assert_eq!(open.verdict, Verdict::Unknown);
+        let with_fact = net(
+            "theorem: type theorem\nbird: type bird\na: bird a\n(flies a)\nall-birds-fly:\n  and\n    theorem all-birds-fly\n    ($x: bird $x) (flies $x)\n",
+        );
+        let t = &with_fact.marked(&Term::name("theorem"))[0];
+        let proven = with_fact.entails(&t.premises, &t.conclusions, with_fact.bounds());
+        assert_eq!(proven.verdict, Verdict::Proven);
     }
 }
