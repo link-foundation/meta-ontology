@@ -2,7 +2,7 @@
 name = "meta-ontology"
 version = "0.11.0"
 edition = "2021"
-description = "A self-describing meta-ontology stored in Links Notation: library, CLI, microservice, and WASM/React web app (public domain)."
+description = "A self-describing meta-ontology stored in Links Notation on a frozen duplet-link kernel: library, CLI and WebAssembly package (public domain)."
 readme = "README.md"
 license = "Unlicense"
 keywords = ["ontology", "lino", "links-notation", "meta-ontology", "nsm"]

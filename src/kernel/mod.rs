@@ -10,6 +10,10 @@
 //!    ([`bisimulation`]);
 //! 4. context-relative evaluation ([`prover`]).
 //!
+//! The words the kernel reacts to while doing so (`and`, `or`, `rule`, the
+//! truth values, the bounds) are not hardcoded either: a [`foundation`]
+//! binds them, it is data, and the default one can be replaced.
+//!
 //! Everything else (set theories, type theories, OWL, RDF, merge policies,
 //! inference rules, lexicons) lives in `.lino` data under `networks/` and is
 //! verified by the self-hosted conformance corpus ([`conformance`]). The JSON

@@ -8,38 +8,61 @@ this file is the checklist.
 ## Kernel (`src/kernel/`)
 
 - [x] `term.rs` — `Term`, `Duplet`, left-nested lists, lino round trip.
-- [x] `network.rs` — facts with context and serial; id/source/target/head indexes; load from files, directories, `name=path`.
+- [x] `notation.rs` — the reader: statements, the indented `and` block and its other spellings, comments, blank lines, `\r\n`; refuses tab indentation.
+- [x] `network.rs` — facts with context and serial; id/source/target/head indexes; load from files, directories, `name=path`; `lint` (a name defined twice).
 - [x] `pattern.rs` — unification, conjunctive joins, typing closure, pattern (shape) typing.
 - [x] `rules.rs` — rules as data, semi-naive forward chaining, bounds, provenance of derived facts.
 - [x] `bisimulation.rs` — partition refinement, structural/named modes, sha256 hash, equivalence proofs with trace.
-- [x] `prover.rs` — Belnap FOUR evaluation, context restriction, `proven`/`refuted`/`unknown` with reasons.
+- [x] `foundation.rs` — the registry of foundations: every word the kernel reacts to, the truth values, the bounds and the closed-world switch are bound by data.
+- [x] `prover.rs` — Belnap FOUR evaluation, context restriction, `proven`/`refuted`/`unknown` with reasons; `entails` over every matching link.
 - [x] `merge.rs` — policy from data, context isolation, provenance records.
-- [x] `rewrite.rs` — lexicons from data, lossless/complete rendering checks.
+- [x] `rewrite.rs` — lexicons from data, lossless/complete rendering checks, a foundation rewritten with the network.
 - [x] `conformance.rs` — `.lino` suites with `case`/`given`/`include`/`bounds`/`expect`.
 - [x] `api.rs` — JSON API, `API_VERSION`, `KERNEL_VERSION`.
 
+## Importers (`src/import/`, outside the kernel)
+
+- [x] `turtle.rs` (Turtle, N-Triples, N-Quads), `rdfxml.rs`, `jsonld.rs`, `kif.rs`, `wikidata.rs`, `conceptnet.rs`, `framenet.rs` — nine formats, listed by `kernel formats`.
+- [x] `names.rs` — the well-known prefixes; an address becomes `prefix.LocalName`.
+- [x] Every imported fact keeps the name of its source as its context.
+
 ## Data (`networks/`)
 
-- [x] `kernel/bootstrap.lino` — English-seeded self-defining vocabulary and lexicon.
-- [x] `rules/{typing,membership,lists}.lino`.
+- [x] `kernel/bootstrap.lino` — English-seeded self-defining vocabulary.
+- [x] `kernel/foundation.lino` — the default foundation `core`, as data.
+- [x] `foundations/{closed-world,kleene,paraconsistent,small,symbolic}.lino` — five more foundations.
+- [x] `rules/{typing,membership,lists,alternatives}.lino`.
 - [x] `theories/{rdf,owl2,zfc,afa,dtt}.lino`.
+- [x] `alignments/upper.lino` — the top classes of the published ontologies, joined.
 - [x] `policies/merge.lino`.
-- [x] `lexicon/{ru,es}.lino`.
+- [x] `lexicon/{ru,es}.lino` — every word of every shipped network.
 - [x] `semantics/operational.lino` — self-hosted description of the kernel.
-- [x] `conformance/*.lino` — nine suites.
+- [x] `theorems/self.lino` — eleven theorems the ontology proves about itself.
+- [x] `conformance/*.lino` — fourteen suites.
+- [x] One definition per name in every file of `networks/` and `data/` (`kernel lint`, kept by a test).
 
 ## Hosts
 
-- [x] CLI `meta-ontology kernel …` (`src/kernel_cli.rs`).
+- [x] CLI `meta-ontology kernel …` (`src/kernel_cli.rs`, `src/kernel_cli/args.rs`).
 - [x] WASM crate `wasm/` (`kernel_alloc`, `kernel_run_json`, `kernel_free_result`).
-- [x] Node runner `js/` (`kernel.mjs`, `conformance.mjs`, `parity.mjs`, tests).
-- [x] CI job "Kernel Parity (Rust/WASM/JS)".
+- [x] npm package `js/` (`kernel.mjs`, `networks.mjs`, `conformance.mjs`, `parity.mjs`, `pack-check.mjs`, tests).
+- [x] CI job "Kernel Parity (Rust/WASM/JS)": the corpus through WebAssembly, the same requests to both builds, the packed tarball unpacked elsewhere and asked.
 
-## Follow-ups (not required by issue #11)
+## The dictionary on the kernel
 
-- [ ] Extend the Russian and Spanish lexicons to the theory vocabularies so
-      `render` of a whole theory is `complete`.
-- [ ] Publish the WASM module as an npm package once the API stabilises.
-- [ ] Track upstream `links-notation` parser issues (comments, blank lines,
-      colons in references) and drop the kernel's blank-line stripping when
-      fixed.
+- [x] `data/` is written in the notation of `networks/` and read by `kernel::notation::parse_document`.
+- [x] Mappings name foreign terms the way the importers write them.
+- [x] Exponent tables are kernel lexicons.
+
+## What the first version left open, and where it stands
+
+- [x] The Russian and Spanish lexicons cover every shipped network, so
+      `render` of a whole theory is complete and lossless.
+- [x] The WebAssembly module is an npm package, built and checked in CI.
+- [ ] Upload of that package to the npm registry — blocked: it needs the
+      registry credentials of the organisation.
+- [x] Blank lines and `#` comments are handled by the kernel's reader. The
+      limits of `links-notation` that remain (compound ids, a tab read as no
+      indentation, a group continued on the next line) are reported
+      upstream and listed in
+      [`notation.md`](../case-studies/issue-11/notation.md).

@@ -8,13 +8,44 @@ WebAssembly + React.js web application — public domain.
 
 ## Status
 
-First prototype (MVP). See [issue #1](https://github.com/link-foundation/meta-ontology/issues/1)
-and the milestones in [`ROADMAP.md`](ROADMAP.md). What is shipped today:
+The ontology has two layers and one notation. See the vision in
+[`REQUIREMENTS.md`](REQUIREMENTS.md) and the milestones in
+[`ROADMAP.md`](ROADMAP.md). What is shipped today:
 
-- Library + CLI that load the seed ontology from `data/`.
-- 65 NSM semantic primes + ~25 self-referential link-notation primes.
-- English exponents complete; Spanish and Russian seeded.
-- Cross-ontology mappings to Schema.org, OWL/RDF, SUMO, Wikidata.
+**The kernel and the theories** ([issue #11](https://github.com/link-foundation/meta-ontology/issues/11))
+
+- A frozen duplet-link trust kernel (`src/kernel/`): it stores links,
+  matches patterns, proves two terms equivalent by bisimulation, and
+  evaluates a goal to `true`, `false`, `both` or `unknown`.
+- Everything else is `.lino` data in `networks/`: an English-seeded,
+  self-defining bootstrap; RDF/RDFS, OWL 2, ZFC, AFA and dependent type
+  theory; the rules, the merge policy, and the operational semantics of the
+  kernel itself.
+- Foundations are data too. The simple core is the default; five more are
+  shipped, and the default itself can be redefined.
+- The ontology proves statements about itself: eleven theorems are stored
+  as data and proven by the kernel.
+- Importers for nine published formats (`src/import/`), and a deterministic
+  merge that keeps where every link came from and isolates what conflicts.
+- Lossless rewriting of every shipped network into Russian and Spanish.
+- One definition per name: a name is written once, with an indented `and`
+  block for what holds together and `or` for alternatives; `kernel lint`
+  reports a name that is defined twice.
+- A conformance corpus that is itself `.lino`, run by Rust, WebAssembly and
+  Node with parity checked in CI, and an npm package `meta-ontology-kernel`
+  in `js/`.
+
+**The dictionary** ([issue #1](https://github.com/link-foundation/meta-ontology/issues/1),
+[issue #5](https://github.com/link-foundation/meta-ontology/issues/5))
+
+- Library + CLI that load the dictionary from `data/`. It is written in the
+  same notation as `networks/` and is read by the kernel's reader.
+- 113 concepts: the 65 NSM semantic primes, the self-referential concepts
+  (`link`, `thing`, `concept`, …) and the catalog concepts.
+- Exponents of all 65 primes in English, Spanish and Russian, each in the
+  script of its language.
+- Cross-ontology mappings to Schema.org, OWL, RDF/RDFS, SKOS, SUMO,
+  Wikidata, Cyc, Dublin Core and FOAF, under the names the importers write.
 - Word-coverage check that reports words missing from the ontology.
 - A versioned catalog contract with stable IDs, typed relationships,
   provenance, governance metadata, and stable validation diagnostics.
@@ -23,27 +54,38 @@ and the milestones in [`ROADMAP.md`](ROADMAP.md). What is shipped today:
   plans, and ranked in-memory search.
 - A fixture-backed ingestion contract with redacted secrets, checkpoints,
   partial-failure quarantine, dry runs, and idempotent replay.
-- A frozen duplet-link trust kernel (`src/kernel/`) with an English-seeded,
-  self-defining bootstrap and RDF/RDFS, OWL 2, ZFC, AFA and dependent type
-  theory encoded as `.lino` data (`networks/`); data-driven merge with
-  provenance, a bisimulation prover with canonical hashing, four-valued
-  evaluation, lossless rewriting into other language bases, and a
-  conformance corpus run by Rust, WASM and Node with parity checked in CI
-  (see [issue #11](https://github.com/link-foundation/meta-ontology/issues/11)).
 
-The HTTP microservice and the WASM/React web app are scaffolded only;
-their full implementation is staged in `ROADMAP.md` (M3 and M4).
+**Not done yet.** The HTTP microservice (M3) and the React web app (M4) are
+planned in `ROADMAP.md`; the WebAssembly core the web app needs exists. The
+npm package is built and checked in CI but is not uploaded to the registry.
 
 ## Design
 
-A meta-ontology is an ontology that describes itself. The seed graph
+A meta-ontology is an ontology that describes itself. The dictionary
 contains concepts like `link`, `thing`, `concept`, and `definition` that
 reference each other — for example, `thing` is defined via `concept`,
 and `concept` is defined via `thing`. This is a network with cycles, not
 a tree, which is why we store it in Links Notation.
 
+Every statement is one link, `subject: predicate object`, and a name is
+defined once:
+
+```
+thing:
+  and
+    concept thing
+    label Thing
+    definition thing is something or someone
+    mapping schema.Thing
+```
+
+The kernel knows nothing about `concept`, `label` or `mapping`; it knows
+links. What a word means is said by other links, down to a bootstrap that
+defines itself (`type: type type`).
+
 For the deep analysis see
-[`docs/case-studies/issue-1/`](docs/case-studies/issue-1/) and the
+[`docs/case-studies/issue-1/`](docs/case-studies/issue-1/) and
+[`docs/case-studies/issue-11/`](docs/case-studies/issue-11/), and the
 implementation plan in [`docs/plan/`](docs/plan/).
 
 ## Quick start
@@ -92,6 +134,23 @@ cargo run -- kernel hash -n networks/kernel
 cargo run -- kernel render --base ru -l networks/lexicon -n networks/kernel/bootstrap.lino
 cargo run -- kernel merge networks/theories/zfc.lino networks/theories/afa.lino --policy networks/policies/merge.lino
 
+# Prove the eleven theorems the ontology states about itself
+cargo run -- kernel entails --marked theorem \
+  -n networks/kernel networks/semantics networks/foundations networks/theorems
+
+# Report the active foundation, then another one
+cargo run -- kernel foundation -n networks/kernel
+cargo run -- kernel foundation --foundation kleene --foundations networks/foundations -n networks/kernel
+
+# Read a published ontology, and merge two of them through the alignments
+cargo run -- kernel import tests/fixtures/ontologies/schema.ttl
+cargo run -- kernel merge tests/fixtures/ontologies/schema.ttl \
+  sumo=tests/fixtures/ontologies/sumo.kif networks/alignments/upper.lino \
+  --policy networks/policies/merge.lino
+
+# Check that no name is defined twice
+cargo run -- kernel lint networks data
+
 # Same kernel compiled to WebAssembly, driven from Node
 cargo build --release -p meta-ontology-kernel-wasm --target wasm32-unknown-unknown
 node js/conformance.mjs
@@ -104,8 +163,8 @@ This project follows the issue's directive to use the `link-foundation`
 toolchain:
 
 - [`links-notation`](https://github.com/link-foundation/links-notation)
-  — parser and serializer for the lino format used by every `data/*.lino`
-  file.
+  — parser and serializer for the lino format used by every `.lino` file
+  in `data/` and `networks/`.
 - [`lino-arguments`](https://github.com/link-foundation/lino-arguments)
   — clap-style argument parser with `.lenv` config support, used by the
   CLI binary.
@@ -120,45 +179,62 @@ toolchain:
 
 ```
 .
-├── data/
+├── data/                  # the dictionary, in the notation of networks/
 │   ├── primes/            # NSM semantic primes + per-language exponents
-│   ├── concepts/          # core lino concepts and cross-ontology mappings
-│   └── allowlist.lino     # words that intentionally have no concept
+│   ├── concepts/          # core concepts with their cross-ontology mappings
+│   ├── catalog.lino       # catalog concepts and relationships
+│   └── allowlist*.lino    # words that intentionally have no concept
+├── networks/              # everything the kernel is not
+│   ├── kernel/            # self-defining bootstrap, default foundation
+│   ├── foundations/       # other foundations, as data
+│   ├── theories/          # RDF/RDFS, OWL 2, ZFC, AFA, dependent type theory
+│   ├── rules/             # typing, membership, lists, alternatives
+│   ├── semantics/         # operational semantics of the kernel
+│   ├── theorems/          # what the ontology proves about itself
+│   ├── alignments/        # where published ontologies say the same thing
+│   ├── policies/          # merge policy
+│   ├── lexicon/           # the same words in Russian and Spanish
+│   └── conformance/       # the conformance corpus
 ├── src/
 │   ├── lib.rs             # library entry point
+│   ├── kernel/            # frozen trust kernel: store, match, bisimulate, evaluate
+│   ├── import/            # readers of published ontology formats
+│   ├── kernel_cli.rs      # `meta-ontology kernel …` subcommands
+│   ├── kernel_cli/        # … their arguments and printing
+│   ├── ontology.rs        # Ontology, Concept, Definition, Mapping types
+│   ├── loader.rs          # reads data/ with the kernel's reader, builds the graph
 │   ├── catalog.rs         # identity, validation, interchange, plans, search
 │   ├── ingestion.rs       # connector, checkpoint, normalization contracts
-│   ├── ontology.rs        # Ontology, Concept, Definition, Mapping types
-│   ├── loader.rs          # walks data/, parses lino, builds the graph
 │   ├── words.rs           # tokenizer + scanner used by check-words
-│   ├── kernel/            # frozen trust kernel: store, match, bisimulate, evaluate
-│   ├── kernel_cli.rs      # `meta-ontology kernel …` subcommands
 │   └── main.rs            # CLI binary
-├── networks/              # kernel bootstrap, theories, rules, policies, lexicons, conformance
 ├── wasm/                  # the kernel compiled to wasm32-unknown-unknown
-├── js/                    # Node runner: WASM loader, conformance, Rust/JS parity
+├── js/                    # npm package: WASM loader, conformance, Rust/JS parity
 ├── docs/
 │   ├── case-studies/      # deep research per issue
 │   └── plan/              # per-slice implementation plan
-├── examples/              # library and fixture-ingestion examples
+├── examples/              # library, kernel and fixture-ingestion examples
+├── experiments/           # measurements quoted by the case studies
 ├── tests/
 │   ├── unit/              # unit tests
-│   └── integration/       # CLI integration tests
-├── REQUIREMENTS.md        # canonical requirement list
+│   ├── integration/       # CLI, kernel and importer integration tests
+│   └── fixtures/          # small samples of published ontologies
+├── REQUIREMENTS.md        # vision and canonical requirement list
 ├── ROADMAP.md             # milestones from MVP through 1.0
 └── Cargo.toml
 ```
 
 ## Documentation
 
-- [`REQUIREMENTS.md`](REQUIREMENTS.md) — canonical requirement list
+- [`REQUIREMENTS.md`](REQUIREMENTS.md) — the vision and the canonical
+  requirement list
 - [`ROADMAP.md`](ROADMAP.md) — staged milestones
 - [`docs/plan/`](docs/plan/) — per-slice implementation plan
 - [`docs/case-studies/issue-1/`](docs/case-studies/issue-1/) — deep analysis
 - [`docs/case-studies/issue-5/`](docs/case-studies/issue-5/) — OpenMetadata
   practice analysis and delivered implementation map
 - [`docs/case-studies/issue-11/`](docs/case-studies/issue-11/) — trust
-  kernel case study, architecture specification and research notes
+  kernel case study: architecture specification, the notation decision,
+  the measured imports of published ontologies, and research notes
 - [`docs/case-studies/ecosystem-foundation-audit.md`](docs/case-studies/ecosystem-foundation-audit.md)
   — audit of the link-foundation, linksplatform and link-assistant repositories
 

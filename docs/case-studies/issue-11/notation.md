@@ -36,7 +36,9 @@ owl.DataRange:
 ```
 
 This is the default: every network in the repository is written this way,
-and the writer (`kernel normalize`, `to_lino`) produces it. Three other
+so is the concept dictionary under `data/` (`kernel lint networks data`
+reports no name defined twice, and a test keeps it so), and the writer
+(`kernel normalize`, `to_lino`) produces it. Three other
 spellings are accepted and read as exactly the same links:
 
 | spelling | text | parentheses |

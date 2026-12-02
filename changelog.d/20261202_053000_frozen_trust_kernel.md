@@ -8,4 +8,17 @@ bump: minor
 - Deterministic provenance-preserving `merge` with policy-driven context isolation of conflicting axioms.
 - Lossless lexicon-based rewriting of networks into other language bases (Russian and Spanish lexicons shipped).
 - `.lino` conformance corpus (`networks/conformance/`) and a JSON command API shared by the native CLI (`meta-ontology kernel ...`), the WASM build (`wasm/`) and the Node runner (`js/`), with a CI job checking Rust/JS parity.
+- Foundations as data: every word the kernel reacts to, the truth values, the bounds and the closed-world switch are bound by a foundation network. The simple core is the default (`networks/kernel/foundation.lino`); five more are shipped under `networks/foundations/`, and `meta-ontology kernel foundation` reports the active one.
+- Proofs about the ontology itself: `meta-ontology kernel entails` proves a statement about every matching link, and `networks/theorems/self.lino` states eleven theorems the ontology proves about itself.
+- Importers for nine published formats (N-Triples, N-Quads, Turtle, RDF/XML, JSON-LD, KIF, Wikidata JSON, ConceptNet, FrameNet XML) outside the kernel (`src/import/`, `meta-ontology kernel import` / `formats`), and an alignment network (`networks/alignments/upper.lino`) that joins the top classes of the published ontologies.
+- One definition per name: several statements about one name are written as one indented `and` block, `or` writes alternatives, the infix, prefix and duplet spellings read as the same links, `meta-ontology kernel lint` reports a name defined twice and `meta-ontology kernel normalize` writes the default spelling.
+- npm package `meta-ontology-kernel` (`js/`): the kernel as one WebAssembly module with a loader that has no dependencies; CI packs it, installs it elsewhere and asks the packed kernel.
+- Russian and Spanish lexicons that name every word of every shipped network.
+- Test that every word of every definition in `data/` is a concept or an allowed word.
 - Case study for issue #11 and the ecosystem foundation audit under `docs/case-studies/`.
+
+### Changed
+- The concept dictionary under `data/` is written in the notation of `networks/` (`subject: predicate object`, one definition per name) and read by the kernel's reader. Files in the earlier record spelling still load and mean the same.
+- A mapping names a foreign term the way the importers write it (`schema.Thing`, `owl.Thing`, `wd.Q35120`, `sumo.Entity`) and stands inside the definition of its concept; `data/mappings.lino` is gone. The concepts `relation`, `reference`, `name`, `type` and `term` gained mappings.
+- Exponent tables are kernel lexicons with the words in the script of their language, and are attached whatever the order the files are read in.
+- `REQUIREMENTS.md`, `ROADMAP.md`, `README.md` and `docs/plan/` describe one vision: the kernel is the foundation, the dictionary is a network on it.

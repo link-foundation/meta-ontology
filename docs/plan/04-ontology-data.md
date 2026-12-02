@@ -1,114 +1,179 @@
 # 04 — Ontology data files
 
-Goal: pin down how `.lino` files under `data/` are organised, so contributors
-and the loader agree.
+Goal: pin down how the `.lino` files under `data/` are organised, so
+contributors and the loader agree.
+
+The dictionary is written in the notation of `networks/` and is read by the
+kernel's reader. There is one notation in this repository; the decision and
+the spellings that were compared are in
+[`docs/case-studies/issue-11/notation.md`](../case-studies/issue-11/notation.md).
 
 ## Folder layout
 
 ```
 data/
 ├── primes/
-│   ├── nsm.lino                   # the 65 NSM primes (English labels)
+│   ├── nsm.lino                   # the 65 NSM primes
 │   └── exponents/
-│       ├── en.lino                # English exponents (canonical)
+│       ├── en.lino                # English exponents
 │       ├── es.lino                # Spanish
-│       ├── ru.lino                # Russian
-│       └── ...
+│       └── ru.lino                # Russian
 ├── concepts/
-│   ├── core.lino                  # lino self-referential primes
-│   └── mappings.lino              # cross-ontology equivalences
-├── external/
-│   ├── schema-org.lino            # top-level Schema.org primitives
-│   ├── owl.lino                   # OWL/RDF built-ins
-│   ├── sumo.lino                  # SUMO upper concepts
-│   └── wikidata.lino              # Wikidata top items
-└── allowlist.lino                 # words that never need a concept
+│   └── core.lino                  # self-referential concepts and their mappings
+├── catalog.lino                   # catalog concepts, governance, relationships
+├── allowlist.lino                 # proper nouns and terms that need no concept
+└── allowlist-english.lino         # common English words
 ```
+
+Published ontologies are not copied into `data/`. They are read from their
+own files by the importers (`meta-ontology kernel import`), and a mapping
+names a foreign term the way an importer writes it.
 
 ## File grammar
 
-Each file is plain Links Notation. The lino grammar has only two node types
-— `Ref(name)` and `Link { id?, values }` — and **no native string or comment
-support**. Concept files therefore use the *first* reference inside a link as
-the concept name, and use nested links of the form `(key value...)` to attach
-properties. Multi‑word labels are written as parenthesised sub‑links.
+Every statement is one link, `subject: predicate object…`, and **a name is
+defined once**. What holds together for one name is written as an indented
+`and` block:
+
+```
+thing:
+  and
+    concept thing
+    label Thing
+    origin lino
+    definition thing is something or someone
+    definition thing is the most general kind of concept
+    mapping schema.Thing
+    mapping owl.Thing
+```
+
+A name with a single statement stays on one line (`link: related concept`).
+Writing the same name on two lines is reported by `meta-ontology kernel lint
+data`, and a test keeps the shipped files clean. Indentation is spaces; a
+file indented with tabs is refused. `#` starts a comment.
 
 ### Concept declaration
 
-```
-(thing
-  (label Thing)
-  (origin lino)
-  (definition thing is concept)
-  (definition thing means something or someone))
-```
+- `concept thing` declares the concept; the subject is the canonical
+  identifier, lowercase, optionally with `-` or `_`.
+- `label Thing` — one human‑readable label; several words are written as
+  they are (`label a long time`).
+- `origin lino` — where the concept comes from (`lino`, `nsm`,
+  `openmetadata`, …).
+- `category substantive` — the NSM category, where there is one.
+- `allolex …`, `alias …` — other forms of the word.
+- Any number of `definition …` statements; each word of a definition is a
+  concept or an allowed word.
+- `owner …`, `classification …`, `tag …`, `lifecycle …` — governance.
 
-- `thing` (the first ref in the outer link) is the canonical identifier and
-  **must be lowercase ASCII**, optionally with `-` or `_` separators.
-- `(label Thing)` — single human‑readable label in the file's primary
-  language. Multi‑word labels are written `(label (the universal type))`.
-- `(origin lino)` — one of `lino`, `nsm`, `schema`, `owl`, `wikidata`, `sumo`,
-  `external`. Used for provenance.
-- Any number of `(definition …)` entries; each is a sub‑link describing the
-  concept in terms of other concept names. Definitions may be nested arbitrarily.
+### Statements about a concept in another file
 
-### Mapping declaration
+A definition without `concept …` adds to a concept declared elsewhere, so
+`catalog.lino` can add governance to `thing` without redefining it:
 
 ```
-(mapping thing ~ schema_Thing)
-(mapping thing ~ owl_Thing)
-(mapping thing ~ wikidata_Q35120)
+thing:
+  and
+    owner link_foundation
+    classification public
+    defines concept
 ```
 
-The relation symbol `~` means *equivalent*; `<` means *narrower than*; `>`
-means *broader than* (we use ASCII because lino identifiers must be ASCII).
-External names use `_` as the namespace separator (`schema_Thing`,
-`owl_Thing`, `wikidata_Q35120`, `sumo_Entity`).
+### Relationships
 
-### Exponent declaration
+A statement that is not a field is a typed relationship between two
+concepts: `defines concept` above, or `link: related concept`.
 
-```
-(exponent thing ru veshch (coverage full))
-(exponent thing zh dongxi (coverage full))
-```
-
-`(coverage full)` or `(coverage provisional)`. Provisional entries are
-allowed but surfaced by `meta-ontology langs` as gaps. The exponent itself is
-written as a lino identifier; non‑ASCII forms (Cyrillic, CJK) are stored
-romanised, with the original form attached as
-`(native (in_script <string-of-refs>))` if needed.
-
-### Allow‑list entry
+### Mappings
 
 ```
-(allowlist github (reason proper noun GitHub))
+    mapping schema.Thing
+    mapping wd.Q35120
+    mapping sumo.Entity <
 ```
 
-Allow‑list entries **must** include a `(reason …)` — this keeps the list
-honest.
+A mapping stands inside the definition of its concept. The foreign name is
+the one the importers write: a well‑known prefix, a dot, the local name
+(`schema.Thing`, `owl.Thing`, `rdfs.label`, `wd.Q35120`, `wdt.P31`,
+`sumo.Entity`, `skos.Concept`, `dcterms.identifier`, `foaf.name`). The
+prefixes are `meta_ontology::import::names::WELL_KNOWN`, and a test refuses a
+mapping whose prefix is not in that table. An optional last word gives the
+kind: `~` equivalent (the default), `<` narrower than, `>` broader than.
 
-## Validation rules (loader)
+Because the names are the importers' names, a mapping and an imported
+ontology meet in the same link, and `networks/alignments/upper.lino` lets the
+kernel prove that the mapped top classes are one class.
 
-1. Concept names are unique across all files.
-2. Each `definition:` references existing concepts (the loader validates this
-   in a second pass; cycles are *fine*).
-3. Each `mapping` is symmetric in storage but `≈` is the only commutative
-   relation.
-4. Exponent files declare their own language with `(language <iso639>)` at the
-   top.
-5. `allowlist.lino` entries that are also concepts are rejected (no
-   double‑listing).
+### Exponents
+
+An exponent table is a kernel lexicon, the same shape as
+`networks/lexicon/*.lino`:
+
+```
+ru:
+  and
+    lexicon ru
+    label Russian
+    coverage full
+ru.i: я i
+ru.you: ты you
+```
+
+`ru.i: я i` reads "in `ru`, the word for `i` is `я`". The word is written in
+the script of its language. `coverage full` or `coverage provisional` says
+how much of the table rests on a published NSM source.
+
+### Allowed words
+
+```
+github: allowlist proper noun GitHub
+the: allowlist english article
+```
+
+The words after `allowlist` are the reason, and a reason is required — it
+keeps the list honest.
+
+### The earlier spelling
+
+Files written as records, `(thing (label Thing) (definition …))`, still load
+and mean the same, and one file may mix both spellings. The shipped files
+use the statement form only.
+
+## Validation rules
+
+Each rule is kept by a test over the shipped files
+(`tests/unit/dictionary.rs`, `tests/integration/kernel.rs`):
+
+1. A name is defined once per file (`kernel lint data`). Statements about
+   one concept that stand in several files are joined; the same mapping
+   stated twice is one mapping.
+2. Every word of a definition is a concept or an allowed word; cycles are
+   *fine*.
+3. A mapping names a foreign term under a well‑known prefix, and each of the
+   ten circular concepts of R3 has at least one mapping.
+4. An exponent table declares its language with `lexicon <code>` and writes
+   its words in the script of that language; a concept has one word per
+   language.
+5. No word is both a concept and an allowed word.
+6. The result does not depend on the order in which the files are read:
+   the exponent tables sort before the primes they name and are attached
+   all the same.
+
+`meta-ontology validate` checks the catalog contract (identities,
+relationships, provenance, governance) and prints
+`valid: schema v1, 113 concepts, 3 relationships` for the shipped data.
 
 ## Versioning data files
 
 - A breaking change to the file grammar bumps the **library** major version.
 - Adding new concepts or exponents is a minor change.
-- Removing a concept needs a deprecation aliasing entry: `(deprecated foo →
-  bar)`.
+- Removing a concept goes through `lifecycle deprecated` first.
 
 ## Authoring workflow
 
 1. Open the relevant file.
-2. Add the concept / mapping / exponent following the grammar above.
-3. Run `cargo run -- check-words .` and `cargo test`.
-4. Commit; add a changelog fragment if it's a user‑facing change.
+2. Add the statement to the definition of its concept, following the
+   grammar above.
+3. Run `cargo run -- validate`, `cargo run -- kernel lint data`,
+   `cargo run -- check-words README.md` and `cargo test`.
+4. Commit; add a changelog fragment if it is a user‑facing change.

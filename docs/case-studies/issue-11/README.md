@@ -107,7 +107,11 @@ The result is:
      installs and runs; `REQUIREMENTS.md`, `ROADMAP.md`, `README.md` and
      `docs/plan/` were rewritten around the kernel; three claims about the
      parser that had gone stale were measured again and corrected, here and
-     upstream.
+     upstream. The dictionary of issue #1 (`data/`) was re-spelled in the
+     notation of the networks and is read by the kernel's reader, so the
+     repository has one notation; checking the earlier requirements against
+     the data found five self-referential concepts without a mapping and 76
+     definition words the dictionary did not cover, and both were fixed.
 
 ## Key decisions
 

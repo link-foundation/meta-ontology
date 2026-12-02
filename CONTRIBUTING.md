@@ -1,4 +1,4 @@
-# Contributing to rust-ai-driven-development-pipeline-template
+# Contributing to meta-ontology
 
 Thank you for your interest in contributing! This document provides guidelines and instructions for contributing to this project.
 
@@ -7,8 +7,8 @@ Thank you for your interest in contributing! This document provides guidelines a
 1. **Fork and clone the repository**
 
    ```bash
-   git clone https://github.com/YOUR-USERNAME/rust-ai-driven-development-pipeline-template.git
-   cd rust-ai-driven-development-pipeline-template
+   git clone https://github.com/YOUR-USERNAME/meta-ontology.git
+   cd meta-ontology
    ```
 
 2. **Install Rust**
@@ -248,6 +248,36 @@ Fragments are automatically collected into CHANGELOG.md during the release proce
 4. Bumps the version in Cargo.toml
 5. Creates a git tag and GitHub release
 
+## Working on the Ontology Data
+
+Most of this project is data in Links Notation, not Rust: the concept
+dictionary under `data/` and the networks under `networks/` (foundations,
+theories, rules, lexicons, theorems, the conformance corpus). The grammar is
+in [`docs/plan/04-ontology-data.md`](docs/plan/04-ontology-data.md) and
+[`docs/case-studies/issue-11/notation.md`](docs/case-studies/issue-11/notation.md).
+Two rules matter most:
+
+- **A name is defined once.** Several statements about one name are the
+  members of one indented `and` block; the same name is never written on the
+  left of two lines.
+- **Meaning is data.** A new theory, rule, policy or language is a `.lino`
+  file with a conformance suite, not a change to `src/kernel/`, which is
+  frozen.
+
+After changing data, run:
+
+```bash
+cargo run -- validate                      # the catalog contract
+cargo run -- kernel lint networks data     # no name defined twice
+cargo run -- kernel conformance networks/conformance -n networks
+cargo run -- check-words README.md         # every word of the README is covered
+cargo test
+```
+
+A change to `src/kernel/` or `src/import/` also has to keep the WebAssembly
+build answering like the native one: `node js/conformance.mjs` and
+`node js/parity.mjs` (see [`js/README.md`](js/README.md)).
+
 ## Project Structure
 
 ```
@@ -256,12 +286,20 @@ Fragments are automatically collected into CHANGELOG.md during the release proce
 ├── changelog.d/          # Changelog fragments
 │   ├── README.md         # Fragment instructions
 │   └── *.md              # Individual changelog fragments
+├── data/                 # The concept dictionary (.lino)
+├── networks/             # Foundations, theories, rules, lexicons, theorems, conformance (.lino)
+├── docs/                 # Plans and case studies
 ├── examples/             # Usage examples
+├── experiments/          # Measurements and scripts behind the case studies
+├── js/                   # npm package: the kernel as WebAssembly with its loader
 ├── scripts/              # Rust scripts (via rust-script)
 ├── src/
+│   ├── kernel/           # The frozen trust kernel
+│   ├── import/           # Readers of published ontology formats
 │   ├── lib.rs            # Library entry point
 │   └── main.rs           # Binary entry point
-├── tests/                # Integration tests
+├── tests/                # Unit and integration tests, fixtures
+├── wasm/                 # The kernel as a WebAssembly crate
 ├── .gitignore            # Git ignore patterns
 ├── .pre-commit-config.yaml  # Pre-commit hooks
 ├── Cargo.toml            # Project configuration

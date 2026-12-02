@@ -8,13 +8,13 @@ slice.
 | File | Slice | Milestone |
 |------|-------|-----------|
 | [`01-overview.md`](./01-overview.md) | Architecture overview | All |
-| [`02-library.md`](./02-library.md) | Rust library | M0 / M1 |
+| [`02-library.md`](./02-library.md) | Rust library | M0 / M1 / M6 |
 | [`03-cli.md`](./03-cli.md) | CLI tool | M0 / M1 |
-| [`04-ontology-data.md`](./04-ontology-data.md) | Ontology data files | M0 / M2 |
+| [`04-ontology-data.md`](./04-ontology-data.md) | Ontology data files | M0 / M2 / M6 |
 | [`05-microservice.md`](./05-microservice.md) | HTTP microservice | M3 |
 | [`06-web-app.md`](./06-web-app.md) | WASM + React app | M4 |
 | [`07-ci-coverage-check.md`](./07-ci-coverage-check.md) | CI word‑coverage check | M0 / M1 |
-| [`08-trust-kernel.md`](./08-trust-kernel.md) | Frozen duplet-link trust kernel, `.lino` theories, WASM/JS parity | M6 |
+| [`08-trust-kernel.md`](./08-trust-kernel.md) | Frozen duplet-link trust kernel, foundations and theories as `.lino`, importers, WASM/JS parity | M6 |
 
 ## How to use this plan
 

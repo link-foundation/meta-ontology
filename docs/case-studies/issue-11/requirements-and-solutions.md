@@ -3,7 +3,7 @@
 Every requirement stated or implied in issue #11 and in the review of pull
 request #12, with the prior art that was considered, the solution implemented
 in this pull request, and where it is verified. Identifiers K1–K27 are also
-used in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md) (as groups R18–R29) and
+used in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md) (as groups R18–R30) and
 in [`ROADMAP.md`](../../../ROADMAP.md) milestone M6.
 
 K1–K22 come from the issue text. K23–K27 come from the review comment on the
@@ -509,9 +509,31 @@ Paths are relative to the repository root. "Suite" means a file under
   closed: the lexicons name the whole ontology (K4), the kernel no longer
   strips blank lines or forbids comments because the parser accepts them
   (K22, K26), and the JS host is an installable package checked in CI (K19).
+- **One notation, one reader.** The vision could not be consistent while the
+  dictionary was written differently from the networks. `data/` was
+  re-spelled in the statement form with one definition per name and is read
+  by `kernel::notation::parse_document`; a mapping names a foreign term the
+  way the importers write it (`schema.Thing`), so a mapping and an imported
+  ontology meet in one link; the exponent tables are kernel lexicons in the
+  script of their language, and the words of the kernel lexicons follow
+  them. Files in the earlier record spelling still load.
+- **What checking the earlier requirements found.** Two of them were not
+  kept by the data and are now: five of the ten self-referential concepts
+  of R3 (`relation`, `reference`, `name`, `type`, `term`) had no mapping,
+  and 76 words used in definitions inside `data/` were neither concepts nor
+  allowed words (R5). One is stated as not kept: outside `README.md` and
+  `data/`, the documents use about 3,500 distinct words the dictionary does
+  not cover; nothing checks them yet, and `ROADMAP.md` says so (milestone
+  M1) instead of marking R5 done.
+- **Scope.** The microservice and the web application of issue #1 (R12,
+  R13) are not requirements of issue #11. They stay planned, and their
+  plans were rewritten to stand on what exists: the service exposes the
+  kernel's JSON API, the application uses the WebAssembly package.
 - **Verification.** `meta-ontology check-words README.md` (CI job "Ontology
-  Word Coverage"); the counts quoted in the documents are the ones the tests
-  assert.
+  Word Coverage"); `meta-ontology kernel lint networks data`;
+  `tests/unit/dictionary.rs` (the statement form, both spellings, the
+  mappings, the scripts, definition words, file order); the counts quoted in
+  the documents are the ones the tests assert.
 
 ## F. Process requirements from the issue text
 
