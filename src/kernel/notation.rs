@@ -404,10 +404,16 @@ fn described(values: &[LiNo<String>]) -> Term {
     nest(terms)
 }
 
-/// Refuse lines indented under a notation keyword that stands alone under a
-/// bare name: under `x`, the line `and` and the lines under it are not a
-/// group of links, they describe `x` by the word `and` and then describe
-/// that. It is a definition whose colon was forgotten.
+/// Refuse lines indented under a notation keyword that stands alone on its
+/// line under a bare name: under `x`, the line `and` and the lines under it
+/// are not a group of links, they describe `x` by the word `and` and then
+/// describe that. It is a definition whose colon was forgotten.
+///
+/// Only that layout is refused. The parser returns a line of one word as a
+/// link of one value and the line above it as a link too, so the link
+/// written out, `((x and) (p o))`, and `(x and)` with lines under it, which
+/// is what the writer prints for a described link to a keyword, are told
+/// apart from it and read as they stand.
 fn keyword_alone(values: &[LiNo<String>], f: &Foundation) -> Result<(), KernelError> {
     let [LiNo::Link {
         id: None,
@@ -419,9 +425,15 @@ fn keyword_alone(values: &[LiNo<String>], f: &Foundation) -> Result<(), KernelEr
     let [subject, property] = parent.as_slice() else {
         return Ok(());
     };
+    let LiNo::Link {
+        id: None,
+        values: line,
+    } = property
+    else {
+        return Ok(());
+    };
     for word in [f.word(role::CONJUNCTION), f.word(role::DISJUNCTION)] {
-        let alone = matches!(property, LiNo::Link { id: None, values } if values.len() == 1 && is_ref(&values[0], word));
-        if alone || is_ref(property, word) {
+        if is_compound(subject) && line.len() == 1 && is_ref(&line[0], word) {
             let subject = subject_of(subject);
             return Err(KernelError::Invalid(format!(
                 "lines are indented under the word `{word}`, which stands alone under \
@@ -465,12 +477,19 @@ pub fn statements_of(node: &LiNo<String>, f: &Foundation) -> Result<Vec<Duplet>,
 ///
 /// The parser returns such a line as the bare name `x`, which asserts
 /// nothing, so a definition whose body was forgotten would be dropped
-/// without a word. Quoted text is skipped, across lines as well.
+/// without a word. Quoted text is skipped, across lines as well, and so is
+/// a comment: a line that starts with `#`, and what follows a `#` that
+/// stands between spaces. A comment is neither a body nor the end of one.
 fn empty_definition(text: &str) -> Option<(usize, String)> {
     let lines: Vec<&str> = text.lines().collect();
     let indent = |line: &str| line.len() - line.trim_start().len();
+    let comment = |line: &str| line.trim_start().starts_with('#');
     let mut quote: Option<char> = None;
     for (number, line) in lines.iter().enumerate() {
+        if quote.is_none() && comment(line) {
+            continue;
+        }
+        let mut spaced = true;
         // The id of a link is the first word of a line or of a parenthesis.
         let mut first = quote.is_none();
         let mut word = String::new();
@@ -493,6 +512,10 @@ fn empty_definition(text: &str) -> Option<(usize, String)> {
                 word.push(c);
                 continue;
             }
+            if word == "#" && spaced && c.is_whitespace() {
+                break;
+            }
+            spaced = c.is_whitespace();
             if !word.is_empty() {
                 let id = word.strip_suffix(':').filter(|id| first && !id.is_empty());
                 pending = id.map(str::to_owned);
@@ -508,7 +531,8 @@ fn empty_definition(text: &str) -> Option<(usize, String)> {
             }
         }
         if let Some(id) = pending {
-            let body = lines[number + 1..].iter().find(|l| !l.trim().is_empty());
+            let mut rest = lines[number + 1..].iter();
+            let body = rest.find(|l| !l.trim().is_empty() && !comment(l));
             if quote.is_none() && body.is_none_or(|next| indent(next) <= indent(line)) {
                 return Some((number + 1, id));
             }

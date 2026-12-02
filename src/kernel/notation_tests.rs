@@ -240,6 +240,31 @@ fn a_definition_of_nothing_is_an_explicit_error() {
     }
 }
 
+/// A comment is not a body, and it does not end one: `x: # note` defines
+/// nothing, and a comment line between `x:` and its body is skipped.
+#[test]
+fn a_comment_is_neither_a_body_nor_the_end_of_one() {
+    for text in ["x: # c\n", "x: #\n", "x:\n  # c\n", "x: # c\ny: a b\n"] {
+        let err = rejected(text);
+        assert!(
+            err.contains("line 1 defines `x` as nothing"),
+            "{text:?}: {err}"
+        );
+    }
+    for text in [
+        "x:\n# c\n  a b\n",
+        "x:\n  # c\n\n  # d\n  a b\n",
+        "x: # c\n  a b\n",
+        "# x:\nx: a b\n",
+        "x: a b # c\n",
+    ] {
+        assert_eq!(read(text), ["x: a b"], "{text:?}");
+    }
+    // A `#` inside a word, at the start of one, or in a text is no comment.
+    assert_eq!(read("x: a #b\n"), ["x: a '#b'"]);
+    assert_eq!(read("y: a 'q\n# x:\n'\n").len(), 1);
+}
+
 /// A group of links is a definition. Under a bare name the keyword is a
 /// property like any other word, so lines under it would describe that
 /// property: the colon was forgotten.
@@ -251,6 +276,25 @@ fn a_group_under_a_bare_name_is_an_explicit_error() {
     }
     // The word as a property with a value, or alone, is a description.
     assert_eq!(read("x\n  and b\n  or\n"), ["(x (and b))", "(x or)"]);
+}
+
+/// Only the indented layout is a forgotten colon. A link to a keyword that
+/// is written out, and one with lines under it, read as they stand, and the
+/// writer prints text the reader takes back.
+#[test]
+fn a_described_link_to_a_keyword_is_read_and_written_back() {
+    assert_eq!(read("((x and) (p o))\n"), ["(x and (p o))"]);
+    assert_eq!(read("(x or) (y z)\n"), ["(x or (y z))"]);
+    assert_eq!(read("(x and)\n  p o\n"), ["(x and)", "(x and (p o))"]);
+    for text in [
+        "(x and)\n(x and (p o))\n",
+        "(x or)\n((x or) (p o))\n((x or (p o)) (q r))\n",
+    ] {
+        let first = written(text);
+        assert_eq!(read(&first), read(text), "{first}");
+        assert_eq!(written(&first), first);
+    }
+    assert_eq!(written("(x and)\n(x and (p o))\n"), "(x and)\n  p o\n");
 }
 
 /// `x: a or b` reads like a union of two names, and without this guard
