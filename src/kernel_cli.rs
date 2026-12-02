@@ -525,6 +525,12 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
                     r["missing"].as_array().map_or(0, Vec::len),
                     r["ambiguous"].as_array().map_or(0, Vec::len)
                 );
+                for (label, key) in [("missing", "missing"), ("ambiguous", "ambiguous")] {
+                    if let Some(items) = r[key].as_array().filter(|items| !items.is_empty()) {
+                        let names: Vec<String> = items.iter().map(text).collect();
+                        eprintln!("{label}: {}", names.join(" "));
+                    }
+                }
             });
             let partial = response["lossless"] == false || response["complete"] == false;
             if code == ExitCode::SUCCESS && partial && !net.json {

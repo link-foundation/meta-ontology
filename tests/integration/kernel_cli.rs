@@ -166,9 +166,23 @@ fn render_rewrites_into_another_language_base_losslessly() {
         "networks/kernel/bootstrap.lino",
     ]);
     assert!(stdout(&out).contains("тип: тип тип"));
-    // The bootstrap also names its lexicon entries and kernel operations,
-    // which have no Russian words: lossless but not complete.
+    // The Russian lexicon covers the whole bootstrap, including its English
+    // lexicon entries and kernel operations: lossless and complete.
+    assert!(stderr(&out).starts_with("lossless true, complete true"));
+    assert_eq!(out.status.code(), Some(0));
+    // A name without a word is reported and makes the rendering incomplete.
+    let partial = write_temp("partial.lino", "type: type type\nwidget: type widget\n");
+    let out = kernel(&[
+        "render",
+        "--base",
+        "ru",
+        "-l",
+        "networks/lexicon/ru.lino",
+        "-n",
+        partial.to_str().unwrap(),
+    ]);
     assert!(stderr(&out).starts_with("lossless true, complete false"));
+    assert!(stderr(&out).contains("widget"));
     assert_eq!(out.status.code(), Some(2));
     let small = write_temp(
         "small.lino",
