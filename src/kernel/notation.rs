@@ -57,6 +57,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
+use std::sync::Arc;
 
 use links_notation::{parse_lino_to_links, LiNo};
 
@@ -95,7 +96,7 @@ pub fn nest(terms: Vec<Term>) -> Term {
 #[must_use]
 pub fn term_of(node: &LiNo<String>) -> Term {
     match node {
-        LiNo::Ref(r) => Term::Name(r.clone()),
+        LiNo::Ref(r) => Term::name(r),
         LiNo::Link { id: None, values } => match values.len() {
             0 => Term::name(""),
             1 => term_of(&values[0]),
@@ -104,7 +105,7 @@ pub fn term_of(node: &LiNo<String>) -> Term {
         LiNo::Link {
             id: Some(id),
             values,
-        } => Term::Link(Box::new(duplet_of(Term::Name(id.clone()), values))),
+        } => Term::Link(Arc::new(duplet_of(Term::name(id), values))),
     }
 }
 
@@ -389,7 +390,7 @@ fn expand(
 /// *mentioned* in the first place of an anonymous link.
 fn subject_of(node: &LiNo<String>) -> Term {
     match node {
-        LiNo::Link { id: Some(id), .. } => Term::Name(id.clone()),
+        LiNo::Link { id: Some(id), .. } => Term::name(id),
         LiNo::Link { id: None, values } if values.len() >= 2 => described(values),
         other => term_of(other),
     }
@@ -454,7 +455,7 @@ pub fn statements_of(node: &LiNo<String>, f: &Foundation) -> Result<Vec<Duplet>,
         LiNo::Link {
             id: Some(id),
             values,
-        } => expand(&Term::Name(id.clone()), values, f, &mut out)?,
+        } => expand(&Term::name(id), values, f, &mut out)?,
     }
     Ok(out)
 }

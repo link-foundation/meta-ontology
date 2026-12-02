@@ -384,7 +384,7 @@ fn the_dictionary_and_the_kernel_use_one_word_for_one_concept() {
             else {
                 continue;
             };
-            if id.strip_prefix(&prefix) == Some(concept.as_str()) {
+            if id.strip_prefix(&prefix) == Some(&**concept) {
                 words.entry(concept).or_default().insert(word);
                 concepts.entry(word).or_default().insert(concept);
             }

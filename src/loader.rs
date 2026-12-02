@@ -301,7 +301,7 @@ fn absorb_statement(
                     if kind != to {
                         ontology.relationships.push(Relationship {
                             from: relation_identity(name),
-                            kind: kind.clone(),
+                            kind: kind.to_string(),
                             to: relation_identity(to),
                             provenance: Provenance::for_source(source_uri, source_line),
                         });
@@ -358,7 +358,7 @@ fn member_words(duplet: &Duplet) -> Vec<String> {
 
 fn term_words(term: &Term) -> Vec<String> {
     match term {
-        Term::Name(name) => vec![name.clone()],
+        Term::Name(name) => vec![name.to_string()],
         Term::Pair(source, target) => {
             let mut words = term_words(source);
             words.extend(term_words(target));

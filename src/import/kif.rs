@@ -116,7 +116,7 @@ struct Reader<'a> {
 impl Reader<'_> {
     fn literal(&mut self, datatype: &str, lexical: &str) -> Term {
         Term::pair(
-            Term::name(self.sink.namer.iri(&format!("{XSD}{datatype}"))),
+            self.sink.namer.iri_term(&format!("{XSD}{datatype}")),
             lexical_name(lexical),
         )
     }

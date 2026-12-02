@@ -8,18 +8,24 @@
 //! never sequential numbers.
 
 use std::fmt;
+use std::sync::Arc;
 
 /// A term is the thing a duplet position can hold.
+///
+/// A term is immutable and its parts are shared: a copy of a term is a new
+/// reference to the same names and pairs, never a second tree. A link that is
+/// identified by its own structure (`(x (p o))`) therefore holds that
+/// structure once, although its id, its source and its target all show it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Term {
     /// A symbolic, namespace-scoped name such as `type` or `owl.Class`.
     /// Names starting with `$` are pattern variables.
-    Name(String),
+    Name(Arc<str>),
     /// An anonymous nested link `(source target)` identified by its structure.
-    Pair(Box<Self>, Box<Self>),
+    Pair(Arc<Self>, Arc<Self>),
     /// A nested identified link `(id: source target)` that is *mentioned*
     /// (for example inside a rule or a negation) rather than asserted.
-    Link(Box<Duplet>),
+    Link(Arc<Duplet>),
 }
 
 /// A duplet `(id: source target)`; the single primitive of the kernel.
@@ -37,20 +43,20 @@ pub struct Duplet {
 
 impl Term {
     /// Build a symbolic name.
-    pub fn name(name: impl Into<String>) -> Self {
-        Self::Name(name.into())
+    pub fn name(name: impl AsRef<str>) -> Self {
+        Self::Name(Arc::from(name.as_ref()))
     }
 
     /// Build an anonymous pair `(a b)`.
     #[must_use]
     pub fn pair(a: Self, b: Self) -> Self {
-        Self::Pair(Box::new(a), Box::new(b))
+        Self::Pair(Arc::new(a), Arc::new(b))
     }
 
     /// Build a mentioned link `(id: a b)`.
     #[must_use]
     pub fn link(id: Self, source: Self, target: Self) -> Self {
-        Self::Link(Box::new(Duplet { id, source, target }))
+        Self::Link(Arc::new(Duplet { id, source, target }))
     }
 
     /// True for pattern variables (`$x`).
@@ -111,9 +117,9 @@ impl Term {
     #[must_use]
     pub fn map_names(&self, f: &dyn Fn(&str) -> String) -> Self {
         match self {
-            Self::Name(n) => Self::Name(f(n)),
+            Self::Name(n) => Self::name(f(n)),
             Self::Pair(a, b) => Self::pair(a.map_names(f), b.map_names(f)),
-            Self::Link(d) => Self::Link(Box::new(d.map_names(f))),
+            Self::Link(d) => Self::Link(Arc::new(d.map_names(f))),
         }
     }
 
@@ -167,7 +173,7 @@ impl Duplet {
     }
 
     /// A point `(n: n n)`: the self-referential duplet of a name.
-    pub fn point(name: impl Into<String>) -> Self {
+    pub fn point(name: impl AsRef<str>) -> Self {
         let t = Term::name(name);
         Self::new(t.clone(), t.clone(), t)
     }
@@ -229,7 +235,7 @@ impl Duplet {
         if self.is_anonymous() {
             self.id.clone()
         } else {
-            Term::Link(Box::new(self.clone()))
+            Term::Link(Arc::new(self.clone()))
         }
     }
 }
@@ -298,6 +304,29 @@ mod tests {
         let anon = Term::pair(Term::name("a"), Term::name("b")).to_duplet();
         assert!(anon.is_anonymous());
         assert_eq!(anon.to_string(), "(a b)");
+    }
+
+    /// A description `(x (p o))` shows its property three times: in its id,
+    /// as its target, and wherever the link is copied. It holds it once.
+    #[test]
+    fn a_copy_of_a_term_shares_its_parts() {
+        let said = Term::pair(Term::name("p"), Term::name("a long object"));
+        let described = Term::pair(Term::name("x"), said).to_duplet();
+        let (Term::Pair(_, in_id), Term::Pair(property, object)) =
+            (&described.id, &described.target)
+        else {
+            panic!("a description is a pair of a subject and a pair");
+        };
+        let Term::Pair(id_property, id_object) = &**in_id else {
+            panic!("the id of a description ends in its property");
+        };
+        assert!(Arc::ptr_eq(property, id_property) && Arc::ptr_eq(object, id_object));
+        let copy = described.clone();
+        let (Term::Pair(_, copied), Term::Pair(_, original)) = (&copy.id, &described.id) else {
+            panic!("a copy has the shape of what it copies");
+        };
+        assert!(Arc::ptr_eq(copied, original));
+        assert_eq!(copy, described);
     }
 
     #[test]

@@ -82,13 +82,13 @@ impl Policy {
             }
             if let Term::Pair(a, b) = &f.duplet.target {
                 if let (Term::Name(a), Term::Name(b)) = (a.as_ref(), b.as_ref()) {
-                    policy.exclusive.push((a.clone(), b.clone()));
+                    policy.exclusive.push((a.to_string(), b.to_string()));
                 }
             }
         }
         for f in net.with_source(&foundation.term(role::FUNCTIONAL)) {
             if let (true, Term::Name(p)) = (f.duplet.is_anonymous(), &f.duplet.target) {
-                policy.functional.push(p.clone());
+                policy.functional.push(p.to_string());
             }
         }
         policy
@@ -142,15 +142,15 @@ impl Policy {
         let mut described: BTreeMap<(&str, &Term), Vec<usize>> = BTreeMap::new();
         for (k, (f, _)) in facts.iter().enumerate() {
             if let Some(Term::Name(p)) = property_of(&f.duplet) {
-                if functional.contains(p.as_str()) {
+                if functional.contains(&**p) {
                     described
-                        .entry((p.as_str(), &f.duplet.source))
+                        .entry((&**p, &f.duplet.source))
                         .or_default()
                         .push(k);
                 }
             } else if let Term::Name(n) = &f.duplet.id {
-                if exclusive.contains(n.as_str()) {
-                    defined.entry(n.as_str()).or_default().push(k);
+                if exclusive.contains(&**n) {
+                    defined.entry(&**n).or_default().push(k);
                 }
             }
         }
@@ -320,7 +320,7 @@ pub fn provenance_index(net: &Network) -> BTreeMap<String, Vec<Duplet>> {
     for f in net.with_property(&word) {
         if let Term::Pair(_, ctx) = &f.duplet.target {
             if let Term::Name(ctx) = ctx.as_ref() {
-                out.entry(ctx.clone())
+                out.entry(ctx.to_string())
                     .or_default()
                     .push(f.duplet.source.to_duplet());
             }

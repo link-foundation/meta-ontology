@@ -16,10 +16,10 @@ pub type Substitution = BTreeMap<String, Term>;
 pub fn unify(pattern: &Term, term: &Term, subst: &mut Substitution) -> bool {
     match (pattern, term) {
         (Term::Name(v), _) if v.starts_with('$') => {
-            if let Some(bound) = subst.get(v) {
+            if let Some(bound) = subst.get(&**v) {
                 return bound == term;
             }
-            subst.insert(v.clone(), term.clone());
+            subst.insert(v.to_string(), term.clone());
             true
         }
         (Term::Name(a), Term::Name(b)) => a == b,
@@ -44,7 +44,7 @@ pub fn unify_duplet(pattern: &Duplet, duplet: &Duplet, subst: &mut Substitution)
 pub fn apply(term: &Term, subst: &Substitution) -> Term {
     match term {
         Term::Name(v) if v.starts_with('$') => {
-            subst.get(v).cloned().unwrap_or_else(|| term.clone())
+            subst.get(&**v).cloned().unwrap_or_else(|| term.clone())
         }
         Term::Name(_) => term.clone(),
         Term::Pair(a, b) => Term::pair(apply(a, subst), apply(b, subst)),

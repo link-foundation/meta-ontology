@@ -24,11 +24,9 @@
 //! pass them on as its own, and
 //! [`Options::declared_prefixes`](super::Options::declared_prefixes) asks
 //! for exactly that: the document is read once to learn them and once more
-//! to use them, so that every name is still decided before the first link
-//! is written.
+//! to use them, so every name is decided before the first link is written.
 //!
-//! A blank
-//! node is local to its document, so its name carries the import's name:
+//! A blank node is local to its document, so its name carries the import's:
 //! `_.schema.b.x` for `_:x`, `_.schema.g.3` for the third anonymous node.
 //!
 //! A literal is the pair of its datatype and its lexical form, type first
@@ -224,6 +222,9 @@ pub struct Namer {
     /// What the document declares, in the order it does: `(prefix,
     /// namespace IRI)`.
     declared: Vec<(String, String)>,
+    /// The term of every IRI named so far: a document repeats its
+    /// predicates and subjects, and the links that hold one share it.
+    terms: HashMap<Box<str>, Term>,
 }
 
 impl Namer {
@@ -243,6 +244,7 @@ impl Namer {
             ordered: Vec::new(),
             used: BTreeMap::new(),
             declared: Vec::new(),
+            terms: HashMap::new(),
         };
         for (label, namespace) in &options.prefixes {
             namer.bind(label, namespace, true);
@@ -416,10 +418,19 @@ impl Namer {
         format!("_.{}.g.{n}", self.scope)
     }
 
+    /// The term of an IRI: its name ([`Self::iri`]), found once and shared.
+    pub fn iri_term(&mut self, iri: &str) -> Term {
+        if !self.terms.contains_key(iri) {
+            let term = Term::name(self.iri(iri));
+            self.terms.insert(iri.into(), term);
+        }
+        self.terms[iri].clone()
+    }
+
     /// The term of a node.
     pub fn term(&mut self, node: &Node) -> Term {
         match node {
-            Node::Iri(iri) => Term::name(self.iri(iri)),
+            Node::Iri(iri) => self.iri_term(iri),
             Node::Blank(label) => Term::name(self.blank(label)),
             Node::Fresh(n) => Term::name(self.fresh(*n)),
             Node::Literal {
@@ -427,18 +438,13 @@ impl Namer {
                 datatype,
                 language,
             } => {
-                let kind = language.as_ref().map_or_else(
-                    || {
-                        let iri = datatype.as_deref().unwrap_or("");
-                        if iri.is_empty() {
-                            self.iri(&format!("{XSD}string"))
-                        } else {
-                            self.iri(iri)
-                        }
-                    },
-                    |tag| format!("@{}", tag.to_ascii_lowercase()),
-                );
-                Term::pair(Term::name(kind), lexical_name(lexical))
+                let kind = match (language, datatype.as_deref().unwrap_or("")) {
+                    // `@en` is no IRI and names itself.
+                    (Some(tag), _) => self.iri_term(&format!("@{}", tag.to_ascii_lowercase())),
+                    (None, "") => self.iri_term(&format!("{XSD}string")),
+                    (None, iri) => self.iri_term(iri),
+                };
+                Term::pair(kind, lexical_name(lexical))
             }
         }
     }
@@ -560,10 +566,7 @@ impl Sink {
     pub fn triple(&mut self, subject: &Node, predicate: &str, object: &Node, graph: Option<&Node>) {
         let duplet = Term::pair(
             self.namer.term(subject),
-            Term::pair(
-                Term::name(self.namer.iri(predicate)),
-                self.namer.term(object),
-            ),
+            Term::pair(self.namer.iri_term(predicate), self.namer.term(object)),
         )
         .to_duplet();
         match graph {

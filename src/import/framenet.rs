@@ -197,7 +197,7 @@ fn frame(root: &Element, sink: &mut Sink) -> Result<(), ImportError> {
                     members.push(sink.namer.term(&member));
                 }
                 if !members.is_empty() {
-                    let set = Term::name(sink.namer.iri(&word("coreSet")));
+                    let set = sink.namer.iri_term(&word("coreSet"));
                     let subject = sink.namer.term(&node);
                     sink.link(Term::pair(subject, Term::pair(set, nest(members))).to_duplet());
                 }

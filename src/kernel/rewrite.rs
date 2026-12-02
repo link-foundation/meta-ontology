@@ -62,13 +62,13 @@ impl Lexicon {
             else {
                 continue;
             };
-            if id.strip_prefix(&prefix) == Some(concept.as_str()) {
+            if id.strip_prefix(&prefix) == Some(&**concept) {
                 lex.words
-                    .entry(concept.clone())
-                    .or_insert_with(|| word.clone());
+                    .entry(concept.to_string())
+                    .or_insert_with(|| word.to_string());
                 lex.concepts
-                    .entry(word.clone())
-                    .or_insert_with(|| concept.clone());
+                    .entry(word.to_string())
+                    .or_insert_with(|| concept.to_string());
             }
         }
         lex
