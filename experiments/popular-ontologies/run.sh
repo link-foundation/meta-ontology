@@ -11,13 +11,15 @@
 #   formats  compare the five serialisations Schema.org publishes
 #   merge    merge everything but the three largest dumps into one network
 #   prove    prove statements across the merged ontologies
-#   limit    try the same merge with the smallest of the large dumps added
+#   whole    merge again with the large dumps added, one more each time
 #   report   write <work-dir>/REPORT.md from what the stages recorded
 #
 # Every command runs under an address-space limit (LIMIT_KB, 2.5 GB by
 # default), so a stage that needs more memory fails and is reported as
-# failing instead of exhausting the host. measure.py sets the limit and reads
-# the peak memory the system accounted to the command (Python 3 on a Unix).
+# failing instead of exhausting the host. The `whole` stage has a limit of
+# its own (WHOLE_LIMIT_KB, the same by default): give it what the host can
+# spare. measure.py sets the limit and reads the peak memory the system
+# accounted to the command (Python 3 on a Unix).
 # The kernel binary is KERNEL, or the release build of this repository (built
 # here when it is missing).
 set -euo pipefail
@@ -27,9 +29,10 @@ repo=$(cd "$here/../.." && pwd)
 work=${1:?usage: run.sh <work-dir> [stage...]}
 shift
 stages=("$@")
-[ ${#stages[@]} -gt 0 ] || stages=(prepare import formats merge prove limit report)
+[ ${#stages[@]} -gt 0 ] || stages=(prepare import formats merge prove whole report)
 
 limit_kb=${LIMIT_KB:-2500000}
+whole_limit_kb=${WHOLE_LIMIT_KB:-$limit_kb}
 kernel=${KERNEL:-$repo/target/release/meta-ontology}
 if [ ! -x "$kernel" ]; then
   (cd "$repo" && cargo build --release --bin meta-ontology)
@@ -43,9 +46,10 @@ downloads=$work/downloads
 results=$work/results
 mkdir -p "$results"
 
-# The three dumps of more than a million links each: they are imported, and
-# kept out of the merge of everything else (see the `limit` stage).
-large=" wordnet opencyc go "
+# The three dumps of more than a million links each, smallest first: they
+# are imported, kept out of the merge the proofs run over, and added to it
+# one after another by the `whole` stage.
+large=" go wordnet opencyc "
 # Bounds of the proofs: the closure of the class hierarchies of the merged
 # network is a few hundred thousand links.
 max_facts=${MAX_FACTS:-5000000}
@@ -188,10 +192,14 @@ stage_formats() {
     hash=$("$kernel" kernel hash --mode named --network "schema=$path" 2>/dev/null | head -1)
     sorted=$work/formats/$file.sorted
     # One line per link, so that two readings can be compared line by line:
-    # a definition with several members is written out member by member.
+    # what is indented under a line describes it, so every indented line is
+    # written after the line it describes. A name on a line of its own
+    # states nothing and is left out.
     "$kernel" kernel import "$path" --context schema 2>/dev/null |
-      awk '/^[^ ].*:$/ { name = $0; next } /^  and$/ { next }
-           /^    / { print name " " substr($0, 5); next } { print }' | sort -u >"$sorted"
+      awk '{ text = $0; sub(/^ +/, "", text); depth = (length($0) - length(text)) / 2
+             at[depth] = text
+             if (depth > 0) print at[depth - 1] " | " text
+             else if (text ~ / /) print text }' | sort -u >"$sorted"
     printf '%s\t%s\t%s\t%s\n' "$file" "$hash" \
       "$(comm -13 "$reference" "$sorted" | wc -l | tr -d ' ')" \
       "$(comm -13 "$reference" "$sorted" | grep -c 'rdfs\.comment' || true)" >>"$results/formats.tsv"
@@ -228,15 +236,17 @@ merge_inputs() {
 record_merge() { # record_merge <name> <out> <err>
   local facts
   facts=$(sed -n 's/^merged \([0-9]*\) facts, \([0-9]*\) conflicts, \([0-9]*\) isolated$/\1\t\2\t\3/p' "$3")
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$m_rc" "$(grep -c '^imported ' "$3" || true)" \
-    "${facts:--\t-\t-}" "$m_ms" "$m_kb" "$(size "$2")" | sed 's/\\t/\t/g' >>"$results/merge.tsv"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$limit_kb" "$m_rc" \
+    "$(grep -c '^imported ' "$3" || true)" "${facts:--\t-\t-}" "$m_ms" "$m_kb" "$(size "$2")" \
+    "$([ "$m_rc" -ne 0 ] && echo - || sha "$2")" | sed 's/\\t/\t/g' >>"$results/merge.tsv"
 }
+merge_header=$(printf 'merge\tlimit_kb\texit\tdocuments\tfacts\tconflicts\tisolated\tms\tpeak_kb\tlino_bytes\tsha256')
 
 stage_merge() {
   local out=$work/merged.lino err=$work/logs/merge.err inputs
   mkdir -p "$work/logs"
   mapfile -t inputs < <(merge_inputs)
-  printf 'merge\texit\tdocuments\tfacts\tconflicts\tisolated\tms\tpeak_kb\tlino_bytes\n' >"$results/merge.tsv"
+  printf '%s\n' "$merge_header" >"$results/merge.tsv"
   measure "$out" "$err" "$kernel" kernel merge "${inputs[@]}"
   record_merge everything-but-the-large-dumps "$out" "$err"
   echo "merge    $(tail -1 "$err"), ${m_ms} ms, $((m_kb / 1024)) MB"
@@ -247,9 +257,12 @@ stage_merge() {
     # The same merge again: the text must be the same, byte for byte.
     "$kernel" kernel merge "${inputs[@]}" 2>/dev/null | cmp -s - "$out" &&
       printf 'repeatable\tyes\n' || printf 'repeatable\tNO\n'
-    # Where a link came from is a link of the merged network.
+    # Where a link came from is a link of the merged network: `provenance
+    # source` indented under a description, or the definition it is said of
+    # written in doubled parentheses before it.
     printf 'provenance_links\t%s\n' \
-      "$(awk '/^provenance:$/ { on = 1; next } on && /^    \(/ { n++ } END { print n + 0 }' "$out")"
+      "$(awk '/^ +provenance [^ ()]+$/ || /^\(\(.*\)\) \(provenance [^ ()]+\)$/ { n++ }
+              END { print n + 0 }' "$out")"
   } >"$results/merged.tsv"
   cat "$results/merged.tsv"
 }
@@ -274,32 +287,39 @@ stage_prove() {
   mkdir -p "$work/proofs"
   printf 'n\tgoal\texpected\tverdict\tms\tpeak_kb\tshows\n' >"$results/proofs.tsv"
   n=1
-  prove_one 'proven' 'wd.Q42: rdf.type sumo.Entity' \
+  prove_one 'proven' 'wd.Q42 (rdf.type sumo.Entity)' \
     'Wikidata item, DBpedia class mapping and hierarchy, alignment of the top classes'
-  prove_one 'proven' 'wd.Q42: rdf.type schema.Person' \
+  prove_one 'proven' 'wd.Q42 (rdf.type schema.Person)' \
     'Wikidata item typed with a Schema.org class through the mapping DBpedia publishes'
-  prove_one 'proven' 'sumo.Human: rdfs.subClassOf schema.Thing' \
+  prove_one 'proven' 'sumo.Human (rdfs.subClassOf schema.Thing)' \
     'SUMO `subclass` read as `rdfs:subClassOf`, up to the top class of Schema.org'
-  prove_one 'proven' 'framenet.frame/Abandonment: rdfs.subClassOf framenet.frame/Intentionally_affect' \
+  prove_one 'proven' 'framenet.frame/Abandonment (rdfs.subClassOf framenet.frame/Intentionally_affect)' \
     'FrameNet inheritance between frames read as `rdfs:subClassOf`'
-  prove_one 'unknown' 'wd.Q42: rdf.type sumo.Organization' \
+  prove_one 'unknown' 'wd.Q42 (rdf.type sumo.Organization)' \
     'what does not follow is not proven: nothing makes a person an organization'
 }
 
-# The smallest of the large dumps on top of everything else. This is the
-# measurement behind the statement that the large dumps are not merged here.
-stage_limit() {
-  local out=$work/limit.lino err=$work/logs/limit.err inputs
-  [ -s "$downloads/go/go.owl" ] || {
-    echo "limit    the Gene Ontology was not downloaded"
-    return
-  }
+# Everything in one network: the merge again with the large dumps added,
+# the smallest first and one more each time, under a limit of its own. A
+# merge that does not fit is recorded as failing and ends the stage; what
+# was merged before it stands. The text of a merge is hashed and removed.
+stage_whole() {
+  local limit_kb=$whole_limit_kb source file name='' added=() inputs
+  local out=$work/whole.lino err=$work/logs/whole.err
+  mkdir -p "$work/logs"
   mapfile -t inputs < <(merge_inputs)
-  [ -s "$results/merge.tsv" ] || printf 'merge\texit\tdocuments\tfacts\tconflicts\tisolated\tms\tpeak_kb\tlino_bytes\n' >"$results/merge.tsv"
-  measure "$out" "$err" "$kernel" kernel merge "go=$downloads/go/go.owl" "${inputs[@]}"
-  record_merge with-the-gene-ontology "$out" "$err"
-  echo "limit    exit $m_rc after ${m_ms} ms at $((m_kb / 1024)) MB: $(tail -1 "$err")"
-  rm -f "$out"
+  [ -s "$results/merge.tsv" ] || printf '%s\n' "$merge_header" >"$results/merge.tsv"
+  for source in $large; do
+    for file in $(files_of "$source"); do
+      [ ! -s "$downloads/$source/$file" ] || added+=("$source=$downloads/$source/$file")
+    done
+    name=$name+$source
+    measure "$out" "$err" "$kernel" kernel merge "${inputs[@]}" "${added[@]}"
+    record_merge "everything$name" "$out" "$err"
+    echo "whole    $name: exit $m_rc after ${m_ms} ms at $((m_kb / 1024)) MB: $(grep -m1 '^merged \|failed' "$err")"
+    rm -f "$out"
+    [ "$m_rc" -eq 0 ] || break
+  done
 }
 
 table() { # table <tsv>: a Markdown table of a TSV file with a header line
@@ -315,10 +335,11 @@ stage_report() {
     echo
     echo "Written by \`experiments/popular-ontologies/run.sh\` on $(date -u +%Y-%m-%d) with"
     echo "\`$("$kernel" kernel version 2>/dev/null | head -1)\`, every command under an address-space limit of"
-    echo "$((limit_kb / 1000)) MB. Sizes are bytes, times are milliseconds of wall clock, memory is the"
-    echo "peak resident size in kB as the system accounted it to the command when it ended. That"
-    echo "figure has a floor of about 7,000 kB: the process that sets the limit and starts the"
-    echo "command is counted in it, so the smallest runs all show about that much."
+    echo "$((limit_kb / 1000)) MB (each merge says its own). Sizes are bytes, times are milliseconds of"
+    echo "wall clock, memory is the peak resident size in kB as the system accounted it to the"
+    echo "command when it ended. That figure has a floor of about 7,000 kB: the process that sets"
+    echo "the limit and starts the command is counted in it, so the smallest runs all show about"
+    echo "that much."
     echo
     echo "## Imports"
     echo
@@ -349,8 +370,11 @@ stage_report() {
     echo
     echo "## Merge"
     echo
-    echo "\`kernel merge\` over the downloaded files themselves, every source but the three"
-    echo "dumps of more than a million links, with the alignment network of this repository."
+    echo "\`kernel merge\` over the downloaded files themselves with the alignment network of"
+    echo "this repository: first every source but the three dumps of more than a million links,"
+    echo "then with those dumps added, one more each time (\`+go\`, \`+go+wordnet\`,"
+    echo "\`+go+wordnet+opencyc\`). The second table is about the first merge, the one the"
+    echo "proofs run over."
     echo
     [ ! -s "$results/merge.tsv" ] || table "$results/merge.tsv"
     echo
@@ -375,7 +399,7 @@ stage_report() {
 
 for stage in "${stages[@]}"; do
   case "$stage" in
-    prepare | import | formats | merge | prove | limit | report) "stage_$stage" ;;
+    prepare | import | formats | merge | prove | whole | report) "stage_$stage" ;;
     *)
       echo "unknown stage: $stage" >&2
       exit 1

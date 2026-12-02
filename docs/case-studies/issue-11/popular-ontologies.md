@@ -17,16 +17,34 @@ which `experiments/popular-ontologies/run.sh` writes.
 
 The kernel reads Links Notation and nothing else. A foreign format is read
 *outside* the kernel, by `src/import`, into the same links a hand-written
-theory uses: one statement, one duplet.
+theory uses: one statement, one link. What a document says about a name
+*describes* that name and does not define it: the name would exist without
+the statement, and a second statement about it is no redefinition. So a
+statement becomes the anonymous link from its subject to the pair of
+property and value, and it is written indented under the subject:
 
-| publisher's statement | link |
-|-----------------------|------|
-| RDF triple `schema:Person rdfs:subClassOf schema:Thing` | `schema.Person: rdfs.subClassOf schema.Thing` |
-| literal `"Person"@en` | the pair `(@en Person)` |
-| SUO-KIF `(subclass Human Hominid)` | `sumo.Human: sumo.subclass sumo.Hominid` |
-| Wikidata claim `Q42 P31 Q5` | `wd.Q42: wdt.P31 wd.Q5` |
-| ConceptNet edge `/r/IsA /c/en/cat /c/en/animal` | `cn.c/en/cat: cn.r/IsA cn.c/en/animal` |
-| FrameNet frame `Abandonment` inheriting from `Intentionally_affect` | `framenet.frame/Abandonment: framenet.Inheritance framenet.frame/Intentionally_affect` |
+| publisher's statement | link | written under its subject |
+|-----------------------|------|---------------------------|
+| RDF triple `schema:Person rdfs:subClassOf schema:Thing` | `(schema.Person (rdfs.subClassOf schema.Thing))` | `rdfs.subClassOf schema.Thing` |
+| literal `"Person"@en` | the pair `(@en Person)` | |
+| SUO-KIF `(subclass Human Hominid)` | `(sumo.Human (sumo.subclass sumo.Hominid))` | `sumo.subclass sumo.Hominid` |
+| Wikidata claim `Q42 P31 Q5` | `(wd.Q42 (wdt.P31 wd.Q5))` | `wdt.P31 wd.Q5` |
+| ConceptNet edge `/r/IsA /c/en/human /c/en/primate` | `(cn.c/en/human (cn.r/IsA cn.c/en/primate))` | `cn.r/IsA cn.c/en/primate` |
+| FrameNet frame `Abandonment` inheriting from `Intentionally_affect` | `(framenet.frame/Abandonment (framenet.Inheritance framenet.frame/Intentionally_affect))` | `framenet.Inheritance framenet.frame/Intentionally_affect` |
+
+The Wikidata fixture, as `kernel import` writes it:
+
+```lino
+wd.Q42
+  rdf.type wikibase.Item
+  rdfs.label (@en 'Douglas Adams')
+  wdt.P31 wd.Q5
+```
+
+The first form of the importers wrote a statement as a definition of its
+subject, `wd.Q42: wdt.P31 wd.Q5`, so that a subject with two statements was
+defined twice. Why that was wrong, and the forms in between, are in
+[`lessons.md`](lessons.md).
 
 Nine formats are read: N-Triples, N-Quads, Turtle, RDF/XML, JSON-LD, SUO-KIF,
 Wikidata entity JSON, ConceptNet assertion tables and FrameNet frame XML
@@ -42,16 +60,16 @@ Wikidata entity JSON, ConceptNet assertion tables and FrameNet frame XML
   `@context` or an external XML entity is reported, not followed. Every
   import says how many statements it read, how many links it wrote and what
   it left out (Wikidata qualifiers and references, ConceptNet weights).
-- **The output is ordinary `.lino`.** It is written with one definition per
-  name (see [`notation.md`](notation.md)), reads back to the same links, and
-  a second import of the same file gives the same bytes.
+- **The output is ordinary `.lino`.** It defines no name twice (see
+  [`notation.md`](notation.md)), reads back to the same links, and a second
+  import of the same file gives the same bytes.
 
 Every command that takes a network takes a foreign file, so there is no
 separate conversion step:
 
 ```sh
 meta-ontology kernel merge schema.ttl sumo=Merge.kif wd=Q42.json
-meta-ontology kernel prove 'wd.Q42: rdf.type sumo.Entity' --network \
+meta-ontology kernel prove 'wd.Q42 (rdf.type sumo.Entity)' --network \
   wikidata=Q42.json dbpedia=dbpedia.nt sumo=Merge.kif alignments=networks/alignments
 ```
 
@@ -78,11 +96,18 @@ left out, and suite `alignments.lino` checks both directions
 publishes itself (DBpedia's `dbo:Person owl:equivalentClass wd:Q5`) are just
 more links and are used by the same rules.
 
-Merge keeps what each source said. Every link of the merged network carries
-`provenance: (link) source`, once per source that stated it; a link two
-sources state is one link with two provenance records
-(`merged-ontologies-keep-where-every-link-came-from`). Conflicts are found by
-a policy that is data and are isolated per context
+Merge keeps what each source said. Every link of the merged network is
+described by `provenance source`, once per source that stated it, indented
+under the link it is said of; a link two sources state is one link with two
+provenance lines (`merged-ontologies-keep-where-every-link-came-from`):
+
+```lino
+schema.Person
+  rdfs.subClassOf schema.Thing
+    provenance schema
+```
+
+Conflicts are found by a policy that is data and are isolated per context
 (`architecture.md` §9).
 
 ## The ten ontologies of R1
@@ -105,14 +130,14 @@ DCAT, OWL-Time, BFO, DOLCE (DUL), lemon and the Gene Ontology (1,283,913
 statements), to cover upper ontologies and a large domain ontology.
 
 In all: 7,052,673 statements read into 7,016,954 links. The largest single
-import, English WordNet, took 25.8 s and 1.2 GB; OpenCyc took 22 s and
-1.4 GB; the Gene Ontology 9.8 s and 0.7 GB.
+import, English WordNet, took 36.5 s and 1.6 GB; OpenCyc took 40.1 s and
+1.7 GB; the Gene Ontology 16.2 s and 0.9 GB.
 
 ### One vocabulary in five serialisations
 
 Schema.org publishes the same vocabulary as Turtle, N-Triples, N-Quads,
 RDF/XML and JSON-LD. The Turtle, N-Triples, N-Quads and JSON-LD files import
-to the same links: one named hash, `05ff538d0a901e23…`. The RDF/XML file
+to the same links: one named hash, `edeb081ebc60676a…`. The RDF/XML file
 differs in 50 links, all of them `rdfs.comment` texts of several lines. The
 ones that were inspected differ in the published files themselves: where the
 Turtle file has an empty line between two paragraphs or a space at the end
@@ -130,11 +155,11 @@ network:
 | | |
 |---|---|
 | documents | 1,247 |
-| facts in the merged network | 706,634 |
-| provenance links | 356,965 |
+| facts in the merged network | 706,626 |
+| provenance links | 356,961 |
 | conflicts / isolated | 0 / 0 |
-| time, peak memory | 18.8 s, 1.15 GB |
-| output | 65 MB of `.lino`, 815,978 lines, the same bytes on a second run |
+| time, peak memory | 28.6 s, 1.1 GB |
+| output | 36 MB of `.lino`, 812,041 lines, the same bytes on a second run |
 
 No conflict is reported because the policy that ships
 (`networks/policies/merge.lino`) names foundational axioms that exclude each
@@ -151,16 +176,42 @@ ontology:
 
 | goal | verdict | what it shows |
 |------|---------|---------------|
-| `wd.Q42: rdf.type sumo.Entity` | proven | a Wikidata item, DBpedia's class mapping and hierarchy, the aligned top classes |
-| `wd.Q42: rdf.type schema.Person` | proven | a Wikidata item typed with a Schema.org class through the mapping DBpedia publishes |
-| `sumo.Human: rdfs.subClassOf schema.Thing` | proven | SUMO's `subclass` read as `rdfs:subClassOf`, up to the top class of Schema.org |
-| `framenet.frame/Abandonment: rdfs.subClassOf framenet.frame/Intentionally_affect` | proven | FrameNet inheritance read as `rdfs:subClassOf` |
-| `wd.Q42: rdf.type sumo.Organization` | unknown (`not-derivable-within-axioms`) | what does not follow is not proven |
+| `wd.Q42 (rdf.type sumo.Entity)` | proven | a Wikidata item, DBpedia's class mapping and hierarchy, the aligned top classes |
+| `wd.Q42 (rdf.type schema.Person)` | proven | a Wikidata item typed with a Schema.org class through the mapping DBpedia publishes |
+| `sumo.Human (rdfs.subClassOf schema.Thing)` | proven | SUMO's `subclass` read as `rdfs:subClassOf`, up to the top class of Schema.org |
+| `framenet.frame/Abandonment (rdfs.subClassOf framenet.frame/Intentionally_affect)` | proven | FrameNet inheritance read as `rdfs:subClassOf` |
+| `wd.Q42 (rdf.type sumo.Organization)` | unknown (`not-derivable-within-axioms`) | what does not follow is not proven |
 
 The first proof has nine steps, each naming the rule and the links it used;
-the trace is in the report. Each proof took 44–53 s and about 1.9 GB, since
+the trace is in the report. Each proof took 54–61 s and about 1.9 GB, since
 it closes the class hierarchies of the whole merged network first (bounds:
 5,000,000 derived links, 200 rounds).
+
+### What the numbers were before
+
+The same files were measured three times in the course of the pull request,
+and the middle measurement found a defect
+([`lessons.md`](lessons.md), part C):
+
+| | triples as definitions | triples as descriptions, terms copied | triples as descriptions, terms shared |
+|---|---:|---:|---:|
+| English WordNet, import | 25.8 s, 1.2 GB | 39.4 s, 2.1 GB | 36.5 s, 1.6 GB |
+| OpenCyc, import | 22.0 s, 1.4 GB | **failed** above 2.2 GB | 40.1 s, 1.7 GB |
+| Gene Ontology, import | 9.8 s, 0.7 GB | 16.4 s, 1.1 GB | 16.2 s, 0.9 GB |
+| the merge | 18.8 s, 1.15 GB | 34.0 s, 2.1 GB | 28.6 s, 1.1 GB |
+| merged text | 65 MB | 36 MB | 36 MB |
+
+A triple read as a description `(x (p o))` is a link identified by its own
+structure, so it holds more than a triple read as a definition `(x: p o)`
+did: two more pairs for each link. That is the price of saying what a
+triple is, and it is why an import still takes more time and memory than it
+did at first. The middle column is not that price. There a copy of a term
+was a copy of its whole tree, so the structure of every description was held
+again in its id, in its source, in its target and in every index; a term
+whose parts are shared holds it once. The merged network has four links and
+four provenance links fewer than at first (706,634 and 356,965 then): the
+four rules of the alignment network are one link each now, a kind and its
+content, where each was two.
 
 ## Where it stopped
 
@@ -174,13 +225,23 @@ above as more than it is.
   the files that were imported; whether a BabelNet dump itself imports
   cleanly is untested.
 - **The three largest dumps were imported but not merged with the rest.**
-  English WordNet, OpenCyc and the Gene Ontology each import whole. Adding
-  the smallest of them (the Gene Ontology) to the merge above ran out of the
-  2.5 GB allowed to a command on the machine used, which has about 3 GB in
-  all; the run is recorded in the report as a failure (exit 134). The merge
-  holds every input and the merged network in memory at once. A streaming
-  merge would lift this; it was not written, because nothing in the issue
-  needs it and the limit is the machine's, not the format's.
+  English WordNet, OpenCyc and the Gene Ontology each import whole. The
+  `whole` stage of the script adds them to the merge above, the smallest
+  first. With the Gene Ontology added, the merge did not fit: under the
+  2.5 GB a command is allowed by default it stopped at 2.2 GB with a failed
+  allocation (exit 134), and allowed 6 GB it was ended by the system at
+  2.5 GB (exit 137). The container the run had is capped at 3.1 GB in all
+  (`memory.max` of its control group is 3,135,365,120 bytes, with no swap),
+  so no larger attempt could be made, and the two larger dumps were not
+  tried. Both attempts are lines of the report. The merge holds every input
+  and the merged network in memory at once: the merge that did run cost
+  about 3 kB of memory for each of its 349,665 statements. At that rate the
+  6.6 million statements of the three dumps would need about 20 GB; that is
+  an estimate from one measurement, not a measurement. So **one network of
+  all the sources was not produced**, and whether the merge of the three
+  dumps is free of conflicts is unknown. A merge that does not hold its
+  inputs in memory (a streaming one) would lift the limit; it is not
+  written, and stands in the roadmap under M5.
 - **ConceptNet is a slice.** The assertion table is one 475 MB compressed
   file; the first megabytes of it were read (126,732 whole assertions).
 - **Wikidata is a sample.** Six entities were read through the entity JSON
@@ -206,8 +267,11 @@ experiments/popular-ontologies/run.sh /tmp/ontologies     # import, merge, prove
 
 `fetch.sh` reads the list of files from `sources.tsv`, puts each source in
 its own directory and records what could not be downloaded instead of
-stopping. `run.sh` runs every command under an address-space limit, so a
-stage that needs more memory fails and is reported as failing. Nothing that
+stopping. `run.sh` runs every command under an address-space limit
+(`LIMIT_KB`, 2.5 GB when it is not given), so a stage that needs more memory
+fails and is reported as failing; the merge with the large dumps has a limit
+of its own (`WHOLE_LIMIT_KB`), to be set to what the machine can spare.
+Nothing that
 is downloaded is committed: each publication keeps its own licence, and the
 repository holds only the list of addresses, the scripts and the report.
 The fixtures under `tests/fixtures/ontologies` that the automated tests use
