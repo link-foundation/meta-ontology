@@ -46,16 +46,24 @@ pub struct Merged {
 }
 
 impl Policy {
-    /// Read `exclusive: a b` and `functional: p` declarations.
+    /// Read `exclusive: a b` and `functional: p` declarations. Typing facts
+    /// such as `exclusive: merge exclusive` are vocabulary, not policy.
     #[must_use]
     pub fn from_network(net: &Network) -> Self {
         let mut policy = Self::default();
+        let typing = |f: &Fact| f.duplet.target == f.duplet.id;
         for f in net.with_id(&Term::name("exclusive")) {
+            if typing(f) {
+                continue;
+            }
             if let (Term::Name(a), Term::Name(b)) = (&f.duplet.source, &f.duplet.target) {
                 policy.exclusive.push((a.clone(), b.clone()));
             }
         }
         for f in net.with_id(&Term::name("functional")) {
+            if typing(f) {
+                continue;
+            }
             if let Term::Name(p) = &f.duplet.source {
                 policy.functional.push(p.clone());
             }

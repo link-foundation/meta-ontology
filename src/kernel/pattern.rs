@@ -218,17 +218,15 @@ impl Network {
     /// Associative (pattern) typing: `x` conforms to a pattern type `t` when
     /// `t` is declared `t: pattern t` and some shape fact `(t: shape shape)`
     /// matches a duplet named `x`, or `x` itself when it is a mentioned link
-    /// or an anonymous pair. Declared types fall back to [`Self::is_a`].
+    /// or an anonymous pair. Shapes may be mentioned links `($x: $y $x)` or
+    /// anonymous pairs `(and $p $q)`. Declared types fall back to
+    /// [`Self::is_a`].
     #[must_use]
     pub fn conforms(&self, x: &Term, t: &Term) -> bool {
         if self.is_a(x, t) {
             return true;
         }
-        let pattern_marker = Term::name("pattern");
-        let is_pattern = self
-            .with_id(t)
-            .any(|f| f.duplet.source == pattern_marker && &f.duplet.target == t);
-        if !is_pattern {
+        if !self.is_a(t, &Term::name("pattern")) {
             return false;
         }
         let subjects: Vec<Duplet> = match x {
@@ -237,16 +235,19 @@ impl Network {
             Term::Name(_) => self.with_id(x).map(|f| f.duplet.clone()).collect(),
         };
         for shape in self.with_id(t) {
-            if let (Term::Link(p), true) = (
-                &shape.duplet.source,
-                shape.duplet.source == shape.duplet.target,
-            ) {
-                if subjects
-                    .iter()
-                    .any(|d| unify_duplet(p, d, &mut Substitution::new()))
-                {
-                    return true;
-                }
+            if shape.duplet.source != shape.duplet.target {
+                continue;
+            }
+            let p = match &shape.duplet.source {
+                Term::Link(p) => (**p).clone(),
+                Term::Pair(..) => shape.duplet.source.to_duplet(),
+                Term::Name(_) => continue,
+            };
+            if subjects
+                .iter()
+                .any(|d| unify_duplet(&p, d, &mut Substitution::new()))
+            {
+                return true;
             }
         }
         false
