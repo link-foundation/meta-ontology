@@ -2,7 +2,7 @@
 
 Every requirement stated or implied in issue #11 and in the review of pull
 request #12, with the prior art that was considered, the solution implemented
-in this pull request, and where it is verified. Identifiers K1–K29 are also
+in this pull request, and where it is verified. Identifiers K1–K32 are also
 used in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md) (as groups R18–R32) and
 in [`ROADMAP.md`](../../../ROADMAP.md) milestone M6.
 
@@ -13,7 +13,11 @@ definition per name in the notation, and one consistent vision across the
 repository. K28 and K29 come from the second review comment, which asked
 that a definition and a description not be mixed, that a union type be
 defined with `or`, and that everything done wrong in this pull request be
-documented as bad, better and best.
+documented as bad, better and best. K30–K32 come from the third review
+comment, which asked that everything be configurable and replaceable, that
+the ontologies of every popular format be imported, converted and merged in
+full, and that the meta ontology be a basis for deep formal and
+natural-language parsing.
 
 Paths are relative to the repository root. "Suite" means a file under
 `networks/conformance/` executed by `meta-ontology kernel conformance` and by
@@ -55,14 +59,16 @@ Paths are relative to the repository root. "Suite" means a file under
 
 - **Requirement.** Set theories, type theories, OWL/RDF, merge/conflict
   policies, inference rules and lexicons are mutable `.lino` graphs.
-- **Solution.** Thirty-six files under `networks/`:
+- **Solution.** Forty-three files under `networks/`:
   `theories/{rdf,owl2,zfc,afa,dtt}.lino`,
   `rules/{typing,membership,lists,alternatives}.lino`,
   `policies/merge.lino`, `lexicon/{ru,es}.lino`,
   `kernel/{bootstrap,foundation}.lino`,
   `foundations/{closed-world,kleene,paraconsistent,small,symbolic}.lino`,
   `semantics/operational.lino`, `theorems/self.lino`,
-  `alignments/upper.lino` and the fourteen suites of `conformance/`.
+  `alignments/upper.lino`, `prefixes/well-known.lino`,
+  `grammar/{parser,en,ru,es,arithmetic}.lino` and the fifteen suites of
+  `conformance/`.
   A rule is one definition, `kind premises conclusions`:
 
   ```lino
@@ -316,8 +322,8 @@ Paths are relative to the repository root. "Suite" means a file under
 
 ### K18 — Language-agnostic conformance corpus verifiable by any runtime
 
-- **Solution.** `networks/conformance/*.lino`: fourteen suites, 81 cases,
-  583 checks, written with the directives `case`, `given`, `include`,
+- **Solution.** `networks/conformance/*.lino`: fifteen suites, 89 cases,
+  611 checks, written with the directives `case`, `given`, `include`,
   `bounds`, `foundation` and `expect`, and answering 35 query kinds (the list
   is data, K17). Executed by Rust (`tests/integration/kernel.rs`,
   `kernel conformance`) and by Node (`js/conformance.mjs`) through the
@@ -329,15 +335,16 @@ Paths are relative to the repository root. "Suite" means a file under
 
 - **Solution.** `wasm/` compiles `src/kernel` and `src/import` to
   `wasm32-unknown-unknown` (zero imports, no binding generator) exposing
-  `kernel_run_json`; `js/kernel.mjs` loads it; `js/parity.mjs` sends 75
+  `kernel_run_json`; `js/kernel.mjs` loads it; `js/parity.mjs` sends 86
   requests covering every command (including every conformance suite and the
-  nine foreign formats) to both `meta-ontology kernel api` and the WASM build
+  nine foreign formats, plain text, the four export formats and a replaced
+  table of prefixes) to both `meta-ontology kernel api` and the WASM build
   and requires identical responses. `KERNEL_VERSION` is a constant shared by
   all hosts; the host crate version is reported separately.
   `js/` is the npm package `meta-ontology-kernel`: `js/bundle.mjs` puts the
   WASM module and the networks into it, and `js/pack-check.mjs` installs the
   packed tarball into an empty project and runs the kernel from there.
-- **Verification.** `node js/parity.mjs` → `75 requests, 0 differences`;
+- **Verification.** `node js/parity.mjs` → `86 requests, 0 differences`;
   `node js/pack-check.mjs`; both run in the CI job.
 - **Not done here.** Uploading the package to the npm registry needs the
   registry credentials of the organisation; the package is built and checked,
@@ -442,9 +449,10 @@ Paths are relative to the repository root. "Suite" means a file under
   popular ontologies, merge them into a single one"; the issue names OWL,
   Schema.org, SUMO, Wikidata and domain schemas, and `REQUIREMENTS.md` R1
   names ten.
-- **Solution.** `src/import` reads nine formats into links, outside the
-  kernel: N-Triples, N-Quads, Turtle, RDF/XML, JSON-LD, SUO-KIF, Wikidata
-  entity JSON, ConceptNet assertion tables and FrameNet frame XML. One
+- **Solution.** `src/import` reads nine ontology formats into links,
+  outside the kernel: N-Triples, N-Quads, Turtle, RDF/XML, JSON-LD, SUO-KIF,
+  Wikidata entity JSON, ConceptNet assertion tables and FrameNet frame XML
+  (and plain text, K32). One
   statement becomes one link that describes its subject: the triple `s p o`
   is `p o` indented under `s`, the link `(s (p o))`, and never a definition
   of `s` (K28); a name is `prefix.local` with the
@@ -459,23 +467,27 @@ Paths are relative to the repository root. "Suite" means a file under
   consequences.
 - **Verification.** `tests/integration/import.rs` (ten tests over committed
   fixtures of every format); suite `alignments.lino` (three cases);
-  JS tests "the kernel host reads the nine foreign formats" and "ontologies
+  JS tests "the kernel host reads the nine foreign formats and plain text"
+  and "ontologies
   that were written apart merge and prove together".
   Measured on the published files themselves
   ([`popular-ontologies.md`](popular-ontologies.md),
   [`raw-data/popular-ontologies-report.md`](raw-data/popular-ontologies-report.md),
   script `experiments/popular-ontologies/run.sh`): the published files of 22
-  sources, 7,052,673 statements read into 7,016,954 links; 1,247 documents
-  merged into one network of 706,626 facts with 356,961 provenance links,
-  twice with the same bytes; `wd.Q42 (rdf.type sumo.Entity)` proven across
+  sources, 7,052,672 statements read into 7,016,953 links; 1,247 documents
+  merged into one network of 706,624 facts with 356,960 provenance links,
+  twice with the same bytes, and on disk with the same lines; every
+  imported source, English WordNet, OpenCyc and the Gene Ontology included,
+  merged on disk into one network of 13,886,351 facts (15,308,570 lines)
+  with no conflict, which `kernel lint` finds defines every name once; `wd.Q42 (rdf.type sumo.Entity)` proven across
   Wikidata, DBpedia, the alignments and SUMO with a nine-step trace.
 - **Limits, stated exactly.** BabelNet is not imported: its data requires
-  registration and is licensed for non-commercial use only. WordNet, OpenCyc
-  and the Gene Ontology were each imported whole, but the merge holds its
-  inputs in memory, and with the smallest of the three added it exceeded
-  the 3.1 GB the container of the run is capped at (two attempts, both in
-  the report); the merge that was measured leaves those three out, and one
-  network of all the sources was not produced. ConceptNet was
+  registration and is licensed for non-commercial use only. The merge in
+  memory holds its inputs at once and does not fit WordNet, OpenCyc and the
+  Gene Ontology in the 3.1 GB the container of the run is capped at; they
+  were merged on disk (`--spill`, K31), and the proofs ran over the merge
+  without them, since a proof closes the hierarchies of its network in
+  memory. ConceptNet was
   measured on a slice of its assertion table and Wikidata on a sample of
   entities, since their full dumps are tens of gigabytes.
 
@@ -619,7 +631,150 @@ Paths are relative to the repository root. "Suite" means a file under
   history or against the output of the program; the rules it ends with are
   the ones the tests and suites named under K26 and K28 keep.
 
-## F. Process requirements from the issue text
+## F. Requirements from the third review of pull request #12
+
+The third review comment asked that everything be configurable, redefinable
+and replaceable; that the meta ontology be able to import, convert and merge
+the ontologies of every popular format in full; and that it be a basis for
+deep formal and natural-language parsing.
+
+### K30 — Everything configurable, redefinable and replaceable
+
+- **Requirement.** "Everything must be configurable, redefinable,
+  replaceable and so on."
+- **Solution.** Every choice the system makes about meaning is a network
+  that a caller can extend, redefine or swap for another, and the host keeps
+  only what K1 lists:
+
+  | What | Where it is data | How it is replaced |
+  |------|------------------|--------------------|
+  | the foundation (what `context`, `rule`, `and`, `or` mean) | `networks/foundations/*.lino` | `--foundation <name>` with `--foundations <files>` (K23); a network rebinds a shipped foundation by stating its definition again and describing it there |
+  | the rules and the theories | `networks/rules`, `networks/theories` | load other networks with `-n` |
+  | the merge policy | `networks/policies/merge.lino` | `merge --policy <file>` |
+  | the alignment of the upper ontologies | `networks/alignments/upper.lino` | load another alignment, or none |
+  | the prefixes foreign names are written with | `networks/prefixes/well-known.lino`, compiled in | `--prefix-table <file>` (repeatable), `--prefix p=IRI` wins over any table; API `prefix_table`, `prefixes` |
+  | the grammar of a language and the category a line must be | `networks/grammar/{en,ru,es,arithmetic}.lino` (`start` on the context) | load another grammar, or add links to one |
+  | the parser itself | `networks/grammar/parser.lino`: six rules | load other rules over the same links |
+  | the words the lexicons give names | `networks/lexicon/*.lino` | load another lexicon |
+  | the case of words read from text | lower case with the `surface` kept | `--keep-case`, API `keep_case` |
+
+  The importers' own table of prefixes used to be a Rust array; it is now
+  the file `networks/prefixes/well-known.lino`, compiled into the importers
+  with `include_str!` and read by the same reader as every other network,
+  so the table that is used is the file that is published.
+- **What stays in the host, and why.** The readers of the foreign syntaxes
+  (Turtle, RDF/XML, JSON-LD, KIF, the token boundaries of plain text) are
+  host code outside the kernel, as K1 requires: they turn bytes into links
+  and decide nothing about what the links mean. Everything after that — the
+  category of a token, what a category expands to, what a triple of a
+  vocabulary implies, which link wins in a merge — is a network.
+- **Verification.** `tests/integration/convert.rs`
+  `a_prefix_table_replaces_the_built_in_one` (a table that renames
+  Schema.org and RDFS, `--prefix` winning over it, an empty table and a
+  missing file refused); `src/import/prefixes.rs` tests; suite
+  `parsing.lino` case
+  `a-line-is-parsed-only-as-the-category-its-grammar-starts-with`; suite
+  `foundations.lino` cases
+  `another-network-rebinds-a-foundation-by-defining-it-again` and
+  `a-word-of-the-same-name-does-not-rebind-a-foundation` (a grammar's word
+  `small` is not a binding of the foundation `small`: a binding counts only
+  in a context that defines the foundation); the JS parity requests with
+  `prefix_table` and `keep_case`.
+
+### K31 — Import, convert and merge the ontologies of every popular format
+
+- **Requirement.** "We should be capable to use our meta ontology to fully
+  import, convert, and merge ontologies from all other popular formats."
+- **Solution.**
+  - *Import.* Nine formats and plain text (K25, K32).
+  - *Convert.* `kernel export --format ntriples|nquads|turtle|jsonld`
+    (`src/import/export.rs`, API command `export`) writes any network — a
+    `.lino` network or a foreign file imported on the way — as RDF. A
+    description `(s (p o))` is the triple `s p o`; a name is written back as
+    the IRI an import gave it (`rdfs.label` → `rdfs:label`, a language tag
+    and a datatype back to a literal, `_.ctx.b0` back to a blank node), a
+    name with no namespace is percent-encoded under
+    `https://link-foundation.github.io/meta-ontology/name#`, and a link
+    that is not a triple (a definition, a rule, a theorem, a nested
+    description, the `p: namespace 'IRI'` links an import adds for the
+    prefixes it used) is written whole, as Links Notation in a literal, so
+    that importing the export gives back the same links. N-Quads and JSON-LD keep
+    every context as a named graph; N-Triples and Turtle have one graph,
+    and the export says so. What the reader must pass to read the export
+    back to the same names (`--context`, `--prefix`) is printed with it.
+    Conversion between two foreign formats is an import followed by an
+    export: `kernel export --format jsonld -n schema.ttl`.
+  - *Merge.* `kernel merge --spill <dir>` reads one input at a time and
+    writes the merged links out bucket by bucket, so the merge no longer
+    holds every input in memory; the merged links are those of the merge in
+    memory, in another order, which a test checks. On the published files
+    it merged every imported source, the three dumps of more than a million
+    links included, into 13,886,351 facts in 14 min at 1.6 GB, where the
+    merge in memory did not fit them in 3.1 GB; `kernel lint` reads one
+    statement at a time and checked the 607 MB result in 66 s at 1 GB.
+- **Verification.** `src/import/export/tests.rs` (every format reads back
+  as the same links, named graphs, literals with tags and types, escapes,
+  blank nodes, rules written whole, a whole link that does not parse
+  counted, names without a namespace, the network's own prefixes, refused
+  formats, the API); `tests/integration/convert.rs` (each of the four
+  formats exported from `schema.ttl` and read back with the same
+  `hash --mode named`; a rule exported to Turtle and still deriving);
+  `tests/integration/kernel_cli.rs` (the merge with `--spill` equal to the
+  merge in memory, link for link, with its work files removed); JS test "the kernel host converts a network into RDF and reads
+  it back"; measured on the published files in
+  [`popular-ontologies.md`](popular-ontologies.md).
+
+### K32 — A basis for deep formal and natural-language parsing
+
+- **Requirement.** "Our meta ontology must be capable to be a basis for our
+  projects, and allow to fully support deep formal and natural language
+  parsing."
+- **Solution.** Parsing is reasoning over links, so it needs no parser in
+  the host:
+  - `kernel import --format text` (`src/import/text.rs`, the extension
+    `.txt`) reads each line into the positions between its tokens:
+    `doc.1.0 (token the doc.1.1)` (a three-part link, nested to the left
+    like every n-ary link: `((token the) doc.1.1)`), `doc.1 (begins doc.1.0)`,
+    `doc.1 (ends doc.1.3)`, the `shape` of each token (`word`, `numeral`,
+    `symbol`) and the `surface` it was written with.
+  - `networks/grammar/parser.lino` is a chart parser in six rules: a token
+    has the category its word or its shape has; a category that expands to
+    one, two or three categories spans what they span, together; a line
+    spanned whole by the category its grammar `start`s with is parsed. A
+    derived `p (span c q t)` carries its tree `t`, so a parse is a link and
+    its proof is its derivation; an ambiguous line has one parse per
+    reading.
+  - The grammars are data: `en.lino` (the prepositional phrase that
+    attaches to the noun or to the verb, so "John saw the man with a
+    telescope." has two parses), `ru.lino` (free word order, the role told
+    by the case), `es.lino` (the contraction `al`), and `arithmetic.lino`, a
+    formal language parsed by the same rules, where multiplication binds
+    tighter than addition.
+  - That every line of a text parses is a statement the kernel proves:
+    `kernel entails '($s (begins $i)) ($s (parse $t))' -n parser=… en=… text.txt`,
+    or it names the lines that do not.
+- **Limits, stated exactly.** The grammars are small and written by hand;
+  they show that the notation carries a grammar, not that they cover a
+  language. The rules are context-free; agreement is carried by the
+  categories (`russian.nominative-noun`), not by features. A closure is bounded
+  (K12), so a long line under an ambiguous grammar can end `unknown`
+  rather than with all of its parses.
+- **Verification.** Suite `parsing.lino` (six cases: two parses of the
+  ambiguous sentence and both trees, a line the grammar does not cover,
+  Russian in two orders, arithmetic precedence, a Spanish contraction, the
+  start category); `tests/integration/convert.rs`
+  `text_is_read_into_tokens_between_positions` and
+  `every_line_of_a_text_parses_and_an_ambiguous_one_twice`;
+  `tests/integration/import.rs` (the fixture `text.txt`);
+  `src/import/text.rs` tests; JS test "the kernel host parses text with a
+  grammar written as rules". Every word the parser and the grammars use has
+  an entry in the Russian and Spanish lexicons, so they are rewritten
+  losslessly like every other network (K4; `tests/integration/kernel.rs`,
+  which exempts only what is written as it is: the words and signs a
+  grammar gives a category, since a text is read into them, and the
+  prefixes of a table with their IRIs).
+
+## G. Process requirements from the issue text
 
 | Requirement | Where |
 |-------------|-------|

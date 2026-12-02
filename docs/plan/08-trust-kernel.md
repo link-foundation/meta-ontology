@@ -24,7 +24,10 @@ this file is the checklist.
 ## Importers (`src/import/`, outside the kernel)
 
 - [x] `turtle.rs` (Turtle, N-Triples, N-Quads), `rdfxml.rs`, `jsonld.rs`, `kif.rs`, `wikidata.rs`, `conceptnet.rs`, `framenet.rs` — nine formats, listed by `kernel formats`.
-- [x] `names.rs` — the well-known prefixes; an address becomes `prefix.LocalName`.
+- [x] `text.rs` — plain text, read into tokens between positions for the parser of `networks/grammar/`.
+- [x] `names.rs` — an address becomes `prefix.LocalName`; `prefixes.rs` reads the table of prefixes, which is the network `networks/prefixes/well-known.lino` and is replaced by `--prefix-table`.
+- [x] `export.rs` — `kernel export` writes a network as N-Triples, N-Quads, Turtle or JSON-LD, links that are not triples written whole, and reads back as the same links.
+- [x] `spill.rs` — `kernel merge --spill`: the merge on disk, one input at a time.
 - [x] Every imported fact keeps the name of its source as its context.
 
 ## Data (`networks/`)
@@ -36,10 +39,12 @@ this file is the checklist.
 - [x] `theories/{rdf,owl2,zfc,afa,dtt}.lino`.
 - [x] `alignments/upper.lino` — the top classes of the published ontologies, joined.
 - [x] `policies/merge.lino`.
+- [x] `prefixes/well-known.lino` — the table of prefixes the importers use, replaceable.
+- [x] `grammar/parser.lino` — a chart parser as six rules; `grammar/{en,ru,es,arithmetic}.lino` — grammars as data.
 - [x] `lexicon/{ru,es}.lino` — every word of every shipped network.
 - [x] `semantics/operational.lino` — self-hosted description of the kernel.
 - [x] `theorems/self.lino` — eleven theorems the ontology proves about itself.
-- [x] `conformance/*.lino` — fourteen suites.
+- [x] `conformance/*.lino` — fifteen suites, 89 cases, 611 checks.
 - [x] One definition per name in every file of `networks/` and `data/` (`kernel lint`, kept by a test), and no two files of one corpus define a name differently.
 - [x] What describes a name is indented under it and is not part of its definition; `and` stands only where a definition needs several links (premises and conclusions), and a union type is defined with `or`. The earlier forms and why they were replaced: [`lessons.md`](../case-studies/issue-11/lessons.md).
 

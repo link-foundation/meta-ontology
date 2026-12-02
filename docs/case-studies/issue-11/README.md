@@ -26,14 +26,16 @@ issue.
 
 The result is:
 
-- `src/kernel/` — twelve modules, about 6,500 lines, no new runtime
-  dependency beyond `sha2`;
-- `src/import/` — readers of nine foreign formats, outside the kernel;
-- `networks/` — thirty-six `.lino` files: the bootstrap and the default
+- `src/kernel/` — thirteen modules and a file of tests, about 7,800
+  lines, no new runtime dependency beyond `sha2`;
+- `src/import/` — readers of nine foreign formats and of plain text, a
+  writer of four RDF formats and the merge on disk, outside the kernel;
+- `networks/` — forty-three `.lino` files: the bootstrap and the default
   foundation, five more foundations, five theories, the rules, the merge
-  policy, the alignment of the imported ontologies, two lexicons, the
-  self-hosted operational semantics, the theorems the ontology proves about
-  itself, and the conformance corpus;
+  policy, the alignment of the imported ontologies, the table of prefixes,
+  two lexicons, the self-hosted operational semantics, the theorems the
+  ontology proves about itself, a chart parser with four grammars, and the
+  conformance corpus;
 - `wasm/` — the same sources compiled to `wasm32-unknown-unknown` behind a
   three-function ABI;
 - `js/` — the npm package `meta-ontology-kernel`: a dependency-free Node host
@@ -44,8 +46,8 @@ The result is:
 
 | Path | Content |
 |------|---------|
-| [`requirements-and-solutions.md`](./requirements-and-solutions.md) | Every requirement extracted from the issue (K1–K22) and from the two reviews of the pull request (K23–K29), prior art, the chosen solution, and the test or conformance case that verifies it |
-| [`architecture.md`](./architecture.md) | Specification of the kernel: data model, notation, indexes, pattern matching, rules, bisimulation and hashing, foundations, evaluation and entailment, merge, rewriting, importers, conformance format, JSON API, CLI, WASM ABI |
+| [`requirements-and-solutions.md`](./requirements-and-solutions.md) | Every requirement extracted from the issue (K1–K22) and from the three reviews of the pull request (K23–K32), prior art, the chosen solution, and the test or conformance case that verifies it |
+| [`architecture.md`](./architecture.md) | Specification of the kernel: data model, notation, indexes, pattern matching, rules, bisimulation and hashing, foundations, evaluation and entailment, merge in memory and on disk, rewriting, importers and the export, parsing as rules, conformance format, JSON API, CLI, WASM ABI |
 | [`notation.md`](./notation.md) | How a link is written: the definition a name cannot exist without, what describes a name indented under it, several parents, `and` for a conjunction and `or` for a union type, the layouts that read as the same links, the errors, what the parser accepts |
 | [`lessons.md`](./lessons.md) | What was done wrong in the course of the pull request, as bad, better and best examples with the reason for each step, and the checks that keep each mistake from coming back |
 | [`popular-ontologies.md`](./popular-ontologies.md) | What was done for each of the ten ontologies of R1, the measurements on the published files, and where it stopped |
@@ -53,7 +55,7 @@ The result is:
 | [`research/ecosystem-link-foundation.md`](./research/ecosystem-link-foundation.md) | Audit of `relative-meta-logic`, `meta-language`, `links-notation`, `links-client`, `ui` |
 | [`research/ecosystem-linksplatform.md`](./research/ecosystem-linksplatform.md) | Audit of `Data.Doublets`, `doublets-rs`, `platform-rs`, `Documentation` |
 | [`research/ecosystem-link-assistant.md`](./research/ecosystem-link-assistant.md) | Audit of `formal-ai`, `hive-mind`, `agent`, `law` |
-| [`raw-data/`](./raw-data/) | Issue and pull request JSON as fetched from the GitHub API; [`popular-ontologies-report.md`](./raw-data/popular-ontologies-report.md), the report written by `experiments/popular-ontologies/run.sh` |
+| [`raw-data/`](./raw-data/) | Issue and pull request JSON as fetched from the GitHub API, and the three review comments the requirements K23–K32 come from (`pr-12-review-comments.json`); [`popular-ontologies-report.md`](./raw-data/popular-ontologies-report.md), the report written by `experiments/popular-ontologies/run.sh`, and [`popular-ontologies-report-in-memory.md`](./raw-data/popular-ontologies-report-in-memory.md), the report of the run before the merge on disk, with the merges in memory that did not fit |
 | [`filed-issues/`](./filed-issues/) | The twelve cross-repository issues filed from the ecosystem audit, one body per repository, with their URLs; the correction later posted on the `links-notation` issue |
 
 ## Timeline
@@ -135,6 +137,17 @@ The result is:
    tree and a description shows its property in several places. Terms now
    share their parts, the merge writes the same bytes at the memory it took
    before, and the whole merge was tried and its result recorded.
+9. **Third review: replaceable, convertible, parseable.** The review asked
+   that everything be replaceable, that ontologies be converted as well as
+   imported and merged, and that the ontology carry formal and natural
+   language parsing (K30–K32). The table of prefixes became a network
+   that `--prefix-table` replaces; `kernel export` writes any network as
+   N-Triples, N-Quads, Turtle or JSON-LD and reads back as the same links;
+   the merge that had not fitted in memory was written again to work on
+   disk, one input at a time, and the three large dumps were merged with
+   everything else into 13,886,351 facts; plain text became an import, and
+   parsing became six rules over it with grammars of English, Russian,
+   Spanish and arithmetic as data, checked by a new conformance suite.
 
 ## Key decisions
 
@@ -182,7 +195,12 @@ The result is:
 - **Foreign formats stay outside the kernel.** An importer can only produce
   links; one statement becomes one link that describes its subject, and an IRI becomes the same name
   whichever document mentions it, so ontologies meet on shared names. What
-  joins the rest is an alignment network, which is data.
+  joins the rest is an alignment network, which is data. The export is the
+  inverse: a description is a triple, any other link is written whole, so
+  a network survives a trip through RDF.
+- **Parsing is reasoning.** A text is links between positions; a grammar is
+  links; a parse is a derived link whose proof is its derivation. The host
+  only cuts lines into tokens.
 - **One JSON entry point.** CLI, WASM and JS all call `run_json`; the Rust/JS
   parity check is therefore a byte-for-byte comparison of responses.
 - **Fewer parentheses.** All shipped `.lino` uses the `id: source target`
@@ -193,17 +211,18 @@ The result is:
 
 | Check | Where | Result at the last run |
 |-------|-------|------------------------|
-| Rust library tests (`src/kernel/*`, `src/import/*` and the rest of the crate) | `cargo test --all-features` | 168 passed |
+| Rust library tests (`src/kernel/*`, `src/import/*` and the rest of the crate) | `cargo test --all-features` | 188 passed |
 | Kernel integration (`tests/integration/kernel.rs`) | every `networks/**/*.lino` parses, reads back from its own serialisation and defines no name twice; the whole corpus passes; the core proves its theorems; the lexicons cover every network | 12 passed |
-| CLI integration (`tests/integration/kernel_cli.rs`) | `version`, `hash`, `prove`, `entails`, `value`, `merge`, `lint`, `normalize`, `foundation`, `render`, `conformance`, `api` | 14 passed |
-| Import integration (`tests/integration/import.rs`) | the nine formats over committed fixtures, five serialisations of one vocabulary, merge with provenance | 10 passed |
-| Conformance corpus | `meta-ontology kernel conformance networks/conformance -n networks` | 14 suites, 81 cases, 583 checks, all passed |
-| JS tests | `node --test js/test/*.test.mjs` | 14 passed |
-| JS conformance | `node js/conformance.mjs` | the same 14 suites, all passed |
-| Rust/JS parity | `node js/parity.mjs` | 75 requests, 0 differences |
+| CLI integration (`tests/integration/kernel_cli.rs`) | `version`, `hash`, `prove`, `entails`, `value`, `merge` (in memory and on disk), `lint`, `normalize`, `foundation`, `render`, `conformance`, `api` | 15 passed |
+| Import integration (`tests/integration/import.rs`) | the ten formats (nine and plain text) over committed fixtures, five serialisations of one vocabulary, merge with provenance | 10 passed |
+| Convert integration (`tests/integration/convert.rs`) | `formats` names what `export` writes; each of the four export formats reads back with the same named hash; rules exported whole still derive; an unknown format refused; a table of prefixes replaces the built-in one; text read into tokens and every line parsed, the ambiguous one twice | 7 passed |
+| Conformance corpus | `meta-ontology kernel conformance networks/conformance -n networks` | 15 suites, 89 cases, 611 checks, all passed |
+| JS tests | `node --test js/test/*.test.mjs` | 16 passed |
+| JS conformance | `node js/conformance.mjs` | the same 15 suites, all passed |
+| Rust/JS parity | `node js/parity.mjs` | 86 requests, 0 differences |
 | Packed npm tarball | `node js/pack-check.mjs` | installs into an empty project and runs the kernel from there |
 | WASM module | zero imports, exports `memory`, `kernel_alloc`, `kernel_run_json`, `kernel_free_result` | 928,589 bytes, release build |
-| Published ontologies | `experiments/popular-ontologies/run.sh` | 7,052,673 statements imported; 1,247 documents merged into 706,626 facts, repeatably; four cross-ontology goals proven and one left `unknown` |
+| Published ontologies | `experiments/popular-ontologies/run.sh` | 7,052,672 statements imported; 1,247 documents merged into 706,624 facts, repeatably, in memory and on disk with the same lines; every imported source, the three large dumps included, merged on disk into 13,886,351 facts with no conflict and every name defined once; four cross-ontology goals proven and one left `unknown` |
 
 The last row is a measurement on downloaded files and is not part of CI; the
 others run on every push.
@@ -219,14 +238,13 @@ others run on every push.
   implications between link patterns over a bounded closure. They are not
   proofs of the Rust code, and a statement whose closure does not finish is
   answered `unknown`.
-- **Not every published ontology was merged whole.** BabelNet was not
-  imported (registration and a non-commercial licence). English WordNet,
-  OpenCyc and the Gene Ontology each import whole but were not merged with
-  the rest: the merge holds its inputs in memory, and with the smallest of
-  the three added it did not fit the 3.1 GB the container of the run is
-  capped at. ConceptNet was read as a slice and Wikidata as a sample of
-  entities. Details and numbers are in
-  [`popular-ontologies.md`](./popular-ontologies.md).
+- **Not every published ontology was imported whole.** BabelNet was not
+  imported (registration and a non-commercial licence). ConceptNet was read
+  as a slice and Wikidata as a sample of entities. Every source that was
+  imported, English WordNet, OpenCyc and the Gene Ontology included, was
+  merged into one network on disk (`kernel merge --spill`); the merge in
+  memory does not fit those three in the 3.1 GB the run had. Details and
+  numbers are in [`popular-ontologies.md`](./popular-ontologies.md).
 - **The npm package is not on the registry.** It is built, packed, installed
   and run in CI; uploading it needs the registry credentials of the
   organisation.

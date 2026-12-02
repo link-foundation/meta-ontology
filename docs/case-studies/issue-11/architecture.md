@@ -289,7 +289,13 @@ A binding is a description `role word` of the foundation's name; anything
 else written under a foundation is an error that names it. The registry
 follows `relative-meta-logic`'s `(foundation ...)` form: descriptions of one
 foundation in several documents merge, `extends` inherits
-(cycle-safe), and the binding closest to the selected foundation wins.
+(cycle-safe), and the binding closest to the selected foundation wins. A
+binding counts only in a context that defines the foundation, so a word
+that happens to share its name (`small (category english.adjective)` in a
+grammar) neither rebinds nor breaks it; another network rebinds a shipped
+foundation by stating the same definition, `small: foundation small`, and
+describing it there (cases `a-word-of-the-same-name-does-not-rebind-a-foundation`
+and `another-network-rebinds-a-foundation-by-defining-it-again`).
 Every binding reports where it comes from: `host-seed` (nothing in the data
 declares it), `links-defined` (declared in data, agreeing with the host
 seed) or `user-overridden` (declared in data, replacing the seed).
@@ -403,6 +409,20 @@ policy network. Without a policy everything is kept, and contradictory
 statements simply evaluate to `both` in the merged network and to their own
 value in each context.
 
+**On disk** (`kernel merge --spill DIR [--buckets N]`, `src/import/spill.rs`).
+The merge above holds every input, the merged network and its provenance in
+memory. The on-disk merge holds one input at a time, in three passes: each
+input is read (a foreign one imported a piece of whole statements at a
+time), written to `DIR` as Links Notation and reduced to the facts the
+policy concerns, from which the conflicts and isolations are planned
+(`Policy::concerns`, `Plan`); each input is read back, the plan applied, and
+each fact with its provenance written to one of `N` buckets chosen by a
+stable hash of the name it is about; each bucket is read as one network and
+written out. Everything about one name is in one bucket, so the output
+defines every name once. It is the same set of links, with the same
+conflicts, as the merge in memory, in another order; memory holds the
+largest input, the concerned facts and one bucket.
+
 ## 10. Lexicons and rewriting
 
 - A lexicon is `base: lexicon base` plus entries `base.name: word name`.
@@ -452,14 +472,18 @@ schema.Person
 | `wikidata` | `wikidata.rs` | truthy claims: `wd.Q42` described by `wdt.P31 wd.Q5` |
 | `conceptnet` | `conceptnet.rs` | `cn.c/en/human` described by `cn.r/IsA cn.c/en/primate` |
 | `framenet` | `framenet.rs` | frames, frame elements, lexical units, frame relations, semantic types |
+| `text` | `text.rs` | each line `doc.n` is described by `begins doc.n.0` and `ends doc.n.k`; each token is `doc.n.i (token w doc.n.i+1)`, the inner link nested to the left like every n-ary link, `((token w) doc.n.i+1)`; each word has its `shape` (`word`, `numeral`, `symbol`); a lowered word keeps its `surface` (§11a) |
 
 Descriptions of one subject from any number of documents accumulate under
 its name, and a rule over imported data matches a description,
 `($s (rdfs.subClassOf $o))`.
 
 - **Names.** An IRI becomes `prefix.local`. The prefix of a namespace is
-  what the caller asked for, else the built-in table of well-known
-  vocabularies; what a document itself declares is private to that document
+  what the caller asked for (`--prefix p=IRI`), else the table of prefixes:
+  the built-in one is the network `networks/prefixes/well-known.lino`
+  (compiled in), and `--prefix-table FILE` (API `prefix_table`) replaces it
+  with another network of the same shape, `p` described by
+  `namespace 'IRI'`; what a document itself declares is private to that document
   and is not used unless asked (`--declared-prefixes`). The name of an IRI
   therefore does not depend on which document mentions it, which is what
   lets two imports meet on `rdfs.subClassOf`. Every prefix used is written
@@ -480,6 +504,60 @@ the imported ontologies meet (`owl.Thing` is `schema.Thing`, `sumo.Entity`,
 `wd.Q35120`, `dul.Entity`, `obo.BFO_0000001`; `sumo.subclass` and `wdt.P279`
 are `rdfs.subClassOf`; `sumo.instance` and `wdt.P31` are `rdf.type`), with
 four rules that carry instances and subclasses across.
+
+**Export** (`src/import/export.rs`, `kernel export --format F`). The
+inverse of an import, for `ntriples`, `nquads`, `turtle` and `jsonld`:
+
+- a description `(s (p o))` whose parts are names is the triple `s p o`;
+- a name is written as the IRI an import gave it: `prefix.local` by the
+  table of prefixes and the network's own `p: namespace 'IRI'` links, a
+  literal `(@en cat)` or `(xsd.integer 4)` as a tagged or typed literal, a
+  blank node `_.ctx.b0` as `_:b0`, and any other name percent-encoded under
+  `https://link-foundation.github.io/meta-ontology/name#`;
+- every other link (a definition, a rule, a nested description) is written
+  whole: the triple `lino:links lino:link "the link as Links Notation"`,
+  which an import reads back into the one link it spells (and counts in its
+  notes when the text is not one link); the `p: namespace 'IRI'` links an
+  import adds for the prefixes it used are such links, so exporting the
+  import of `schema.ttl` writes 16 triples, 4 of them links written whole,
+  and reading the export back gives the same links and the same prefixes;
+- the context given by `--context` (default: that of the first link) is the
+  default graph; the others are named graphs in N-Quads and JSON-LD, and
+  are merged into the one graph of N-Triples and Turtle, which the notes
+  say;
+- the notes also give the `--context` and `--prefix` arguments under which
+  importing the export gives back the same names.
+
+So any format that is read can be written as any of the four, and the links
+survive the round trip; the tests compare the links before and after for
+each format.
+
+## 11a. Parsing as rules
+
+Parsing is not a host feature. `kernel import --format text` (above) only
+cuts lines into tokens; what a token is, what the tokens form and whether a
+line parses are rules and data:
+
+- `networks/grammar/parser.lino`, six rules of a chart parser:
+  `shape-category` (a word has the category of its shape),
+  `lexical` (a token spans its category: `i (span c j (c w))`),
+  `unary`, `binary`, `ternary` (a category that `expands` to one, two or
+  three categories spans what they span, adjacent, with the tree
+  `(c x y z)`), and `whole` (a line whose `begins` and `ends` are spanned by
+  a category a grammar `start`s with has that tree as a `parse`);
+- a grammar is a network of `w (category c)` and `c (expands a b)` links,
+  and its context link names its start category
+  (`grammar.en: context grammar.en` described by `start english.sentence`):
+  `networks/grammar/en.lino`, `ru.lino`, `es.lino` and `arithmetic.lino`
+  share the rules; categories are namespaced (`english.`, `russian.`,
+  `spanish.`, `arithmetic.`; not `en.`, `ru.` or `es.`, which name the
+  kernel's English words and the lexicons' entries) so grammars load
+  together and with every other network.
+
+A derived parse is a link with a derivation, so `prove` gives the proof of a
+reading, an ambiguous line has one `parse` per reading (`instances`), and
+`entails '($s (begins $i)) ($s (parse $t))'` proves that every line parses
+or names one that does not. The parser is bounded like any closure (§8).
 
 ## 12. Conformance corpus format
 
@@ -512,7 +590,7 @@ case every-type-is-defined
 - An answer is text and is compared with the expected text. A query that
   fails answers `error: …`; notation the reader rejects answers `invalid`.
 
-The corpus has fourteen suites, eighty-one cases and 583 checks. It is discovered by
+The corpus has fifteen suites, eighty-nine cases and 611 checks. It is discovered by
 listing the directory, so adding a suite needs no code change in any host.
 
 ## 13. JSON API
@@ -537,8 +615,9 @@ Shared arguments:
 | command | arguments | response fields |
 |---------|-----------|-----------------|
 | `version` | — | `api`, `kernel`, `host` |
-| `formats` | — | `formats` |
-| `import` | `text`, `format` or `file`, `context`, `namespace`, `prefixes`, `declared_prefixes`, `base`, `languages`, `rules` | `lino`, `context`, `format`, `statements`, `links`, `prefixes`, `declared`, `notes`, `documents` |
+| `formats` | — | `formats`, `exports` |
+| `import` | `text`, `format` or `file`, `context`, `namespace`, `prefixes`, `prefix_table`, `declared_prefixes`, `base`, `languages`, `rules`, `keep_case` | `lino`, `context`, `format`, `statements`, `links`, `prefixes`, `declared`, `notes`, `documents` |
+| `export` | `network`, `format`, `context`, `prefixes`, `prefix_table` | `text`, `format`, `context`, `triples`, `links`, `prefixes`, `notes`, `imports` |
 | `foundation` | `network` | `name`, `lineage`, `registered`, `bindings[{role,kind,word,status,defined_by}]`, `lino`, `report` |
 | `lint` | `network` | `clean`, `redefinitions[{context,parent,id,count}]` |
 | `normalize` | `network` | `lino`, `sorted`, `facts` |
@@ -556,7 +635,7 @@ Shared arguments:
 Errors are responses, never panics: `{ "ok": false, "error": "..." }`.
 `KERNEL_VERSION` (`1.0.0`) is a constant in `api.rs`; `host` is the
 embedding crate's version and is the only field allowed to differ between
-runtimes. `import` and `formats` are answered by `src/import/api.rs` before
+runtimes. `import`, `export` and `formats` are answered by `src/import/api.rs` before
 the kernel is asked anything; a request with no foreign document reaches
 the kernel unchanged.
 
@@ -565,15 +644,15 @@ the kernel unchanged.
 ### Rust CLI
 
 `meta-ontology kernel <COMMAND>`, one command per API command plus `api`:
-`version`, `formats`, `import`, `foundation`, `lint`, `normalize`, `hash`,
-`equivalent`, `prove`, `entails`, `value`, `derive`, `merge`, `render`,
-`conformance`, `api`.
+`version`, `formats`, `import`, `export`, `foundation`, `lint`, `normalize`,
+`hash`, `equivalent`, `prove`, `entails`, `value`, `derive`, `merge`,
+`render`, `conformance`, `api`.
 
 - Networks (`-n`): a file (context = file stem), a directory (context =
   dotted relative path), or `name=path`. A file in a foreign format is
   imported on the way in, so `merge`, `prove`, `hash` and the others take
-  Turtle, RDF/XML, JSON-LD, KIF, Wikidata JSON, ConceptNet tables and
-  FrameNet XML wherever they take `.lino`.
+  Turtle, RDF/XML, JSON-LD, KIF, Wikidata JSON, ConceptNet tables,
+  FrameNet XML and plain text wherever they take `.lino`.
 - `--foundation NAME` and `--foundations PATH…` select and declare the
   foundation; `--max-facts`, `--max-rounds`, `--max-depth` set the bounds;
   `--json` prints the raw API response.
@@ -604,7 +683,7 @@ kernel_free_result(out_ptr: u32)
   `name=path`, foreign formats by extension).
 - `conformance.mjs`: runs every suite with the base network and exits 1 on
   failure.
-- `parity.mjs`: seventy-five requests covering every command, every suite,
+- `parity.mjs`: eighty-six requests covering every command, every suite,
   every foundation and every import format, sent to both
   `meta-ontology kernel api` and the WASM module; the responses must be
   identical apart from `host`.

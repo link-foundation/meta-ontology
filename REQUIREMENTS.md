@@ -13,15 +13,18 @@ They come from two issues and one review:
   [pull request #12](https://github.com/link-foundation/meta-ontology/pull/12)
   asked for redefinable foundations, proofs about the ontology itself, import
   and merge of the published ontologies, one definition per name, one vision
-  for the whole repository, a definition kept apart from a description, and
-  a record of what was done wrong on the way (R26–R32).
+  for the whole repository, a definition kept apart from a description, a
+  record of what was done wrong on the way (R26–R32), and then that
+  everything be replaceable, that ontologies be converted between formats
+  as well as imported and merged, and that the ontology be a basis for
+  formal and natural‑language parsing (R33–R35).
 
 Per‑requirement solutions and the tests that verify them are in
 [docs/case-studies/issue-1/requirements-and-solutions.md](docs/case-studies/issue-1/requirements-and-solutions.md)
 and
 [docs/case-studies/issue-11/requirements-and-solutions.md](docs/case-studies/issue-11/requirements-and-solutions.md).
 The second file lists the requirements of issue #11 and of the review one by
-one as K1–K27; each group below names the ones it covers.
+one as K1–K32; each group below names the ones it covers.
 
 The notation `MUST` / `SHOULD` / `MAY` follows [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
@@ -304,6 +307,35 @@ Every notation and practice this work used and then replaced **MUST** be
 recorded with the *bad*, the *better* and the *best* form side by side, the
 reason for each step, and the check that now keeps the rule
 (`docs/case-studies/issue-11/lessons.md`).
+
+### R33 — Everything replaceable (K30)
+Every choice about meaning **MUST** be a network that a caller can extend,
+redefine or replace without changing host code: the foundation (R26), the
+rules and theories, the merge policy, the alignments, the lexicons, the table
+of prefixes foreign names are written with, the grammars and the parser. The
+built‑in defaults **MUST** themselves be shipped as `.lino` files, and a
+replacement **MUST** be accepted on the command line and in the JSON API
+alike. Host code **MUST** be limited to the kernel of R18 and to the readers
+of foreign syntaxes, which decide nothing about what the links they produce
+mean.
+
+### R34 — Import, convert and merge in full (K31)
+A network **MUST** be writable back into the popular RDF serialisations
+(N‑Triples, N‑Quads, Turtle, JSON‑LD), so that any format that is read can
+be converted into any format that is written. Importing an export **MUST**
+give back the same links: a link that is not a triple **MUST** be written
+whole rather than dropped, a context **MUST** be kept as a named graph where
+the format has them, and whatever a format cannot keep **MUST** be reported.
+A merge **MUST NOT** need to hold all of its inputs in memory at once.
+
+### R35 — A basis for formal and natural‑language parsing (K32)
+Plain text **MUST** be importable as links between positions, and parsing
+**MUST** be reasoning over those links with a grammar that is data: the
+categories of words, what a category expands to, and the category a whole
+line must be. One set of parsing rules **MUST** serve natural languages and
+formal ones alike; an ambiguous line **MUST** have one parse per reading,
+each with its derivation as proof; that every line of a text parses
+**MUST** be a statement the kernel can prove or refute.
 
 ## Traceability
 

@@ -46,16 +46,22 @@ subject, `wd.Q42: wdt.P31 wd.Q5`, so that a subject with two statements was
 defined twice. Why that was wrong, and the forms in between, are in
 [`lessons.md`](lessons.md).
 
-Nine formats are read: N-Triples, N-Quads, Turtle, RDF/XML, JSON-LD, SUO-KIF,
-Wikidata entity JSON, ConceptNet assertion tables and FrameNet frame XML
-(`meta-ontology kernel formats`). Three properties make the result mergeable:
+Nine ontology formats are read: N-Triples, N-Quads, Turtle, RDF/XML,
+JSON-LD, SUO-KIF, Wikidata entity JSON, ConceptNet assertion tables and
+FrameNet frame XML; plain text is read too, as tokens between positions
+(`meta-ontology kernel formats`). Any network, an imported one included, is
+written back as N-Triples, N-Quads, Turtle or JSON-LD by
+`meta-ontology kernel export`, so an import followed by an export converts
+one format into another. Three properties make the result mergeable:
 
 - **One name per IRI.** An IRI becomes `prefix.local`, with the same prefix
   for the same namespace whichever document mentions it. Two ontologies that
   both say `rdfs:subClassOf` meet on the name `rdfs.subClassOf` without any
   mapping step. The prefixes a document declares for itself are not trusted
   for this unless asked (`--declared-prefixes`), and a request in which one
-  prefix would stand for two namespaces is refused.
+  prefix would stand for two namespaces is refused. The table of well-known
+  prefixes is itself a network (`networks/prefixes/well-known.lino`) and is
+  replaced with `--prefix-table`.
 - **Nothing is fetched and nothing is dropped silently.** A remote
   `@context` or an external XML entity is reported, not followed. Every
   import says how many statements it read, how many links it wrote and what
@@ -118,20 +124,21 @@ Conflicts are found by a policy that is data and are isolated per context
 | Schema.org | the current release in all five serialisations | 17,515 | imported, merged; four serialisations give one named hash |
 | SUMO | `Merge.kif` and `Mid-level-ontology.kif` | 15,660 | imported, merged |
 | DBpedia | the ontology snapshot (N-Triples) | 34,680 | imported, merged |
-| Wikidata | six entities: `Q42`, `Q5`, `Q35120`, `Q146`, `P31`, `P279` | 5,120 | imported, merged; a sample, see below |
+| Wikidata | six entities: `Q42`, `Q5`, `Q35120`, `Q146`, `P31`, `P279` | 5,119 | imported, merged; a sample, see below |
 | ConceptNet | the head of the 5.7 assertion table (47 MB of text) | 126,732 | imported, merged; a slice, see below |
 | FrameNet | release 1.7, 1,223 frame documents, none failed | 142,732 | imported, merged |
-| WordNet | English WordNet 2023 (Turtle, 170 MB) and the W3C WordNet schema | 2,892,502 | imported; the schema merged, the dump not merged with the rest, see below |
-| Cyc | OpenCyc (RDF/XML, 252 MB) | 2,453,247 | imported; not merged with the rest, see below |
+| WordNet | English WordNet 2023 (Turtle, 170 MB) and the W3C WordNet schema | 2,892,502 | imported, merged; the dump on disk, see below |
+| Cyc | OpenCyc (RDF/XML, 252 MB) | 2,453,247 | imported, merged on disk, see below |
 | BabelNet | — | — | **not imported**, see below |
 
 Beyond the ten, the same run read SKOS, FOAF, Dublin Core terms, PROV-O,
 DCAT, OWL-Time, BFO, DOLCE (DUL), lemon and the Gene Ontology (1,283,913
-statements), to cover upper ontologies and a large domain ontology.
+statements, merged on disk with the rest), to cover upper ontologies and a
+large domain ontology.
 
-In all: 7,052,673 statements read into 7,016,954 links. The largest single
-import, English WordNet, took 36.5 s and 1.6 GB; OpenCyc took 40.1 s and
-1.7 GB; the Gene Ontology 16.2 s and 0.9 GB.
+In all: 7,052,672 statements read into 7,016,953 links. The largest single
+import, English WordNet, took 38.3 s and 1.6 GB; OpenCyc took 45.1 s and
+1.7 GB; the Gene Ontology 20.9 s and 0.9 GB.
 
 ### One vocabulary in five serialisations
 
@@ -150,16 +157,19 @@ thing, the five hashes are equal
 
 `kernel merge` over the downloaded files themselves, every source except the
 three dumps of more than a million links, together with the alignment
-network:
+network. The next section adds the dumps; the proofs after it run over
+this network.
 
 | | |
 |---|---|
 | documents | 1,247 |
-| facts in the merged network | 706,626 |
-| provenance links | 356,961 |
+| facts in the merged network | 706,624 |
+| provenance links | 356,960 |
 | conflicts / isolated | 0 / 0 |
-| time, peak memory | 28.6 s, 1.1 GB |
-| output | 36 MB of `.lino`, 812,041 lines, the same bytes on a second run |
+| time, peak memory | 24.2 s, 1.1 GB |
+| the same merge on disk (`--spill`) | 35.1 s, 0.12 GB; the same lines, grouped bucket by bucket |
+| output | 36 MB of `.lino`, 812,039 lines, the same bytes on a second run |
+| `kernel lint` of the output | 4.2 s, 52 MB; every name defined once |
 
 No conflict is reported because the policy that ships
 (`networks/policies/merge.lino`) names foundational axioms that exclude each
@@ -168,6 +178,39 @@ none of these ontologies states them. A policy for the ontologies at hand,
 for example `functional` properties, is one more `.lino` file; the mechanism
 is exercised on small inputs in suite `merge.lino` and in
 `foreign_ontologies_merge_into_one_network_with_provenance`.
+
+### Every source in one network
+
+The merge on disk (`kernel merge --spill <dir> --buckets 256`) reads one
+input at a time into buckets of links on disk, then merges one bucket at a
+time, so it holds one input or one bucket, not all of them. The `whole`
+stage of the script adds the three dumps to the merge above on disk, the
+smallest first, under the same 2.5 GB limit:
+
+| merge | documents | facts | conflicts / isolated | time, peak memory | output | `kernel lint` of the output |
+|-------|----------:|------:|---------------------:|-------------------|--------|-----------------------------|
+| everything but the dumps, on disk | 1,247 | 706,624 | 0 / 0 | 35.1 s, 0.12 GB | 36 MB, 812,039 lines | 4.2 s, 52 MB |
+| + the Gene Ontology | 1,248 | 3,274,452 | 0 / 0 | 3 min 23 s, 0.78 GB | 141 MB, 3,577,730 lines | 18.1 s, 194 MB |
+| + English WordNet | 1,249 | 9,058,540 | 0 / 0 | 9 min 7 s, 1.5 GB | 361 MB, 10,232,138 lines | 44.2 s, 790 MB |
+| + OpenCyc: every source | 1,250 | 13,886,351 | 0 / 0 | 14 min 6 s, 1.6 GB | 607 MB, 15,308,570 lines | 65.9 s, 1,024 MB |
+
+So one network of every imported source exists: 13,886,351 facts, no
+conflict under the policy that ships, and every name defined once. Its peak
+memory is the largest single input with its buckets (OpenCyc imports at
+1.7 GB on its own, the merge of everything at 1.6 GB), not the sum of the
+inputs. In memory the same merge did not fit: with the Gene Ontology alone
+added it stopped at 2.2 GB under a 2.5 GB limit, and allowed 6 GB it was
+ended by the system at 2.5 GB, the container being capped at 3.1 GB with no
+swap (those attempts are in
+[`raw-data/popular-ontologies-report-in-memory.md`](raw-data/popular-ontologies-report-in-memory.md),
+the report of the run before). `kernel lint`
+reads one statement at a time and holds the text once; what grows with the
+output is the set of names it has seen. Before it read that way, the lint
+of the 36 MB merge alone took 1,251 MB ([`lessons.md`](lessons.md),
+part C; `experiments/lint-memory.sh`).
+
+The merged texts are hashed and removed by the script (each is hundreds of
+megabytes); the hashes are in the report.
 
 ### Proofs across the merged network
 
@@ -183,7 +226,7 @@ ontology:
 | `wd.Q42 (rdf.type sumo.Organization)` | unknown (`not-derivable-within-axioms`) | what does not follow is not proven |
 
 The first proof has nine steps, each naming the rule and the links it used;
-the trace is in the report. Each proof took 54–61 s and about 1.9 GB, since
+the trace is in the report. Each proof took 52–72 s and about 1.9 GB, since
 it closes the class hierarchies of the whole merged network first (bounds:
 5,000,000 derived links, 200 rounds).
 
@@ -208,10 +251,13 @@ triple is, and it is why an import still takes more time and memory than it
 did at first. The middle column is not that price. There a copy of a term
 was a copy of its whole tree, so the structure of every description was held
 again in its id, in its source, in its target and in every index; a term
-whose parts are shared holds it once. The merged network has four links and
-four provenance links fewer than at first (706,634 and 356,965 then): the
-four rules of the alignment network are one link each now, a kind and its
-content, where each was two.
+whose parts are shared holds it once. The merged network has ten links and
+five provenance links fewer than at first (706,634 and 356,965 then). Four
+of each are the four rules of the alignment network, which are one link
+each now, a kind and its content, where each was two; the rest follow the
+Wikidata entities, which the site serves as they are edited (5,120
+statements in an earlier run, 5,119 in the latest). The third
+column is the run before the latest; the latest is in the tables above.
 
 ## Where it stopped
 
@@ -224,24 +270,15 @@ above as more than it is.
   BabelNet publishes RDF (lemon), and the lemon vocabulary it uses is among
   the files that were imported; whether a BabelNet dump itself imports
   cleanly is untested.
-- **The three largest dumps were imported but not merged with the rest.**
-  English WordNet, OpenCyc and the Gene Ontology each import whole. The
-  `whole` stage of the script adds them to the merge above, the smallest
-  first. With the Gene Ontology added, the merge did not fit: under the
-  2.5 GB a command is allowed by default it stopped at 2.2 GB with a failed
-  allocation (exit 134), and allowed 6 GB it was ended by the system at
-  2.5 GB (exit 137). The container the run had is capped at 3.1 GB in all
+- **The three largest dumps were merged on disk, not in memory, and no
+  proof ran over them.** The merge in memory holds every input and the
+  merged network at once; the container the run had is capped at 3.1 GB
   (`memory.max` of its control group is 3,135,365,120 bytes, with no swap),
-  so no larger attempt could be made, and the two larger dumps were not
-  tried. Both attempts are lines of the report. The merge holds every input
-  and the merged network in memory at once: the merge that did run cost
-  about 3 kB of memory for each of its 349,665 statements. At that rate the
-  6.6 million statements of the three dumps would need about 20 GB; that is
-  an estimate from one measurement, not a measurement. So **one network of
-  all the sources was not produced**, and whether the merge of the three
-  dumps is free of conflicts is unknown. A merge that does not hold its
-  inputs in memory (a streaming one) would lift the limit; it is not
-  written, and stands in the roadmap under M5.
+  and with the Gene Ontology added it did not fit. The merge on disk did
+  (the table above). A proof closes the class hierarchies of its network in
+  memory, about 1.8 GB for the 706,624 facts of the smaller merge, so the
+  proofs ran over that merge; a proof over the network of every source
+  would need a closure that is itself held on disk, which is not written.
 - **ConceptNet is a slice.** The assertion table is one 475 MB compressed
   file; the first megabytes of it were read (126,732 whole assertions).
 - **Wikidata is a sample.** Six entities were read through the entity JSON
@@ -270,7 +307,9 @@ its own directory and records what could not be downloaded instead of
 stopping. `run.sh` runs every command under an address-space limit
 (`LIMIT_KB`, 2.5 GB when it is not given), so a stage that needs more memory
 fails and is reported as failing; the merge with the large dumps has a limit
-of its own (`WHOLE_LIMIT_KB`), to be set to what the machine can spare.
+of its own (`WHOLE_LIMIT_KB`, the same by default) and runs on disk with
+`BUCKETS` buckets (256 when it is not given). `run.sh <dir> whole report`
+runs only that stage and the report.
 Nothing that
 is downloaded is committed: each publication keeps its own licence, and the
 repository holds only the list of addresses, the scripts and the report.

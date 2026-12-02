@@ -4,10 +4,10 @@ A staged plan for **meta‑ontology**: a public‑domain ontology that describes
 itself, with a frozen duplet‑link kernel under it, shipped as a library, a
 CLI, a WebAssembly package, a microservice and a web application.
 
-The requirement IDs (`R1` … `R32`) refer to [REQUIREMENTS.md](REQUIREMENTS.md).
+The requirement IDs (`R1` … `R35`) refer to [REQUIREMENTS.md](REQUIREMENTS.md).
 R1–R17 come from [issue #1](https://github.com/link-foundation/meta-ontology/issues/1),
 R18–R25 from [issue #11](https://github.com/link-foundation/meta-ontology/issues/11),
-R26–R32 from the review of pull request #12.
+R26–R35 from the review of pull request #12.
 
 ## How the milestones fit together
 
@@ -88,11 +88,14 @@ requirement with its verification in
 | R25 | Case study `docs/case-studies/issue-11/` | ✅ |
 | R26 | Foundations as data: the simple core by default, five more shipped, the default itself redefinable | ✅ |
 | R27 | The ontology proves eleven theorems about itself (`networks/theorems/self.lino`, `kernel entails`) | ✅ |
-| R28 | Importers for nine formats; the ontologies of R1 imported from their published files and merged with provenance | ✅ for nine of the ten; 🚧 limits below |
+| R28 | Importers for nine ontology formats; the ontologies of R1 imported from their published files and merged with provenance, the large dumps merged on disk | ✅ for nine of the ten; 🚧 limits below |
 | R29 | One definition per name; a definition of several links is one `and` group in four spellings; `kernel lint` in CI | ✅ |
 | R30 | The dictionary is written in the kernel's notation and read by the kernel; one word per concept per language; these documents | ✅ |
 | R31 | A definition and a description are different links: descriptions indented under the one definition in every file, writer and importer; a union type under `or`; slips refused with a message | ✅ |
 | R32 | The replaced notations and practices recorded as bad, better and best with the reasons ([`lessons.md`](docs/case-studies/issue-11/lessons.md)) | ✅ |
+| R33 | Every choice about meaning is a replaceable network: foundations, rules, policy, alignments, lexicons, the table of prefixes (`--prefix-table`), grammars and the parser | ✅ |
+| R34 | `kernel export` to N‑Triples, N‑Quads, Turtle and JSON‑LD, reading back as the same links; `kernel merge --spill` merges on disk, one input at a time | ✅ |
+| R35 | Plain text imported as tokens between positions; a chart parser written as six rules; grammars of English, Russian, Spanish and arithmetic as data | ✅ for the mechanism; 🚧 the grammars are small samples, not coverage of a language |
 
 **Exit criteria for M6 (met):** `meta-ontology kernel conformance networks/conformance -n networks`
 and `node js/conformance.mjs` pass the same corpus; `node js/parity.mjs`
@@ -104,11 +107,11 @@ name defined twice; the audit lists one filed issue per affected repository.
 
 - BabelNet is not imported: its data is served only after registration and
   under a non‑commercial licence.
-- English WordNet, OpenCyc and the Gene Ontology each import whole, but were
-  not merged with the other sources: the merge holds every input in memory,
-  and with the smallest of the three added it did not fit the 3.1 GB the
-  container of the run is capped at. One network of all the sources was not
-  produced.
+- The merge in memory holds every input at once and did not fit the 3.1 GB
+  of the machine the run had with the Gene Ontology added; the merge on disk
+  (`--spill`) merged every imported source, English WordNet, OpenCyc and the
+  Gene Ontology included, into one network of 13,886,351 facts in 14 min at
+  1.6 GB, with no conflict and every name defined once.
 - ConceptNet was read as a slice of its assertion table and Wikidata as a
   sample of entities; their full dumps were not downloaded.
 
@@ -188,8 +191,6 @@ graph; the existing docs page still works.
 
 ## Milestone M5 — Hardening, polish, governance ⏳
 
-- A streaming merge, so that the largest published ontologies merge on a
-  small machine (the limit recorded under M6).
 - The schema of the dictionary as pattern types of the kernel, so that
   `validate` checks `data/` with rules that are themselves `.lino`.
 - Upload of the npm package and of the crate's kernel documentation with each
