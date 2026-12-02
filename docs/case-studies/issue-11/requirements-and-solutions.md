@@ -189,14 +189,18 @@ Paths are relative to the repository root. "Suite" means a file under
   and the properties with one value under `functional`). When two inputs
   conflict, *both* sides are kept, each under its context-prefixed name
   (`a.capital`, `b.capital`), and `isolated` and `conflict` describe those
-  names; every output fact is described by `provenance context`, once per
+  names. What describes an isolated link follows it: a description of an
+  isolated description points at the scoped link, and every fact of the
+  context that defined an isolated name uses the scoped name. Every output
+  fact is described by `provenance context`, once per
   input that stated it: indented under a description, and after the
   definition written in doubled parentheses,
   `((set: type set)) (provenance a)`. Output ordering
   is deterministic (input order, then fact order). An input may be a foreign
   ontology file: it is imported first (K25).
-- **Verification.** Suite `merge.lino` (three cases, including order
-  independence of the conflicts); suite `alignments.lino` case
+- **Verification.** Suite `merge.lino` (four cases, including order
+  independence of the conflicts and
+  `what-describes-an-isolated-link-follows-it`); suite `alignments.lino` case
   `merged-ontologies-keep-where-every-link-came-from`; CLI test
   `merge_isolates_conflicts_with_provenance`; `tests/integration/import.rs`
   `foreign_ontologies_merge_into_one_network_with_provenance`; JS test "merge
@@ -221,11 +225,15 @@ Paths are relative to the repository root. "Suite" means a file under
   (`research/online-research.md` §2–3).
 - **Solution.** `src/kernel/bisimulation.rs`: `Partition::refine` iterates
   colour refinement to the coarsest stable partition (structural or named
-  mode); `prove_equivalent` returns a `Proof` with `proven`/`refuted` and a
-  trace of the colour computation. `Derivation::explain` gives provenance
+  mode); the colour of a link takes in what describes it, and what
+  describes those descriptions, so two links whose descriptions are
+  described differently are not equivalent; `prove_equivalent` returns a
+  `Proof` with `proven`/`refuted` and a trace of the colour computation. `Derivation::explain` gives provenance
   chains for derived facts, cycle-safe.
 - **Verification.** Suites `bootstrap.lino` (`equivalent link type` proven
-  structurally, refuted by name), `afa.lino` (bisimilar hypersets);
+  structurally, refuted by name), `afa.lino` (bisimilar hypersets),
+  `notation.lino` case
+  `the-description-of-a-description-tells-two-links-apart`;
   CLI `equivalent`; `bisimulation.rs` unit tests.
 
 ### K12 — Circularity and infinite descent
@@ -308,8 +316,8 @@ Paths are relative to the repository root. "Suite" means a file under
 
 ### K18 — Language-agnostic conformance corpus verifiable by any runtime
 
-- **Solution.** `networks/conformance/*.lino`: fourteen suites, 76 cases,
-  552 checks, written with the directives `case`, `given`, `include`,
+- **Solution.** `networks/conformance/*.lino`: fourteen suites, 81 cases,
+  583 checks, written with the directives `case`, `given`, `include`,
   `bounds`, `foundation` and `expect`, and answering 35 query kinds (the list
   is data, K17). Executed by Rust (`tests/integration/kernel.rs`,
   `kernel conformance`) and by Node (`js/conformance.mjs`) through the
@@ -602,8 +610,10 @@ Paths are relative to the repository root. "Suite" means a file under
   provenance, a foundation, several parents, a union type), each with the
   reason for the step. Part B lists the texts that used to read silently as
   something else and are now errors. Part C lists the defects found in the
-  code, and Part D the mistakes of process (claims not measured, numbers
-  quoted from memory, a review comment read late). The two earlier notations
+  code, including the nine an independent review of the finished change
+  found, and Part D the mistakes of process (claims not measured, numbers
+  quoted from memory, a review comment read late, a change called done
+  before anyone else had read it). The two earlier notations
   can be read in the history at commits `f2c52a7` and `21c53ba`.
 - **Verification.** Every example in the document was checked against the
   history or against the output of the program; the rules it ends with are

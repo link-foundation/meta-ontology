@@ -377,7 +377,11 @@ bounds) and `symbolic` (`&`, `|`, `~` for the notation and the negation).
    `functional` property) are **isolated**, not dropped: each is kept under
    a name scoped by its context (`theories.zfc.zfc.regularity`,
    `a.capital`) and is described by `isolated context`; the side that met
-   it is also described by `conflict other-name`.
+   it is also described by `conflict other-name`. What describes an
+   isolated link follows it: a description of the isolated description is
+   rewritten to point at the scoped link, and every fact of the context
+   that defined an isolated name uses the scoped name, so nothing of the
+   set-aside side is left attached to the side that stayed.
 3. Every kept fact is described by `provenance context`; a fact stated by
    two inputs is stored once with two provenance records. The record of a
    description is nested under it, the record of a definition is a mention
@@ -508,7 +512,7 @@ case every-type-is-defined
 - An answer is text and is compared with the expected text. A query that
   fails answers `error: …`; notation the reader rejects answers `invalid`.
 
-The corpus has fourteen suites, seventy-six cases and 552 checks. It is discovered by
+The corpus has fourteen suites, eighty-one cases and 583 checks. It is discovered by
 listing the directory, so adding a suite needs no code change in any host.
 
 ## 13. JSON API

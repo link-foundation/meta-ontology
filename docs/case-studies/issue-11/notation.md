@@ -126,7 +126,10 @@ typing.instance: pattern ($x: $t $x)
 ```
 
 A rule cannot exist without its premises and conclusions, so they are in the
-definition, not under it. Here `and` is the logical conjunction of the
+definition, not under it. Each side is a link, or several of them: a name
+alone states nothing, so `r: rule a b` is a link like any other, the rule
+engine does not read it as a rule, and `kernel entails --marked` does not
+count it as a statement (`a-rule-of-plain-names-is-no-rule` in `self.lino`). Here `and` is the logical conjunction of the
 premises, an ordinary link the rule engine reads. A rule that does not fit a
 line is written as a block, one premise per line:
 
@@ -184,6 +187,15 @@ alice: person alice
 stores `(alice (knows bob))`, `((alice (knows bob)) (since 2020))` and
 `((alice (knows bob)) (source registry))`; `(alice (since 2020))` is not
 stored (`a-description-may-be-described`).
+
+What describes a description is part of what the described name is. Two
+names whose links are described alike are equivalent; give one of those
+links a description the other does not have, or one of a different shape,
+and they are not (`the-description-of-a-description-tells-two-links-apart`).
+The equivalence prover follows a description to the link that states it, and
+from that link to its own descriptions. The first version stopped at the
+property, so a nested description changed nothing and two different networks
+had one canonical hash.
 
 A description of one word is a link to that word. The writer puts it on a
 line of its own in parentheses, because a single word indented under a name
@@ -309,6 +321,7 @@ an error with a message that says what to write instead:
 | text | why it is refused |
 |------|-------------------|
 | `x:` | a definition of nothing; without the check the parser returns the bare name `x` |
+| `x: # note`, or `x:` with only comment lines under it | the same definition of nothing: a comment is not a body |
 | `x` + indented `and` + indented members | the colon was forgotten: this would describe `x` by the word `and`; a group is a definition and stands under `x:` |
 | `shape: circle or square`, `square: rectangle and rhombus` | a keyword between plain names: it would be read as the link from `circle` to `(or square)`, which nobody means; members are links, `(circle shape) or (square shape)` |
 | `x: (a x) and (b x) or (c x)` | one flat group mixes the two words, and the notation does not guess a precedence |
@@ -323,6 +336,18 @@ defines the name `and`, `(and p q)` is a link whose head is `and`, a rule
 matches `(and $p $q)`, and `x: a (or b)` is an ordinary link
 (`malformed-groups-are-explicit-errors`,
 `the-keywords-are-plain-names-everywhere-else`).
+
+The forgotten colon is recognised by its layout, a keyword alone on an
+indented line with lines indented under it, and by nothing else. A link that
+really leads to the word, written out as `((x and) (p o))` or as `(x and)`
+with `p o` indented under it, is read as it is written, and the writer gives
+it back in a form that reads the same (`a-link-to-a-keyword-is-not-a-forgotten-colon`).
+The first version of the check looked at the link the parser returns for the
+indented layout and so refused the written-out link too, which made the
+writer produce text the reader rejected.
+
+A comment line may stand between `x:` and its body; it is neither the body
+nor the end of it (`a-comment-is-neither-a-body-nor-the-end-of-one`).
 
 ## Repetition is reported
 
@@ -391,6 +416,16 @@ and what they write reads back to the same links (tested over every network:
   zfc.zfc.regularity: axiom zfc.zfc.regularity
     isolated zfc
   ```
+
+- What describes an isolated link follows it. When `bob` + `age 5` becomes
+  `(bob (a.age 5))`, the `since 2020` indented under it becomes
+  `((bob (a.age 5)) (since 2020))`, to any depth; and a name that is
+  isolated is renamed in every fact of the context that defined it, also
+  where another name mentions it (`other` + `uses foundation` becomes
+  `(other (uses a.foundation))`). Another context that uses the same word
+  keeps it. Without this the description would be left describing a link
+  that is no longer in the network
+  (`what-describes-an-isolated-link-follows-it` in `merge.lino`).
 
 `Display` of a term or a duplet (used in messages and proof traces) is for
 reading and is not a round-trip guarantee; the writer is.
@@ -464,6 +499,11 @@ of a document, and the reading of a multi-line group.
 | `and` and `or` nest | `and-and-or-nest` |
 | malformed groups are errors | `malformed-groups-are-explicit-errors` |
 | the words are plain names elsewhere | `the-keywords-are-plain-names-everywhere-else` |
+| what describes a description counts in equivalence | `the-description-of-a-description-tells-two-links-apart` |
+| a link to a keyword, written out, is read and written back | `a-link-to-a-keyword-is-not-a-forgotten-colon` |
+| a comment is not a body and does not end one | `a-comment-is-neither-a-body-nor-the-end-of-one` |
+| a rule of plain names is no rule | `a-rule-of-plain-names-is-no-rule` (`self.lino`) |
+| what describes an isolated link follows it | `what-describes-an-isolated-link-follows-it` (`merge.lino`) |
 
 The same rules are unit-tested in `src/kernel/notation_tests.rs`, through the
 command line in `tests/integration/kernel_cli.rs`

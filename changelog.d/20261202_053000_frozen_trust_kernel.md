@@ -20,5 +20,5 @@ bump: minor
 ### Changed
 - The concept dictionary under `data/` is written in the notation of `networks/` (`thing: concept thing` with `label Thing` and the rest of what describes the concept indented under it) and read by the kernel's reader. Files in the earlier spellings still load and mean the same.
 - A mapping names a foreign term the way the importers write it (`schema.Thing`, `owl.Thing`, `wd.Q35120`, `sumo.Entity`) and is indented under its concept; `data/mappings.lino` is gone. The concepts `relation`, `reference`, `name`, `type` and `term` gained mappings.
-- Exponent tables are kernel lexicons with the words in the script of their language, and are attached whatever the order the files are read in.
+- Exponent tables are kernel lexicons with the words in the script of their language, and a language and its exponents are read the same whatever the order of the files and of the lines in them.
 - `REQUIREMENTS.md`, `ROADMAP.md`, `README.md` and `docs/plan/` describe one vision: the kernel is the foundation, the dictionary is a network on it.

@@ -193,16 +193,16 @@ The result is:
 
 | Check | Where | Result at the last run |
 |-------|-------|------------------------|
-| Rust library tests (`src/kernel/*`, `src/import/*` and the rest of the crate) | `cargo test --all-features` | 160 passed |
+| Rust library tests (`src/kernel/*`, `src/import/*` and the rest of the crate) | `cargo test --all-features` | 168 passed |
 | Kernel integration (`tests/integration/kernel.rs`) | every `networks/**/*.lino` parses, reads back from its own serialisation and defines no name twice; the whole corpus passes; the core proves its theorems; the lexicons cover every network | 12 passed |
 | CLI integration (`tests/integration/kernel_cli.rs`) | `version`, `hash`, `prove`, `entails`, `value`, `merge`, `lint`, `normalize`, `foundation`, `render`, `conformance`, `api` | 14 passed |
 | Import integration (`tests/integration/import.rs`) | the nine formats over committed fixtures, five serialisations of one vocabulary, merge with provenance | 10 passed |
-| Conformance corpus | `meta-ontology kernel conformance networks/conformance -n networks` | 14 suites, 76 cases, 552 checks, all passed |
+| Conformance corpus | `meta-ontology kernel conformance networks/conformance -n networks` | 14 suites, 81 cases, 583 checks, all passed |
 | JS tests | `node --test js/test/*.test.mjs` | 14 passed |
 | JS conformance | `node js/conformance.mjs` | the same 14 suites, all passed |
 | Rust/JS parity | `node js/parity.mjs` | 75 requests, 0 differences |
 | Packed npm tarball | `node js/pack-check.mjs` | installs into an empty project and runs the kernel from there |
-| WASM module | zero imports, exports `memory`, `kernel_alloc`, `kernel_run_json`, `kernel_free_result` | 921,610 bytes, release build |
+| WASM module | zero imports, exports `memory`, `kernel_alloc`, `kernel_run_json`, `kernel_free_result` | 928,589 bytes, release build |
 | Published ontologies | `experiments/popular-ontologies/run.sh` | 7,052,673 statements imported; 1,247 documents merged into 706,626 facts, repeatably; four cross-ontology goals proven and one left `unknown` |
 
 The last row is a measurement on downloaded files and is not part of CI; the

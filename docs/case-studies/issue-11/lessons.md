@@ -37,6 +37,9 @@ The rules of the notation are specified in [`notation.md`](notation.md) and
    message and a function name are copied from a run, not from memory.
 8. **Read the review first, and read it again.** Both corrections of the
    notation were in the first review comment; one of them was passed over.
+9. **Passing tests show what was tested.** A change of what the text means
+   is read by someone who did not write it, with inputs of their own, before
+   it is called done; every finding becomes a test that fails first.
 
 ## Part A. What a text says
 
@@ -335,6 +338,9 @@ no message. "Better" is shown where there was an intermediate state.
 | B13 | a mention record | printed with three opening parentheses | two: `((set: type set)) (provenance zfc)` |
 | B14 | premises in a proof trace | anonymous links in double parentheses, `((used x))` | `(used x)` |
 | B15 | a name that contains `"` or starts with `#` | written with a backslash escape the parser does not read | written by the parser's own `quote_reference`; a round-trip test |
+| B16 | a link that really leads to a keyword, `((x and) (p o))` | refused with the message of B5: the guard looked at the link the parser returns, and the written-out link has the same parts. The writer printed such a network as text the reader then rejected | the guard recognises the *layout* of B5 (a keyword alone on an indented line), which the parser returns differently; the link is read and written back |
+| B17 | `x: # note`, and `x:` with only comment lines under it | the comment counted as a body, so the empty definition of B3 passed as the bare name `x` | the same error as B3 |
+| B18 | `x:`, a comment line at the margin, then the indented body | the comment line counted as the end of the definition: "defines `x` as nothing", for a text the parser reads correctly | a comment is skipped; the body is the next line that is not one |
 
 **The lesson of the whole table.** Each silent reading was discovered late
 and by accident: by a test that counted two links instead of one, by a
@@ -374,6 +380,12 @@ was a wrong result that tests had not caught.
 | Thirteen concept words were also on the allow-list, so the coverage check could not tell which rule covered them | a test | a concept is not allow-listed |
 | Three concepts had no mapping to another ontology, and the definitions used 76 words that nothing covered | tests that state requirements R3 and R5 of issue #1 | mappings and entries added, tests kept |
 | `src/kernel/network.rs` grew to 1,276 lines; CI caps a file at 1,000 | the CI run of that push | the notation reader is a module of its own |
+| `merge` renamed an isolated description, `(bob (age 5))` to `(bob (a.age 5))`, and left what was indented under it describing the old link, which was no longer in the network. A name isolated as exclusive kept its old spelling where another name of the same context mentioned it | an independent review of the finished change | what describes an isolated link follows it, to any depth, and the context that defined an isolated name says the new name everywhere (`what_describes_an_isolated_link_follows_it`) |
+| The equivalence prover followed a description to its property and stopped, so a description of a description changed neither the verdict nor the canonical hash | the same review | the move leads to the describing link, which has its own descriptions (`the_description_of_a_description_distinguishes`) |
+| `r: rule a b` was taken for a rule with the premise `a`, although a name alone states nothing | the same review | a side of a rule or a theorem is a link or a list of links (`a_rule_of_plain_names_is_no_rule`) |
+| The dictionary loader moved the source line of a defined concept to a later one-line description of it, `thing (alias item)` | the same review | a record written for a name that has a definition describes it (`a_one_line_description_does_not_move_the_definition`) |
+| What the loader made of a line depended on whether `ru: lexicon ru` stood above it: below, the description of the language became a concept named `ru`, and the word `ru.thing: вещь thing` a relationship | the same review, and the test written for it | the languages of all files are found before any line is read (`a_language_is_one_wherever_it_is_declared`) |
+| The KIF importer let a described sentence through one link deeper than its bound: the bound was checked on the parts, before the description was built around them | the same review | the check counts the two links the description adds (`the_link_of_a_sentence_is_never_deeper_than_the_bound`) |
 | Reading a triple as a description doubled the memory of an import and of the merge (the merge went from 1.15 GB to 2.1 GB), and OpenCyc no longer imported under 2.5 GB. A copy of a term was a copy of its whole tree, and a description `(x (p o))` shows its property in its id, in its target and in every index | measuring the published ontologies again after the change of form; every test passed, since no result was wrong | terms are immutable and their parts are shared, so a copy is a reference (`a_copy_of_a_term_shares_its_parts`); an importer makes the term of an IRI once. The same merge takes 1.1 GB and writes the same bytes; [`popular-ontologies.md`](popular-ontologies.md) has the three measurements side by side |
 
 ## Part D. How the work was done
@@ -398,6 +410,7 @@ was a wrong result that tests had not caught.
 | D16 | After triples became descriptions, the documents kept the times and sizes measured before, on the ground that only the text form had changed. | Re-measuring when the documents were swept for old numbers; that is how the defect in the last row of part C was found. | A change of what a link *is* changes what it costs. The measurement is run again in the same change, and the old and new numbers stand side by side. |
 | D17 | "The machine has about 3 GB" was written from one failed run, and `free` on the same machine says 12 GB. | Asking for 6 GB; the command was ended by the system at 2.5 GB (exit 137). | Read the cap where it is set (`memory.max` of the control group: 3,135,365,120 bytes) and quote that, with both attempts in the report. A limit is stated as "this did not fit here, at this size", never as "this cannot be done". |
 | D18 | `run.sh` was edited while it was running. A shell reads its script as it goes, so the run ended in a syntax error after its last stage. | Checking that every stage had finished before the error. | A script that is running is not edited; the stages it wrote were run again from the finished script. |
+| D19 | The change of form was called correct when every test, suite and parity run passed. A review by a reader who had not written it then found the nine defects of rows B16 to B18 and of the six rows above the last in part C: every one a case the tests did not have, in code the change had touched. | Reading one's own diff again. | A change of what the text means is read by someone who did not write it *before* it is called done, with the instruction to try inputs and not to read claims. Each finding becomes a test that fails first. |
 
 ## Before a change: the checklist these lessons give
 
@@ -413,3 +426,5 @@ was a wrong result that tests had not caught.
 - If the change touches what a link or a term is, were the large inputs
   measured again (`experiments/popular-ontologies/run.sh`)?
 - Were the review comments fetched again before the push?
+- Was the change read by someone who did not write it, with inputs of their
+  own, after the tests passed?
