@@ -1,9 +1,11 @@
 policy: type policy
-exclusive: merge exclusive
+exclusive:
+  and
+    merge exclusive
+    zfc.regularity afa.anti-foundation
+    zfc.choice zfc.determinacy
+    dtt.type-in-type dtt.universe-intro
 functional: merge functional
 isolated: provenance isolated
 conflict: provenance conflict
 foundations: policy foundations
-exclusive: zfc.regularity afa.anti-foundation
-exclusive: zfc.choice zfc.determinacy
-exclusive: dtt.type-in-type dtt.universe-intro

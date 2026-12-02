@@ -23,9 +23,10 @@ fn main() {
     for case in &cases {
         println!("case {} ({} facts)", case.name, case.network.len());
         let mut saturated = None;
+        let bounds = case.effective_bounds();
         for e in &case.expectations {
             let start = Instant::now();
-            let actual = answer_bounded(&case.network, &e.query, case.bounds, &mut saturated)
+            let actual = answer_bounded(&case.network, &e.query, bounds, &mut saturated)
                 .unwrap_or_else(|err| err.to_string());
             let ok = if actual == e.expected.to_string() {
                 "ok  "

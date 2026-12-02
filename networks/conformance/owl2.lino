@@ -1,72 +1,92 @@
-case: owl2-rl-property-axioms
-  include: theories.owl2
-  include: rules.lists
-  given: family
-    hasParent: owl.ObjectProperty hasParent
+case owl2-rl-property-axioms
+  include theories.owl2
+  include rules.lists
+  given family
+    hasParent:
+      and
+        owl.ObjectProperty hasParent
+        rdfs.subPropertyOf hasAncestor
     hasChild: owl.inverseOf hasParent
     hasAncestor: rdf.type owl.TransitiveProperty
-    hasParent: rdfs.subPropertyOf hasAncestor
     hasSibling: rdf.type owl.SymmetricProperty
     hasUncle: owl.propertyChainAxiom chain1
-    chain1: rdf.first hasParent
-    chain1: rdf.rest chain2
-    chain2: rdf.first hasSibling
-    chain2: rdf.rest rdf.nil
+    chain1:
+      and
+        rdf.first hasParent
+        rdf.rest chain2
+    chain2:
+      and
+        rdf.first hasSibling
+        rdf.rest rdf.nil
     carol: hasParent bob
-    bob: hasParent alice
-    bob: hasSibling dave
-  expect: (prove (carol: hasAncestor alice)) proven
-  expect: (prove (alice: hasChild bob)) proven
-  expect: (prove (dave: hasSibling bob)) proven
-  expect: (prove (carol: hasUncle dave)) proven
-  expect: (prove (alice: hasAncestor carol)) unknown
-case: owl2-rl-class-axioms
-  include: theories.owl2
-  include: rules.lists
-  given: pizza
+    bob:
+      and
+        hasParent alice
+        hasSibling dave
+  expect (prove (carol: hasAncestor alice)) proven
+  expect (prove (alice: hasChild bob)) proven
+  expect (prove (dave: hasSibling bob)) proven
+  expect (prove (carol: hasUncle dave)) proven
+  expect (prove (alice: hasAncestor carol)) unknown
+case owl2-rl-class-axioms
+  include theories.owl2
+  include rules.lists
+  given pizza
     Pizza: rdf.type owl.Class
     VegetarianPizza: owl.equivalentClass VegDef
     VegDef: owl.intersectionOf list1
-    list1: rdf.first Pizza
-    list1: rdf.rest list2
-    list2: rdf.first MeatFree
-    list2: rdf.rest rdf.nil
+    list1:
+      and
+        rdf.first Pizza
+        rdf.rest list2
+    list2:
+      and
+        rdf.first MeatFree
+        rdf.rest rdf.nil
     MeatFree: owl.complementOf MeatPizza
-    HasTomato: owl.someValuesFrom Tomato
-    HasTomato: owl.onProperty hasTopping
-    Margherita: rdf.type Pizza
-    Margherita: rdf.type MeatFree
-    Margherita: hasTopping tomato1
+    HasTomato:
+      and
+        owl.someValuesFrom Tomato
+        owl.onProperty hasTopping
+    Margherita:
+      and
+        rdf.type Pizza
+        rdf.type MeatFree
+        hasTopping tomato1
     tomato1: rdf.type Tomato
-  expect: (prove (Margherita: rdf.type VegDef)) proven
-  expect: (prove (Margherita: rdf.type VegetarianPizza)) proven
-  expect: (prove (VegDef: rdfs.subClassOf Pizza)) proven
-  expect: (prove (Margherita: rdf.type HasTomato)) proven
-  expect: (prove (Pizza: rdfs.subClassOf owl.Thing)) proven
-  expect: (prove (owl.Nothing: rdfs.subClassOf Pizza)) proven
-  expect: (prove (Pizza: owl.equivalentClass Pizza)) proven
-case: owl2-inconsistency-is-quarantined-not-exploded
-  include: theories.owl2
-  include: rules.lists
-  given: clash
+  expect (prove (Margherita: rdf.type VegDef)) proven
+  expect (prove (Margherita: rdf.type VegetarianPizza)) proven
+  expect (prove (VegDef: rdfs.subClassOf Pizza)) proven
+  expect (prove (Margherita: rdf.type HasTomato)) proven
+  expect (prove (Pizza: rdfs.subClassOf owl.Thing)) proven
+  expect (prove (owl.Nothing: rdfs.subClassOf Pizza)) proven
+  expect (prove (Pizza: owl.equivalentClass Pizza)) proven
+case owl2-inconsistency-is-quarantined-not-exploded
+  include theories.owl2
+  include rules.lists
+  given clash
     Vegetarian: owl.disjointWith Carnivore
-    rex: rdf.type Vegetarian
-    rex: rdf.type Carnivore
-    rex: rdf.type Pet
+    rex:
+      and
+        rdf.type Vegetarian
+        rdf.type Carnivore
+        rdf.type Pet
     nobody: rdf.type owl.Nothing
-  expect: (value (rex: rdf.type Vegetarian)) both
-  expect: (value (rex: rdf.type Carnivore)) both
-  expect: (value (rex: rdf.type Pet)) true
-  expect: (reason (rex: rdf.type Vegetarian)) both
-  expect: (value (nobody: rdf.type owl.Nothing)) both
-  expect: (value (rex: rdf.type owl.Nothing)) neither
-case: owl2-equality-is-data
-  include: theories.owl2
-  given: same
+  expect (value (rex: rdf.type Vegetarian)) both
+  expect (value (rex: rdf.type Carnivore)) both
+  expect (value (rex: rdf.type Pet)) true
+  expect (reason (rex: rdf.type Vegetarian)) both
+  expect (value (nobody: rdf.type owl.Nothing)) both
+  expect (value (rex: rdf.type owl.Nothing)) neither
+case owl2-equality-is-data
+  include theories.owl2
+  given same
     hasMother: rdf.type owl.FunctionalProperty
-    kid: hasMother anna
-    kid: hasMother anne
+    kid:
+      and
+        hasMother anna
+        hasMother anne
     anne: livesIn paris
-  expect: (prove (anna: owl.sameAs anne)) proven
-  expect: (prove (anna: livesIn paris)) proven
-  expect: (prove (anne: owl.sameAs anne)) proven
+  expect (prove (anna: owl.sameAs anne)) proven
+  expect (prove (anna: livesIn paris)) proven
+  expect (prove (anne: owl.sameAs anne)) proven

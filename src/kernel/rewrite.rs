@@ -8,7 +8,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use std::sync::Arc;
+
 use super::bisimulation::Mode;
+use super::foundation::role;
 use super::network::{KernelError, Network};
 use super::term::Term;
 
@@ -116,20 +119,38 @@ impl Lexicon {
 
     /// Render `net` into this base: every known concept name is replaced by
     /// its word; unknown names stay verbatim.
+    ///
+    /// The foundation is rendered with the network: when the lexicon
+    /// renames one of its words (`rule`, `not`, `and`, ...) the result
+    /// carries the foundation `name.base` that binds the renamed words, so
+    /// the rendered rules still fire and the rendered text still reads back
+    /// to the rendered links. Proofs survive rendering, not only topology.
     #[must_use]
     pub fn render(&self, net: &Network) -> Network {
-        net.map_names(&|n| self.words.get(n).cloned().unwrap_or_else(|| n.to_owned()))
+        let to_word = |n: &str| self.words.get(n).cloned().unwrap_or_else(|| n.to_owned());
+        let mut out = net.map_names(&to_word);
+        let foundation = net.foundation().rendered(&self.base, &to_word);
+        if !foundation.same_words(net.foundation()) {
+            out.set_foundation(Arc::new(foundation));
+        }
+        out
     }
 
     /// Render a network in this base back into concept names.
     #[must_use]
     pub fn unrender(&self, net: &Network) -> Network {
-        net.map_names(&|w| {
+        let to_concept = |w: &str| {
             self.concepts
                 .get(w)
                 .cloned()
                 .unwrap_or_else(|| w.to_owned())
-        })
+        };
+        let mut out = net.map_names(&to_concept);
+        let foundation = net.foundation().unrendered(&self.base, &to_concept);
+        if foundation != *out.foundation() {
+            out.set_foundation(Arc::new(foundation));
+        }
+        out
     }
 
     /// Lexicon translating `self`'s words into `other`'s words directly.
@@ -164,14 +185,24 @@ impl Lexicon {
                 acc.entry(w).or_default().push(n);
                 acc
             });
-        let ambiguous: Vec<String> = used_words
+        let mut ambiguous: Vec<String> = used_words
             .iter()
             .filter(|(_, ns)| ns.len() > 1)
             .map(|(w, _)| (*w).to_owned())
             .collect();
         let rendered = self.render(net);
+        // A lexicon that spells two foundation words alike (say `and` and
+        // `or`) would make the rendered text unreadable.
+        for word in rendered.foundation().collisions() {
+            if !net.foundation().collisions().contains(&word) && !ambiguous.contains(&word) {
+                ambiguous.push(word);
+            }
+        }
+        ambiguous.sort();
         let back = self.unrender(&rendered);
-        let lossless = ambiguous.is_empty() && back.duplets() == net.duplets();
+        let lossless = ambiguous.is_empty()
+            && back.duplets() == net.duplets()
+            && back.foundation().same_words(net.foundation());
         RewriteReport {
             base: self.base.clone(),
             renamed,
@@ -202,7 +233,7 @@ impl Network {
     #[must_use]
     pub fn lexicon_bases(&self) -> Vec<String> {
         let mut bases: Vec<String> = self
-            .instances_of(&Term::name("lexicon"))
+            .instances_of(&self.foundation().term(role::LEXICON))
             .into_iter()
             .filter_map(|t| t.as_name().map(str::to_owned))
             .collect();
@@ -223,6 +254,9 @@ mod tests {
 
     const LEX: &str = "ru: lexicon ru\nru.type: тип type\nru.concept: понятие concept\nes: lexicon es\nes.type: tipo type\nes.concept: concepto concept\n";
 
+    /// A lexicon that also spells words of the foundation.
+    const LEX_RULES: &str = "ru: lexicon ru\nru.rule: правило rule\nru.not: не not\nru.and: и and\nru.type: тип type\nru.human: человек human\nru.mortal: смертный mortal\n";
+
     #[test]
     fn renders_and_inverts() {
         let lexicons = Network::from_lino("lex", LEX).unwrap();
@@ -232,6 +266,7 @@ mod tests {
         let net = Network::from_lino("k", "type: type type\nconcept: type concept\n").unwrap();
         let rendered = ru.render(&net);
         assert_eq!(rendered.to_lino(), "тип: тип тип\nпонятие: тип понятие\n");
+        assert_eq!(rendered.foundation(), net.foundation());
         let report = ru.check(&net);
         assert!(report.lossless);
         assert_eq!(report.missing, Vec::<String>::new());
@@ -250,6 +285,57 @@ mod tests {
         assert_eq!(ru_to_es.word("тип"), Some("tipo"));
         let ru_net = Network::from_lino("k", "тип: тип тип\n").unwrap();
         assert_eq!(ru_to_es.render(&ru_net).to_lino(), "tipo: tipo tipo\n");
+    }
+
+    #[test]
+    fn rendering_carries_the_foundation_so_proofs_survive() {
+        use crate::kernel::bisimulation::Verdict;
+        use crate::kernel::network::parse_duplet_in;
+        let lexicons = Network::from_lino("lex", LEX_RULES).unwrap();
+        let ru = lexicons.lexicon("ru");
+        let net = Network::from_lino(
+            "k",
+            "mortality:\n  and\n    rule mortality\n    ($x: human $x) ($x: mortal $x)\nsocrates: human socrates\n",
+        )
+        .unwrap();
+        let goal = parse_duplet_in("socrates: mortal socrates", net.foundation()).unwrap();
+        assert_eq!(net.prove(&goal, net.bounds()).verdict, Verdict::Proven);
+        let rendered = ru.render(&net);
+        // The foundation was rendered with the links ...
+        assert_eq!(rendered.foundation().name(), "core.ru");
+        assert_eq!(rendered.foundation().word(role::RULE), "правило");
+        assert_eq!(rendered.foundation().word(role::CONJUNCTION), "и");
+        // ... so the same proof goes through in the other language ...
+        let goal_ru =
+            parse_duplet_in("socrates: смертный socrates", rendered.foundation()).unwrap();
+        let proof = rendered.prove(&goal_ru, rendered.bounds());
+        assert_eq!(proof.verdict, Verdict::Proven);
+        assert!(proof.trace[0].contains("by mortality"));
+        // ... the rendered text is written with the rendered keyword and
+        // reads back to the rendered links under the rendered foundation ...
+        let text = rendered.to_lino();
+        assert!(
+            text.contains("mortality:\n  и\n    правило mortality\n"),
+            "{text}"
+        );
+        let reread = Network::from_lino_in("k", &text, rendered.foundation_handle()).unwrap();
+        assert_eq!(reread.duplets(), rendered.duplets());
+        // ... and rendering back restores the links and the foundation.
+        let back = ru.unrender(&rendered);
+        assert_eq!(back.duplets(), net.duplets());
+        assert_eq!(back.foundation(), net.foundation());
+        assert!(ru.check(&net).lossless);
+    }
+
+    #[test]
+    fn a_lexicon_that_merges_foundation_words_is_not_lossless() {
+        let lexicons =
+            Network::from_lino("lex", "xx: lexicon xx\nxx.and: w and\nxx.or: w or\n").unwrap();
+        let xx = lexicons.lexicon("xx");
+        let net = Network::from_lino("k", "a: b c\n").unwrap();
+        let report = xx.check(&net);
+        assert_eq!(report.ambiguous, ["w"]);
+        assert!(!report.lossless);
     }
 
     #[test]

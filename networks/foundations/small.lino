@@ -1,0 +1,8 @@
+4: number 4
+small:
+  and
+    foundation small
+    extends core
+    max-facts 64
+    max-rounds 4
+    max-depth 4

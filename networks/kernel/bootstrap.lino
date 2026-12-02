@@ -24,11 +24,15 @@ en.pattern: pattern pattern
 en.context: context context
 en.provenance: provenance provenance
 en.label: label label
-label: type label
-label: pattern label
-label: ($label: $word $concept)
-duplet: pattern duplet
-duplet: ($id: $source $target)
+label:
+  and
+    type label
+    pattern label
+    ($label: $word $concept)
+duplet:
+  and
+    pattern duplet
+    ($id: $source $target)
 kernel: context kernel
 kernel.store: kernel kernel.store
 kernel.match: kernel kernel.match

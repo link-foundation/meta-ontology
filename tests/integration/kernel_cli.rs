@@ -76,7 +76,7 @@ fn hash_of_bootstrap_is_content_addressed() {
 fn prove_prints_trace_and_distinguishes_unknown() {
     let net = write_temp(
         "t.lino",
-        "rdfs9: rule rdfs9\nrdfs9: (($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\n",
+        "rdfs9:\n  and\n    rule rdfs9\n    (and ($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\n",
     );
     let net = net.to_str().unwrap();
     let proven = kernel(&["prove", "a: c a", "-n", net]);
@@ -137,9 +137,14 @@ fn merge_isolates_conflicts_with_provenance() {
     ]);
     assert!(out.status.success(), "{}", stderr(&out));
     let merged = stdout(&out);
-    assert!(merged.contains("theories.zfc.zfc.regularity: axiom theories.zfc.zfc.regularity"));
-    assert!(merged.contains("isolated: theories.zfc.zfc.regularity theories.zfc"));
-    assert!(merged.contains("provenance: (zfc.pairing: axiom zfc.pairing) theories.zfc"));
+    // One definition per name: what a name carries is listed under it.
+    assert!(merged
+        .contains("theories.zfc.zfc.regularity:\n  and\n    axiom theories.zfc.zfc.regularity\n"));
+    assert!(merged.contains("isolated:\n  and\n    theories.zfc.zfc.regularity theories.zfc\n"));
+    assert!(merged.contains("\n    (zfc.pairing: axiom zfc.pairing) theories.zfc\n"));
+    let reread = write_temp("merged.lino", &merged);
+    let lint = kernel(&["lint", reread.to_str().unwrap()]);
+    assert!(lint.status.success(), "{}{}", stdout(&lint), stderr(&lint));
     assert!(stderr(&out).contains("4 conflicts, 4 isolated"));
     let json: serde_json::Value = serde_json::from_str(&stdout(&kernel(&[
         "merge",
@@ -186,7 +191,7 @@ fn render_rewrites_into_another_language_base_losslessly() {
     assert_eq!(out.status.code(), Some(2));
     let small = write_temp(
         "small.lino",
-        "link: link link\ntype: type type\nclass: type class\nmerge: rule merge\nmerge: ($x: type $x) ($x: link $x)\n",
+        "link: link link\ntype: type type\nclass: type class\nmerge:\n  and\n    rule merge\n    ($x: type $x) ($x: link $x)\n",
     );
     let complete = kernel(&[
         "render",
@@ -226,7 +231,7 @@ fn conformance_runs_suites_against_a_base_network() {
     assert!(stdout(&out).contains("0 failed"));
     let failing = write_temp(
         "fail.lino",
-        "case: c\n  given: k\n    a: a a\n  expect: (count) 2\n",
+        "case c\n  given k\n    a: a a\n  expect (count) 2\n",
     );
     let out = kernel(&["conformance", failing.to_str().unwrap()]);
     assert_eq!(out.status.code(), Some(1));

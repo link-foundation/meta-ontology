@@ -1,0 +1,154 @@
+case the-ontology-proves-its-own-theorems
+  include kernel.bootstrap
+  include kernel.foundation
+  include semantics.operational
+  include foundations.closed-world
+  include foundations.kleene
+  include foundations.paraconsistent
+  include foundations.small
+  include foundations.symbolic
+  include theorems.self
+  expect (stop) fixed-point
+  expect (truncated) 0
+  expect (statements theorem) 11
+  expect (unproven theorem) 0
+  expect (entails (used $x) (defined $x)) proven
+  expect (entails-reason (used $x) (defined $x)) derived
+  expect (entails ($x: $t $x) ($t: $u $t)) proven
+  expect (entails ($x: $t $x) (grounded $x)) proven
+  expect (entails (and ($k: role $k) ($r: $k $r)) (core: $r $w)) proven
+  expect (instances (and ($k: role $k) ($r: $k $r))) 23
+  expect (entails ($q: query $q) (and ($q: returns $r) ($r: $u $r))) proven
+  expect (instances ($q: query $q)) 35
+  expect (entails (and ($i: $s $t) (not ($i: $s $t))) (contradiction $i)) proven
+  expect (instances (and ($i: $s $t) (not ($i: $s $t)))) 0
+case a-theorem-is-data-and-not-a-rule
+  include kernel.bootstrap
+  given claims
+    theorem: type theorem
+    every-type-is-a-term:
+      and
+        theorem every-type-is-a-term
+        ($x: $t $x) ($t: $u $t)
+    every-term-is-its-own-type:
+      and
+        theorem every-term-is-its-own-type
+        ($x: $t $x) ($x: $x $x)
+  expect (statements theorem) 2
+  expect (statements rule) 0
+  expect (derived) 0
+  expect (unproven theorem) 1
+  expect (entails ($x: $t $x) ($t: $u $t)) proven
+  expect (entails ($x: $t $x) ($x: $x $x)) unknown
+  expect (entails-reason ($x: $t $x) ($x: $x $x)) not-derivable-within-axioms
+  expect (prove (concept: concept concept)) unknown
+case one-undefined-word-breaks-the-proof
+  include kernel.bootstrap
+  include kernel.foundation
+  include semantics.operational
+  include foundations.closed-world
+  include foundations.kleene
+  include foundations.paraconsistent
+  include foundations.small
+  include foundations.symbolic
+  include theorems.self
+  given gap
+    widget: gadget widget
+  expect (entails (used $x) (defined $x)) unknown
+  expect (entails-reason (used $x) (defined $x)) not-derivable-within-axioms
+  expect (prove (defined gadget)) unknown
+  expect (prove (defined widget)) proven
+  expect (prove (grounded widget)) unknown
+  expect (unproven theorem) 3
+case a-compound-is-defined-by-its-parts
+  include theorems.self
+  given parts
+    type: type type
+    left: type left
+    right: type right
+    pair: type (left right)
+    orphan: type (left missing)
+  expect (prove (used (left right))) proven
+  expect (prove (defined (left right))) proven
+  expect (prove (defined left)) proven
+  expect (prove (defined pair)) unknown
+  expect (prove (used pair)) unknown
+  expect (prove (used (left missing))) proven
+  expect (prove (defined (left missing))) unknown
+  expect (prove (defined missing)) unknown
+case a-cycle-of-types-is-not-grounded
+  include theorems.self
+  given cycle
+    type: type type
+    chicken: egg chicken
+    egg: chicken egg
+    hen: type hen
+  expect (prove (grounded hen)) proven
+  expect (prove (grounded egg)) unknown
+  expect (prove (grounded chicken)) unknown
+  expect (entails ($x: $t $x) (grounded $x)) unknown
+case a-contradiction-is-a-counterexample-to-consistency
+  given clash
+    p: true p
+    (not (p: true p))
+    (flies b)
+    (not (flies b))
+    q: true q
+  expect (instances (and ($i: $s $t) (not ($i: $s $t)))) 2
+  expect (entails (and ($i: $s $t) (not ($i: $s $t))) (contradiction $i)) unknown
+case a-denied-instance-refutes-a-statement
+  given birds
+    a: bird a
+    b: bird b
+    (flies a)
+    (not (flies b))
+  expect (entails ($x: bird $x) (flies $x)) refuted
+  expect (entails-reason ($x: bird $x) (flies $x)) negation-derived
+  expect (entails ($x: fish $x) (flies $x)) proven
+  expect (instances ($x: fish $x)) 0
+case a-closed-world-refutes-what-the-default-leaves-open
+  include kernel.bootstrap
+  include kernel.foundation
+  include foundations.closed-world
+  foundation closed-world
+  expect (entails ($x: $t $x) ($t: $u $t)) proven
+  expect (entails ($x: $t $x) ($x: $x $x)) refuted
+  expect (entails-reason ($x: $t $x) ($x: $x $x)) not-derivable-within-axioms
+case an-endless-closure-leaves-a-statement-about-everything-open
+  given naturals
+    successor:
+      and
+        rule successor
+        (nat $n) (nat (s $n))
+    (nat zero)
+  expect (truncated) 1
+  expect (entails (nat $n) (nat (s $n))) unknown
+  expect (entails-reason (nat $n) (nat (s $n))) resource-bound
+  expect (stated (instances (nat $n))) 1
+  expect (stated (entails (nat $n) (nat zero))) proven
+  expect (stated (entails (nat $n) (nat (s $n)))) unknown
+  expect (stated (entails-reason (nat $n) (nat (s $n)))) not-derivable-within-axioms
+case what-a-theory-states-is-decided-even-when-what-follows-is-not
+  include theories.zfc
+  expect (truncated) 1
+  expect (entails ($a: axiom $a) ($a: formula $f)) unknown
+  expect (entails-reason ($a: axiom $a) ($a: formula $f)) resource-bound
+  expect (stated (entails ($a: axiom $a) ($a: formula $f))) proven
+  expect (stated (stop)) fixed-point
+  expect (stated (truncated)) 0
+case a-theorem-of-an-imported-theory-is-proven-over-its-closure
+  include theories.rdf
+  include theories.owl2
+  include rules.lists
+  given zoo
+    Animal: rdf.type owl.Class
+    Dog: rdfs.subClassOf Animal
+    Cat: rdfs.subClassOf Animal
+    rex: rdf.type Dog
+    tom: rdf.type Cat
+  expect (stop) fixed-point
+  expect (truncated) 0
+  expect (entails (and ($c: rdfs.subClassOf $d) ($x: rdf.type $c)) ($x: rdf.type $d)) proven
+  expect (entails ($x: rdf.type Dog) ($x: rdf.type Animal)) proven
+  expect (entails ($x: rdf.type Animal) ($x: rdf.type Dog)) unknown
+  expect (entails ($x: owl.sameAs $y) ($y: owl.sameAs $x)) proven

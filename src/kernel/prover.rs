@@ -7,8 +7,18 @@
 //! Statements that are independent of the axioms (Gödel-style), or whose
 //! derivation exceeds the bound (Turing-style), are reported explicitly as
 //! `unknown`; the kernel never hangs and never explodes on paradoxes.
+//!
+//! The four evidence states are what the host computes. How they are
+//! *named* and which verdict each one earns is a binding of the network's
+//! [`Foundation`]: the default `core` foundation names them
+//! `true`/`false`/`both`/`neither` and answers `unknown` for the last two,
+//! a closed-world foundation may answer `refuted` when nothing is
+//! derivable, a paraconsistent one may accept `both` as `proven`. One thing
+//! is not negotiable: a derivation cut by the resource bound is always
+//! `unknown`, whatever the foundation says.
 
 use super::bisimulation::{Proof, Verdict};
+use super::foundation::{role, Foundation};
 use super::network::Network;
 use super::pattern::Substitution;
 use super::rules::{negation, Bounds, Derivation, Stop};
@@ -28,7 +38,7 @@ pub enum Belnap {
 }
 
 impl Belnap {
-    /// Lower-case name used in `.lino` conformance expectations.
+    /// Name of the value in the host seed (the `core` foundation).
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -37,6 +47,41 @@ impl Belnap {
             Self::Both => "both",
             Self::Neither => "neither",
         }
+    }
+
+    /// Position of the value in [`Foundation::verdicts`].
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Self::True => 0,
+            Self::False => 1,
+            Self::Both => 2,
+            Self::Neither => 3,
+        }
+    }
+
+    /// The foundation role that names this value.
+    #[must_use]
+    pub const fn role(self) -> &'static str {
+        match self {
+            Self::True => role::EVIDENCE_FOR,
+            Self::False => role::EVIDENCE_AGAINST,
+            Self::Both => role::EVIDENCE_BOTH,
+            Self::Neither => role::EVIDENCE_NONE,
+        }
+    }
+
+    /// Name of the value under `foundation`.
+    #[must_use]
+    pub fn word(self, foundation: &Foundation) -> &str {
+        foundation.word(self.role())
+    }
+
+    /// Verdict the value earns under `foundation` when the derivation
+    /// reached a fixed point.
+    #[must_use]
+    pub const fn verdict(self, foundation: &Foundation) -> Verdict {
+        foundation.verdicts()[self.index()]
     }
 }
 
@@ -60,7 +105,7 @@ impl Derivation {
     #[must_use]
     pub fn evaluate(&self, goal: &Duplet) -> Evaluation {
         let for_evidence = self.solutions(goal);
-        let against_evidence = self.solutions(&negation(goal));
+        let against_evidence = self.solutions(&negation(goal, self.network.foundation()));
         let value = match (for_evidence.is_empty(), against_evidence.is_empty()) {
             (false, true) => Belnap::True,
             (true, false) => Belnap::False,
@@ -78,14 +123,22 @@ impl Derivation {
 
     /// Prove `goal` against this saturated network.
     ///
+    /// Under the default foundation:
+    ///
     /// * `proven` when the goal is derivable (trace lists the steps);
     /// * `refuted` when its negation is derivable and it is not;
     /// * `unknown` with reason `not-derivable-within-axioms` when a fixed
     ///   point is reached without deriving either, or `resource-bound`
-    ///   when the bound was hit first. Contradictory evidence yields
-    ///   `unknown` with reason `both`.
+    ///   when a bound was hit first: the fact or round bound stopped the
+    ///   run, or conclusions beyond the depth bound were cut on the way.
+    ///   Contradictory evidence yields `unknown` with reason `both`.
+    ///
+    /// Another foundation may map the four evidence states to other
+    /// verdicts; the reasons stay the same, and a derivation cut by the
+    /// bound without evidence is `unknown` under every foundation.
     #[must_use]
     pub fn prove(&self, goal: &Duplet) -> Proof {
+        let foundation = self.network.foundation();
         let eval = self.evaluate(goal);
         let mut trace = Vec::new();
         match eval.value {
@@ -108,17 +161,20 @@ impl Derivation {
                     trace.push(format!("{instance} is asserted"));
                 }
             }
-            Belnap::False => trace.push(format!("(not ({goal})) holds")),
+            Belnap::False => trace.push(format!("{} holds", negation(goal, foundation))),
             Belnap::Neither => {}
         }
+        let mapped = eval.value.verdict(foundation);
         let (verdict, reason) = match (eval.value, &eval.stop) {
-            (Belnap::True, _) => (Verdict::Proven, "derived"),
-            (Belnap::False, _) => (Verdict::Refuted, "negation-derived"),
-            (Belnap::Both, _) => (Verdict::Unknown, "both"),
-            (Belnap::Neither, Stop::FixedPoint) => {
-                (Verdict::Unknown, "not-derivable-within-axioms")
+            (Belnap::True, _) => (mapped, "derived"),
+            (Belnap::False, _) => (mapped, "negation-derived"),
+            (Belnap::Both, _) => (mapped, "both"),
+            // A closure that cut conclusions at the depth bound is not the
+            // whole closure, so absence from it proves nothing.
+            (Belnap::Neither, Stop::FixedPoint) if self.truncated == 0 => {
+                (mapped, "not-derivable-within-axioms")
             }
-            (Belnap::Neither, Stop::Bound { .. }) => (Verdict::Unknown, "resource-bound"),
+            (Belnap::Neither, _) => (Verdict::Unknown, "resource-bound"),
         };
         if let Stop::Bound { facts, rounds } = eval.stop {
             trace.push(format!(
@@ -139,7 +195,171 @@ impl Derivation {
     }
 }
 
+/// How many instances a universal proof lists before summarising the
+/// rest, unless the caller asks for another limit.
+pub const LISTED: usize = 8;
+
+impl Derivation {
+    /// Prove a universally quantified statement about this saturated
+    /// network: *whenever the premises match, the conclusions hold*.
+    ///
+    /// The statement has the shape of a rule, and proving it is checking
+    /// that the rule is admissible: every instance of the premises in the
+    /// closure already has its conclusions in the closure. Variables that
+    /// occur only in a conclusion are existential, so
+    /// `($x: $t $x) ($t: $u $t)` reads "every type in use is itself
+    /// defined". Facts that still contain variables (pattern shapes, rule
+    /// bodies) are schemas, not instances, and are skipped.
+    ///
+    /// The four evidence states of the statement are read off its
+    /// instances and earn their verdict from the foundation, exactly as
+    /// for a single goal:
+    ///
+    /// * every conclusion holds (or there is no instance at all): evidence
+    ///   *for*, reason `derived`;
+    /// * some instance has a conclusion whose negation is derived and
+    ///   which is not derived itself: evidence *against*, reason
+    ///   `negation-derived`, the counterexample is in the trace;
+    /// * otherwise some conclusion is simply missing: no evidence, reason
+    ///   `not-derivable-within-axioms`, the counterexample is in the trace;
+    /// * otherwise some conclusion is both derived and denied: reason
+    ///   `both`.
+    ///
+    /// Conclusions that keep variables after an instance is substituted are
+    /// existential and are read together: they hold when the closure has
+    /// one joint instance of them all. No fact denies an existential, so
+    /// such conclusions are either derived or not derivable.
+    ///
+    /// A statement about *all* instances can only be read off a complete
+    /// closure. When the derivation was stopped by a bound, or conclusions
+    /// were cut at the depth bound, the answer is `unknown` with reason
+    /// `resource-bound` under every foundation.
+    #[must_use]
+    pub fn entails(&self, premises: &[Duplet], conclusions: &[Duplet]) -> Proof {
+        self.entails_listing(premises, conclusions, LISTED)
+    }
+
+    /// Like [`Self::entails`], listing up to `listed` instances in the
+    /// trace instead of the default [`LISTED`].
+    #[must_use]
+    pub fn entails_listing(
+        &self,
+        premises: &[Duplet],
+        conclusions: &[Duplet],
+        listed: usize,
+    ) -> Proof {
+        let foundation = self.network.foundation();
+        let instances: Vec<Substitution> = self
+            .network
+            .query(premises)
+            .into_iter()
+            .filter(|s| s.values().all(super::term::Term::is_ground))
+            .collect();
+        let show = |s: &Substitution| -> String {
+            let shown: Vec<String> = premises
+                .iter()
+                .map(|p| super::pattern::apply_duplet(p, s).to_term().to_string())
+                .collect();
+            shown.join(" ")
+        };
+        let mut trace = vec![format!("{} instances of the premises", instances.len())];
+        let mut holds: Vec<String> = Vec::new();
+        // Counterexamples by kind: denied, missing, contested.
+        let mut failures: [Vec<String>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+        for subst in &instances {
+            let mut worst: Option<(usize, String)> = None;
+            let mut note = |kind: usize, line: String| {
+                if worst.as_ref().is_none_or(|(k, _)| kind < *k) {
+                    worst = Some((kind, line));
+                }
+            };
+            // Conclusions that still carry variables are existential and
+            // share those variables: they hold when the closure has one
+            // joint instance of them all.
+            let mut open: Vec<Duplet> = Vec::new();
+            for conclusion in conclusions {
+                let goal = super::pattern::apply_duplet(conclusion, subst);
+                if !goal.is_ground() {
+                    open.push(goal);
+                    continue;
+                }
+                match self.evaluate(&goal).value {
+                    Belnap::True => {}
+                    Belnap::False => note(
+                        0,
+                        format!("{} but {} holds", show(subst), negation(&goal, foundation)),
+                    ),
+                    Belnap::Neither => note(
+                        1,
+                        format!("{} but {} is not derivable", show(subst), goal.to_term()),
+                    ),
+                    Belnap::Both => note(
+                        2,
+                        format!(
+                            "{} and {} is both derived and denied",
+                            show(subst),
+                            goal.to_term()
+                        ),
+                    ),
+                }
+            }
+            if !open.is_empty() && self.network.query(&open).is_empty() {
+                let wanted: Vec<String> = open.iter().map(|g| g.to_term().to_string()).collect();
+                note(
+                    1,
+                    format!("{} but {} is not derivable", show(subst), wanted.join(" ")),
+                );
+            }
+            match worst {
+                Some((kind, line)) => failures[kind].push(line),
+                None => holds.push(format!("{} holds", show(subst))),
+            }
+        }
+        let (value, lines) = match &failures {
+            [denied, _, _] if !denied.is_empty() => (Belnap::False, denied),
+            [_, missing, _] if !missing.is_empty() => (Belnap::Neither, missing),
+            [_, _, contested] if !contested.is_empty() => (Belnap::Both, contested),
+            _ => (Belnap::True, &holds),
+        };
+        trace.extend(lines.iter().take(listed).cloned());
+        if lines.len() > listed {
+            trace.push(format!("and {} more", lines.len() - listed));
+        }
+        if instances.is_empty() {
+            trace.push("holds vacuously".to_owned());
+        }
+        let complete = self.stop == Stop::FixedPoint && self.truncated == 0;
+        let (verdict, reason) = if complete {
+            let reason = match value {
+                Belnap::True => "derived",
+                Belnap::False => "negation-derived",
+                Belnap::Both => "both",
+                Belnap::Neither => "not-derivable-within-axioms",
+            };
+            (value.verdict(foundation), reason)
+        } else {
+            trace.push(
+                "the closure is incomplete, so a statement about every instance stays open"
+                    .to_owned(),
+            );
+            (Verdict::Unknown, "resource-bound")
+        };
+        Proof {
+            verdict,
+            reason: reason.to_owned(),
+            trace,
+        }
+    }
+}
+
 impl Network {
+    /// Prove a universally quantified statement; see
+    /// [`Derivation::entails`].
+    #[must_use]
+    pub fn entails(&self, premises: &[Duplet], conclusions: &[Duplet], bounds: Bounds) -> Proof {
+        self.saturate(bounds).entails(premises, conclusions)
+    }
+
     /// Evaluate `goal` (ground or pattern) relative to the whole network:
     /// saturate the rules within `bounds`, then read off the four-valued
     /// verdict. Use [`Derivation::evaluate`] to reuse one saturation for
@@ -192,7 +412,7 @@ mod tests {
     #[test]
     fn liar_is_quarantined_not_exploded() {
         let n = net(
-            "liar-a: rule liar-a\nliar-a: (liar: true liar) (not (liar: true liar))\nliar-b: rule liar-b\nliar-b: (not (liar: true liar)) (liar: true liar)\nsky: blue sky\n",
+            "liar-a:\n  and\n    rule liar-a\n    (liar: true liar) (not (liar: true liar))\nliar-b:\n  and\n    rule liar-b\n    (not (liar: true liar)) (liar: true liar)\nsky: blue sky\n",
         );
         let b = Bounds::default();
         assert_eq!(
@@ -217,7 +437,7 @@ mod tests {
     #[test]
     fn prove_reports_explicit_unknowns() {
         let n = net(
-            "rdfs9: rule rdfs9\nrdfs9: (($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\n",
+            "rdfs9:\n  and\n    rule rdfs9\n    (($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\n",
         );
         let bounds = Bounds::default();
         let proven = n.prove(&fact("a", "c", "a"), bounds);
@@ -226,7 +446,7 @@ mod tests {
         let unknown = n.prove(&fact("c", "a", "c"), bounds);
         assert_eq!(unknown.verdict, Verdict::Unknown);
         assert_eq!(unknown.reason, "not-derivable-within-axioms");
-        let growing = net("succ: rule succ\nsucc: (nat $n) (nat (s $n))\n(nat zero)\n");
+        let growing = net("succ:\n  and\n    rule succ\n    (nat $n) (nat (s $n))\n(nat zero)\n");
         let r = growing.prove(
             &fact("halts", "machine", "halts"),
             Bounds {
@@ -252,5 +472,112 @@ mod tests {
         assert_eq!(n.evaluate(&g, b).value, Belnap::Both);
         assert_eq!(n.evaluate_in(&["zfc"], &g, b).value, Belnap::True);
         assert_eq!(n.evaluate_in(&["afa"], &g, b).value, Belnap::False);
+    }
+
+    #[test]
+    fn the_foundation_names_values_and_maps_verdicts() {
+        let text = "closed:\n  and\n    foundation closed\n    extends core\n    negation no\n    evidence-none absent\n    verdict-none refuted\n    verdict-both proven\n";
+        let mut n = Network::new();
+        n.absorb("foundations", text).unwrap();
+        n.use_foundation("closed").unwrap();
+        n.absorb("facts", "p: true p\nr: true r\n(no (r: true r))\n")
+            .unwrap();
+        let bounds = n.bounds();
+        let absent = n.evaluate(&fact("q", "true", "q"), bounds);
+        assert_eq!(absent.value.word(n.foundation()), "absent");
+        // Closed world: not derivable at a fixed point means refuted.
+        let closed = n.prove(&fact("q", "true", "q"), bounds);
+        assert_eq!(closed.verdict, Verdict::Refuted);
+        assert_eq!(closed.reason, "not-derivable-within-axioms");
+        // Paraconsistent: contradictory evidence still proves.
+        let both = n.prove(&fact("r", "true", "r"), bounds);
+        assert_eq!(both.verdict, Verdict::Proven);
+        assert_eq!(both.reason, "both");
+        // The bound is never overridden: no foundation can turn a cut
+        // derivation into a refutation.
+        n.absorb(
+            "growing",
+            "succ:\n  and\n    rule succ\n    (nat $n) (nat (s $n))\n(nat zero)\n",
+        )
+        .unwrap();
+        let cut = n.prove(
+            &fact("q", "true", "q"),
+            Bounds {
+                max_facts: 3,
+                max_rounds: 64,
+                max_depth: 64,
+            },
+        );
+        assert_eq!(cut.verdict, Verdict::Unknown);
+        assert_eq!(cut.reason, "resource-bound");
+        // Nor a closure that reached a fixed point only because conclusions
+        // beyond the depth bound were cut.
+        let deep = n.saturate(bounds);
+        assert_eq!(deep.stop, Stop::FixedPoint);
+        assert!(deep.truncated > 0);
+        let deep = deep.prove(&fact("q", "true", "q"));
+        assert_eq!(deep.verdict, Verdict::Unknown);
+        assert_eq!(deep.reason, "resource-bound");
+    }
+
+    fn statement(text: &str, n: &Network) -> (Vec<Duplet>, Vec<Duplet>) {
+        crate::kernel::rules::statement_of(
+            &crate::kernel::network::parse_term(text).unwrap(),
+            n.foundation(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn universal_statements_are_admissible_rules() {
+        let n = net(
+            "type: type type\nconcept: type concept\nclass: type class\npattern: type pattern\nlabel:\n  and\n    pattern label\n    ($l: $w $c)\n",
+        );
+        let bounds = n.bounds();
+        // Every type in use is itself defined ($u is existential).
+        let (p, c) = statement("($x: $t $x) ($t: $u $t)", &n);
+        let closed = n.entails(&p, &c, bounds);
+        assert_eq!(closed.verdict, Verdict::Proven);
+        assert_eq!(closed.reason, "derived");
+        // The shape `label: ($l: $w $c)` is not an instance: it is not ground.
+        assert_eq!(closed.trace[0], "5 instances of the premises");
+        let open = net("a: b a\n");
+        let (p, c) = statement("($x: $t $x) ($t: $u $t)", &open);
+        let gap = open.entails(&p, &c, bounds);
+        assert_eq!(gap.verdict, Verdict::Unknown);
+        assert_eq!(gap.reason, "not-derivable-within-axioms");
+        assert_eq!(gap.trace[1], "(a: b a) but (b: $u b) is not derivable");
+    }
+
+    #[test]
+    fn universal_statements_report_counterexamples_and_bounds() {
+        let n = net("a: bird a\nb: bird b\n(flies a)\n(not (flies b))\n");
+        let bounds = n.bounds();
+        let (p, c) = statement("($x: bird $x) (flies $x)", &n);
+        let refuted = n.entails(&p, &c, bounds);
+        assert_eq!(refuted.verdict, Verdict::Refuted);
+        assert_eq!(refuted.reason, "negation-derived");
+        assert_eq!(refuted.trace[1], "(b: bird b) but (not (flies b)) holds");
+        // No instance at all: vacuously true.
+        let (p, c) = statement("($x: fish $x) (flies $x)", &n);
+        let vacuous = n.entails(&p, &c, bounds);
+        assert_eq!(vacuous.verdict, Verdict::Proven);
+        assert_eq!(
+            vacuous.trace,
+            ["0 instances of the premises", "holds vacuously"]
+        );
+        // Several premises and several conclusions.
+        let (p, c) = statement(
+            "(and ($x: bird $x) (flies $x)) (and ($x: bird $x) (flies $x))",
+            &n,
+        );
+        assert_eq!((p.len(), c.len()), (2, 2));
+        assert_eq!(n.entails(&p, &c, bounds).verdict, Verdict::Proven);
+        // A closure that was cut says nothing about every instance.
+        let growing = net("succ:\n  and\n    rule succ\n    (nat $n) (nat (s $n))\n(nat zero)\n");
+        let (p, c) = statement("(nat $n) (nat (s $n))", &growing);
+        let cut = growing.entails(&p, &c, bounds);
+        assert_eq!(cut.verdict, Verdict::Unknown);
+        assert_eq!(cut.reason, "resource-bound");
     }
 }

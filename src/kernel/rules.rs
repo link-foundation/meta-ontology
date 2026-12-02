@@ -1,17 +1,19 @@
 //! Rule interpretation with coinductive tabling.
 //!
-//! Inference rules are data (`r: rule r` plus `r: (premises) (conclusions)`),
-//! and the kernel only knows how to match premises and instantiate
-//! conclusions until a fixed point or a resource bound is reached. It never
-//! hangs: cycles are tabled and open-ended term growth is cut by the bound
-//! with an explicit `unknown` verdict.
+//! Inference rules are data (a definition that lists `rule r` and a shape
+//! `(premises) (conclusions)`), and the kernel only knows how to match
+//! premises and instantiate conclusions until a fixed point or a resource
+//! bound is reached. It never hangs: cycles are tabled and open-ended term
+//! growth is cut by the bound with an explicit `unknown` verdict.
+//!
+//! The words involved (the rule marker, the conjunction of premises, the
+//! negation head, the context of derived facts and the default bounds) are
+//! bindings of the network's [`Foundation`], not constants of this module.
 
+use super::foundation::{role, Foundation};
 use super::network::Network;
 use super::pattern::{apply_duplet, Substitution};
 use super::term::{Duplet, Term};
-
-/// Context name used for derived facts.
-pub const DERIVED: &str = "derived";
 
 /// A rule: premises must all match, conclusions are then asserted.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,7 +54,8 @@ pub struct Step {
 /// Result of running rules to a fixed point.
 #[derive(Clone, Debug)]
 pub struct Derivation {
-    /// Input facts plus derived facts (context [`DERIVED`]).
+    /// Input facts plus derived facts (in the `derived` context of the
+    /// foundation).
     pub network: Network,
     /// Derivation steps in order.
     pub steps: Vec<Step>,
@@ -76,25 +79,36 @@ pub struct Bounds {
     pub max_depth: usize,
 }
 
-impl Default for Bounds {
-    fn default() -> Self {
+impl Bounds {
+    /// The default bounds of a foundation.
+    #[must_use]
+    pub const fn of(foundation: &Foundation) -> Self {
+        let [max_facts, max_rounds, max_depth] = foundation.bounds();
         Self {
-            max_facts: 10_000,
-            max_rounds: 64,
-            max_depth: 16,
+            max_facts,
+            max_rounds,
+            max_depth,
         }
+    }
+}
+
+impl Default for Bounds {
+    /// The bounds of the default foundation.
+    fn default() -> Self {
+        Self::of(&Foundation::core())
     }
 }
 
 /// Flatten a premise or conclusion term into duplet patterns.
 ///
 /// * a mentioned link `(x: a b)` is one pattern;
-/// * `(and p1 p2 ...)` lists patterns explicitly;
+/// * `(and p1 p2 ...)` lists patterns explicitly (`and` being the
+///   conjunction word of the foundation);
 /// * a bare list whose elements are all mentioned links is a list;
 /// * anything else, including `(not L)` and `(t x)`, is one pattern whose
 ///   id is its own structure.
 #[must_use]
-pub fn patterns_of(term: &Term) -> Vec<Duplet> {
+pub fn patterns_of(term: &Term, foundation: &Foundation) -> Vec<Duplet> {
     fn single(t: &Term) -> Duplet {
         match t {
             Term::Link(d) => (**d).clone(),
@@ -105,7 +119,7 @@ pub fn patterns_of(term: &Term) -> Vec<Duplet> {
         Term::Link(d) => vec![(**d).clone()],
         Term::Pair(..) => {
             let items = term.flatten_list();
-            if items[0].as_name() == Some("and") {
+            if items[0].as_name() == Some(foundation.word(role::CONJUNCTION)) {
                 items[1..].iter().map(|t| single(t)).collect()
             } else if items.len() > 1 && items.iter().all(|t| matches!(t, Term::Link(_))) {
                 items.into_iter().map(single).collect()
@@ -117,10 +131,46 @@ pub fn patterns_of(term: &Term) -> Vec<Duplet> {
     }
 }
 
-/// The negation of a fact, as the duplet asserted by `(not (id: s t))`.
+/// Read a statement of rule shape, `(premises) (conclusions)`, into its
+/// premise and conclusion patterns. A name alone has no such shape.
 #[must_use]
-pub fn negation(d: &Duplet) -> Duplet {
-    Term::pair(Term::name("not"), d.to_term()).to_duplet()
+pub fn statement_of(term: &Term, foundation: &Foundation) -> Option<(Vec<Duplet>, Vec<Duplet>)> {
+    match term {
+        Term::Pair(premises, conclusions) => Some((
+            patterns_of(premises, foundation),
+            patterns_of(conclusions, foundation),
+        )),
+        Term::Link(d) => Some((
+            patterns_of(&d.source, foundation),
+            patterns_of(&d.target, foundation),
+        )),
+        Term::Name(_) => None,
+    }
+}
+
+/// A list of patterns as the text that reads back to it: one pattern as
+/// itself, several under the foundation's conjunction word.
+#[must_use]
+pub fn patterns_text(patterns: &[Duplet], foundation: &Foundation) -> String {
+    match patterns {
+        [one] => one.to_term().to_string(),
+        many => {
+            let mut out = format!("({}", foundation.word(role::CONJUNCTION));
+            for p in many {
+                out.push(' ');
+                out.push_str(&p.to_term().to_string());
+            }
+            out.push(')');
+            out
+        }
+    }
+}
+
+/// The negation of a fact, as the duplet asserted by `(not (id: s t))`
+/// (`not` being the negation word of the foundation).
+#[must_use]
+pub fn negation(d: &Duplet, foundation: &Foundation) -> Duplet {
+    Term::pair(foundation.term(role::NEGATION), d.to_term()).to_duplet()
 }
 
 impl Network {
@@ -129,12 +179,25 @@ impl Network {
     /// terms. Rules without variables (ground implications) are allowed.
     #[must_use]
     pub fn rules(&self) -> Vec<Rule> {
-        let marker = Term::name("rule");
+        self.marked(&self.foundation().term(role::RULE))
+    }
+
+    /// Statements of rule shape carried by the names typed by `marker`:
+    /// names `t` with `t: marker t` and a shape fact
+    /// `t: (premises) (conclusions)`.
+    ///
+    /// With the foundation's rule word these are the rules that derive;
+    /// with any other word (`theorem`, `lemma`, `conjecture`, ...) they are
+    /// statements stored as data, to be checked by
+    /// [`Derivation::entails`](super::rules::Derivation) and never applied.
+    #[must_use]
+    pub fn marked(&self, marker: &Term) -> Vec<Rule> {
+        let foundation = self.foundation();
         let mut out = Vec::new();
-        let names: Vec<Term> = self.instances_of(&marker);
+        let names: Vec<Term> = self.instances_of(marker);
         for name in names {
             for f in self.with_id(&name) {
-                if f.duplet.source == marker && f.duplet.target == name {
+                if f.duplet.source == *marker && f.duplet.target == name {
                     continue;
                 }
                 let shaped = |t: &Term| matches!(t, Term::Pair(..) | Term::Link(_));
@@ -143,8 +206,8 @@ impl Network {
                 }
                 out.push(Rule {
                     name: name.clone(),
-                    premises: patterns_of(&f.duplet.source),
-                    conclusions: patterns_of(&f.duplet.target),
+                    premises: patterns_of(&f.duplet.source, foundation),
+                    conclusions: patterns_of(&f.duplet.target, foundation),
                 });
             }
         }
@@ -152,10 +215,12 @@ impl Network {
     }
 
     /// Run `rules` forward to a fixed point within `bounds`. Derived facts
-    /// go to the [`DERIVED`] context; the original facts are untouched.
+    /// go to the `derived` context of the foundation; the original facts
+    /// are untouched.
     #[must_use]
     pub fn derive(&self, rules: &[Rule], bounds: Bounds) -> Derivation {
         let mut network = self.clone();
+        let derived = self.foundation().word(role::DERIVED).to_owned();
         let mut steps: Vec<Step> = Vec::new();
         let mut rounds = 0;
         let mut since = 0;
@@ -204,7 +269,7 @@ impl Network {
                             .iter()
                             .map(|p| apply_duplet(p, &subst))
                             .collect();
-                        network.insert(fact.clone(), DERIVED);
+                        network.insert(fact.clone(), &derived);
                         steps.push(Step {
                             fact,
                             rule: rule.name.clone(),
@@ -232,6 +297,12 @@ impl Network {
     pub fn saturate(&self, bounds: Bounds) -> Derivation {
         let rules = self.rules();
         self.derive(&rules, bounds)
+    }
+
+    /// The default bounds of the network's foundation.
+    #[must_use]
+    pub fn bounds(&self) -> Bounds {
+        Bounds::of(self.foundation())
     }
 }
 
@@ -276,7 +347,9 @@ mod tests {
 
     #[test]
     fn transitivity_rule_reaches_fixed_point_on_cycles() {
-        let n = net("rdfs9: rule rdfs9\nrdfs9: (($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\nc: a c\n");
+        let n = net(
+            "rdfs9:\n  and\n    rule rdfs9\n    (($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\nc: a c\n",
+        );
         let d = n.saturate(Bounds::default());
         assert_eq!(d.stop, Stop::FixedPoint);
         assert!(d.holds(&Duplet::new(
@@ -299,7 +372,7 @@ mod tests {
 
     #[test]
     fn unbounded_growth_stops_at_bound() {
-        let n = net("succ: rule succ\nsucc: (nat $n) (nat (s $n))\n(nat zero)\n");
+        let n = net("succ:\n  and\n    rule succ\n    (nat $n) (nat (s $n))\n(nat zero)\n");
         let d = n.saturate(Bounds {
             max_facts: 5,
             max_rounds: 64,
@@ -314,22 +387,30 @@ mod tests {
 
     #[test]
     fn negative_premises_and_conclusions() {
-        let n = net("r: rule r\nr: ($x: dead $x) (not ($x: alive $x))\nbob: dead bob\n");
+        let n =
+            net("r:\n  and\n    rule r\n    ($x: dead $x) (not ($x: alive $x))\nbob: dead bob\n");
         let d = n.saturate(Bounds::default());
         let alive = Duplet::new(Term::name("bob"), Term::name("alive"), Term::name("bob"));
-        assert!(d.holds(&negation(&alive)));
-        let patterns = patterns_of(&Term::pair(
-            Term::name("not"),
-            Term::link(Term::name("$x"), Term::name("alive"), Term::name("$x")),
-        ));
-        assert_eq!(patterns.len(), 1);
-        let listed = patterns_of(&Term::pair(
-            Term::pair(
-                Term::name("and"),
-                Term::link(Term::name("$x"), Term::name("a"), Term::name("$x")),
+        let core = Foundation::core();
+        assert!(d.holds(&negation(&alive, &core)));
+        let patterns = patterns_of(
+            &Term::pair(
+                Term::name("not"),
+                Term::link(Term::name("$x"), Term::name("alive"), Term::name("$x")),
             ),
-            Term::pair(Term::name("nat"), Term::name("$n")),
-        ));
+            &core,
+        );
+        assert_eq!(patterns.len(), 1);
+        let listed = patterns_of(
+            &Term::pair(
+                Term::pair(
+                    Term::name("and"),
+                    Term::link(Term::name("$x"), Term::name("a"), Term::name("$x")),
+                ),
+                Term::pair(Term::name("nat"), Term::name("$n")),
+            ),
+            &core,
+        );
         assert_eq!(listed.len(), 2);
         assert_eq!(listed[1].source, Term::name("nat"));
         assert_ne!(d.solutions(&patterns[0]).len(), 0);

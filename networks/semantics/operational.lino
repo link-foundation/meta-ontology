@@ -1,144 +1,453 @@
 semantics: context semantics
-kernel.store: input duplet
-kernel.store: output fact
-kernel.store: indexes id
-kernel.store: indexes source
-kernel.store: indexes target
-kernel.store: indexes head
-kernel.match: input pattern
-kernel.match: output substitution
-kernel.match: binds variable
-kernel.bisimulate: input network
-kernel.bisimulate: output partition
-kernel.bisimulate: refines colour
-kernel.evaluate: input goal
-kernel.evaluate: output belnap
-kernel.evaluate: runs rule
-variable: pattern variable
-variable: ($v: $v $v)
+relation: type relation
+input: relation input
+output: relation output
+indexes: relation indexes
+binds: relation binds
+refines: relation refines
+runs: relation runs
+applies: relation applies
+adds: relation adds
+records: relation records
+default: relation default
+when: relation when
+yields: relation yields
+after: relation after
+by: relation by
+ignores: relation ignores
+keeps: relation keeps
+returns: relation returns
+restricts: relation restricts
+reads: relation reads
+has: relation has
+named: relation named
+judged: relation judged
+derives: relation derives
+explains: relation explains
+sorted: relation sorted
+spells: relation spells
+part: type part
+id: part id
+source: part source
+target: part target
+head: part head
+name: part name
+fact: type fact
+substitution: type substitution
+network: type network
+partition: type partition
+colour: type colour
+goal: type goal
+boolean: type boolean
+names: type names
+text: type text
+example: type example
+condition: type condition
+support: type support
+algorithm: type algorithm
+alternative: type alternative
+answer: type answer
+a: example a
+b: example b
+c: example c
+sha256: algorithm sha256
+no-new-fact: condition no-new-fact
+bound-reached: condition bound-reached
+conclusion-cut: condition conclusion-cut
+nothing-cut: condition nothing-cut
+no-instance: condition no-instance
+kernel.store:
+  and
+    input duplet
+    output fact
+    indexes id
+    indexes source
+    indexes target
+    indexes head
+kernel.match:
+  and
+    input pattern
+    output substitution
+    binds variable
+kernel.bisimulate:
+  and
+    input network
+    output partition
+    refines colour
+kernel.evaluate:
+  and
+    input goal
+    output belnap
+    runs rule
+variable:
+  and
+    pattern variable
+    ($v: $v $v)
 variable.prefix: variable $
 nesting: type nesting
-nesting.left: nesting nesting.left
-nesting.left: (a b c) ((a b) c)
-nesting.head: nesting nesting.head
-nesting.head: (a b c) a
-rule.marker: pattern rule.marker
-rule.marker: ($r: rule $r)
-rule.shape: pattern rule.shape
-rule.shape: ($r: $premises $conclusions)
+nesting.left:
+  and
+    nesting nesting.left
+    ((a b c))
+nesting.head:
+  and
+    nesting nesting.head
+    (a b c) a
+notation: type notation
+notation.indented: notation notation.indented
+notation.duplet: notation notation.duplet
+notation.prefix: notation notation.prefix
+notation.triplet: notation notation.triplet
+notation.conjunction:
+  and
+    notation notation.conjunction
+    named conjunction
+    reads notation.indented
+    reads notation.duplet
+    reads notation.prefix
+    reads notation.triplet
+    default notation.indented
+    yields fact
+notation.disjunction:
+  and
+    notation notation.disjunction
+    named disjunction
+    reads notation.indented
+    reads notation.duplet
+    reads notation.prefix
+    reads notation.triplet
+    default notation.indented
+    keeps alternative
+notation.single-definition:
+  and
+    notation notation.single-definition
+    spells name
+    by notation.conjunction
+rule.marker:
+  and
+    pattern rule.marker
+    ($r: rule $r)
+rule.shape:
+  and
+    pattern rule.shape
+    ($r: $premises $conclusions)
 premise: pattern premise
-premise.conjunction: premise premise.conjunction
-premise.conjunction: (and $p $q)
-premise.negative: premise premise.negative
-premise.negative: (not $p)
-premise.typing: premise premise.typing
-premise.typing: ($x: $t $x)
-premise.anonymous: premise premise.anonymous
-premise.anonymous: ($p $x)
+premise.conjunction:
+  and
+    premise premise.conjunction
+    ((and $p $q))
+premise.negative:
+  and
+    premise premise.negative
+    ((not $p))
+premise.typing:
+  and
+    premise premise.typing
+    ($x: $t $x)
+premise.anonymous:
+  and
+    premise premise.anonymous
+    (($p $x))
 derivation: type derivation
-derivation.round: derivation derivation.round
-derivation.round: applies rule
-derivation.round: adds fact
-derivation.step: derivation derivation.step
-derivation.step: records rule
-derivation.step: records premise
-derived: context derived
+derivation.round:
+  and
+    derivation derivation.round
+    applies rule
+    adds fact
+derivation.step:
+  and
+    derivation derivation.step
+    records rule
+    records premise
 bounds: type bounds
-bounds.max-facts: bounds bounds.max-facts
-bounds.max-facts: default 10000
-bounds.max-rounds: bounds bounds.max-rounds
-bounds.max-rounds: default 64
-bounds.max-depth: bounds bounds.max-depth
-bounds.max-depth: default 16
+bounds.max-facts:
+  and
+    bounds bounds.max-facts
+    named max-facts
+    default 10000
+bounds.max-rounds:
+  and
+    bounds bounds.max-rounds
+    named max-rounds
+    default 64
+bounds.max-depth:
+  and
+    bounds bounds.max-depth
+    named max-depth
+    default 16
 stop: type stop
-stop.fixed-point: stop stop.fixed-point
-stop.fixed-point: when (no new fact)
-stop.bound: stop stop.bound
-stop.bound: when (bound reached)
+stop.fixed-point:
+  and
+    stop stop.fixed-point
+    when no-new-fact
+stop.bound:
+  and
+    stop stop.bound
+    when bound-reached
 belnap: type belnap
-belnap.true: belnap belnap.true
-belnap.false: belnap belnap.false
-belnap.both: belnap belnap.both
-belnap.neither: belnap belnap.neither
-belnap.table: belnap belnap.table
-belnap.table: (for) true
-belnap.table: (against) false
-belnap.table: (for against) both
-belnap.table: () neither
-belnap.for: evidence (goal)
-belnap.against: evidence (not goal)
-verdict: type verdict
+support.for:
+  and
+    support support.for
+    derives goal
+support.against:
+  and
+    support support.against
+    derives (not goal)
+belnap.true:
+  and
+    belnap belnap.true
+    has support.for
+    named evidence-for
+    judged verdict-for
+belnap.false:
+  and
+    belnap belnap.false
+    has support.against
+    named evidence-against
+    judged verdict-against
+belnap.both:
+  and
+    belnap belnap.both
+    has support.for
+    has support.against
+    named evidence-both
+    judged verdict-both
+belnap.neither:
+  and
+    belnap belnap.neither
+    named evidence-none
+    judged verdict-none
 verdict.proven: verdict verdict.proven
 verdict.refuted: verdict verdict.refuted
 verdict.unknown: verdict verdict.unknown
 reason: type reason
-reason.derived: reason reason.derived
-reason.derived: yields verdict.proven
-reason.negation-derived: reason reason.negation-derived
-reason.negation-derived: yields verdict.refuted
-reason.both: reason reason.both
-reason.both: yields verdict.unknown
-reason.not-derivable-within-axioms: reason reason.not-derivable-within-axioms
-reason.not-derivable-within-axioms: yields verdict.unknown
-reason.not-derivable-within-axioms: after stop.fixed-point
-reason.resource-bound: reason reason.resource-bound
-reason.resource-bound: yields verdict.unknown
-reason.resource-bound: after stop.bound
+reason.derived:
+  and
+    reason reason.derived
+    explains belnap.true
+reason.negation-derived:
+  and
+    reason reason.negation-derived
+    explains belnap.false
+reason.both:
+  and
+    reason reason.both
+    explains belnap.both
+reason.not-derivable-within-axioms:
+  and
+    reason reason.not-derivable-within-axioms
+    explains belnap.neither
+    after stop.fixed-point
+    when nothing-cut
+reason.resource-bound:
+  and
+    reason reason.resource-bound
+    explains belnap.neither
+    yields verdict.unknown
+    after stop.bound
+    when conclusion-cut
+statement: type statement
+statement.shape:
+  and
+    pattern statement.shape
+    ($premises $conclusions)
+statement.instance:
+  and
+    statement statement.instance
+    binds variable
+    by kernel.match
+    keeps fact
+statement.vacuous:
+  and
+    statement statement.vacuous
+    when no-instance
+    yields verdict.proven
+statement.open:
+  and
+    statement statement.open
+    when conclusion-cut
+    when bound-reached
+    yields verdict.unknown
+statement.stated:
+  and
+    statement statement.stated
+    ignores rule
+statement.marked:
+  and
+    statement statement.marked
+    keeps name
+    ignores derivation
+status: type status
+status.host-seed: status status.host-seed
+status.links-defined: status status.links-defined
+status.user-overridden: status status.user-overridden
 identity: type identity
-identity.structural: identity identity.structural
-identity.structural: by bisimulation
-identity.structural: ignores name
-identity.named: identity identity.named
-identity.named: by bisimulation
-identity.named: keeps name
+identity.structural:
+  and
+    identity identity.structural
+    by kernel.bisimulate
+    ignores name
+identity.named:
+  and
+    identity identity.named
+    by kernel.bisimulate
+    keeps name
 hash: type hash
-hash.algorithm: hash sha256
-hash.input: hash canonical
-hash.canonical: sorted (class duplets)
+hash.algorithm:
+  and
+    hash hash.algorithm
+    default sha256
+hash.input:
+  and
+    hash hash.input
+    by partition
+    sorted duplet
 query: type query
-query.contains: query query.contains
-query.contains: returns boolean
-query.count: query query.count
-query.count: returns number
-query.prove: query query.prove
-query.prove: returns verdict
-query.reason: query query.reason
-query.reason: returns reason
-query.value: query query.value
-query.value: returns belnap
-query.value-in: query query.value-in
-query.value-in: returns belnap
-query.value-in: restricts context
-query.equivalent: query query.equivalent
-query.equivalent: returns verdict
-query.same-shape: query query.same-shape
-query.same-shape: returns boolean
-query.hash: query query.hash
-query.hash: returns hash
-query.is-a: query query.is-a
-query.is-a: returns boolean
-query.conforms: query query.conforms
-query.conforms: returns boolean
-query.supertypes: query query.supertypes
-query.supertypes: returns names
-query.render: query query.render
-query.render: returns link
-query.lossless: query query.lossless
-query.lossless: returns boolean
-query.missing: query query.missing
-query.missing: returns number
-query.merge-conflicts: query query.merge-conflicts
-query.merge-conflicts: returns number
-query.merge-contains: query query.merge-contains
-query.merge-contains: returns boolean
-query.derived: query query.derived
-query.derived: returns number
-query.truncated: query query.truncated
-query.truncated: returns number
-query.stop: query query.stop
-query.stop: returns stop
+query.count:
+  and
+    query query.count
+    returns number
+query.contains:
+  and
+    query query.contains
+    returns boolean
+query.equivalent:
+  and
+    query query.equivalent
+    returns verdict
+query.same-shape:
+  and
+    query query.same-shape
+    returns boolean
+query.hash:
+  and
+    query query.hash
+    returns hash
+query.prove:
+  and
+    query query.prove
+    returns verdict
+query.reason:
+  and
+    query query.reason
+    returns reason
+query.entails:
+  and
+    query query.entails
+    returns verdict
+query.entails-reason:
+  and
+    query query.entails-reason
+    returns reason
+query.instances:
+  and
+    query query.instances
+    returns number
+query.statements:
+  and
+    query query.statements
+    returns number
+query.unproven:
+  and
+    query query.unproven
+    returns number
+query.stated:
+  and
+    query query.stated
+    returns answer
+    ignores rule
+query.value:
+  and
+    query query.value
+    returns belnap
+query.value-in:
+  and
+    query query.value-in
+    returns belnap
+    restricts context
+query.derived:
+  and
+    query query.derived
+    returns number
+query.truncated:
+  and
+    query query.truncated
+    returns number
+query.stop:
+  and
+    query query.stop
+    returns stop
+query.is-a:
+  and
+    query query.is-a
+    returns boolean
+query.conforms:
+  and
+    query query.conforms
+    returns boolean
+query.supertypes:
+  and
+    query query.supertypes
+    returns names
+query.render:
+  and
+    query query.render
+    returns link
+query.lossless:
+  and
+    query query.lossless
+    returns boolean
+query.missing:
+  and
+    query query.missing
+    returns number
+query.merge-conflicts:
+  and
+    query query.merge-conflicts
+    returns number
+query.merge-contains:
+  and
+    query query.merge-contains
+    returns boolean
+query.render-prove:
+  and
+    query query.render-prove
+    returns verdict
+query.render-value:
+  and
+    query query.render-value
+    returns belnap
+query.foundation:
+  and
+    query query.foundation
+    returns foundation
+query.word:
+  and
+    query query.word
+    returns name
+query.status:
+  and
+    query query.status
+    returns status
+query.self-defined:
+  and
+    query query.self-defined
+    returns boolean
+query.reads:
+  and
+    query query.reads
+    returns number
+query.reads-as:
+  and
+    query query.reads-as
+    returns boolean
+query.redefinitions:
+  and
+    query query.redefinitions
+    returns number
 case: type case
 case.include: case case.include
 case.given: case case.given
 case.bounds: case case.bounds
+case.foundation: case case.foundation
 case.expect: case case.expect

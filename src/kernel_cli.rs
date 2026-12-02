@@ -16,6 +16,22 @@ use serde_json::{json, Value};
 
 use meta_ontology::kernel::api::run_value;
 
+/// The foundation a command reads and evaluates its networks under.
+///
+/// A foundation is the vocabulary the kernel recognises (`rule`, `not`,
+/// `and`, `or`, ...), its resource bounds and the words its verdicts are
+/// reported in. The default is `core`; another one is declared as links in
+/// a `.lino` file and selected by name.
+#[derive(Args, Debug, Clone, Default)]
+pub struct FoundationArgs {
+    /// Name of the foundation to use (default `core`).
+    #[arg(long, value_name = "NAME")]
+    pub foundation: Option<String>,
+    /// `.lino` files or directories declaring foundations.
+    #[arg(long = "foundations", value_name = "PATH", num_args = 1..)]
+    pub foundations: Vec<String>,
+}
+
 /// Networks are given as `.lino` files, directories, or `name=path` pairs.
 ///
 /// A file becomes one context named after its stem, a directory becomes one
@@ -30,6 +46,8 @@ pub struct NetworkArgs {
     /// Print the JSON API response instead of a human rendering.
     #[arg(long)]
     pub json: bool,
+    #[command(flatten)]
+    pub foundation: FoundationArgs,
 }
 
 /// Resource bounds for rule saturation (default 10000 facts, 64 rounds,
@@ -61,6 +79,36 @@ pub enum KernelCmd {
         /// Print the JSON API response instead of the merged `.lino`.
         #[arg(long)]
         json: bool,
+        #[command(flatten)]
+        foundation: FoundationArgs,
+    },
+    /// Check that no name is defined twice among sibling statements.
+    ///
+    /// A name with several statements is written once, as an `and` block;
+    /// repeating `name:` on a following line reads as a mistake. Exit code 2
+    /// when a file defines a name twice.
+    Lint {
+        /// `.lino` files or directories to check.
+        paths: Vec<String>,
+        /// Print the JSON API response instead of one line per finding.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Report the active foundation: every role, its word and who defined it.
+    ///
+    /// The report is byte-identical across the Rust and JS runtimes.
+    Foundation {
+        /// Networks that may declare foundations of their own.
+        #[arg(long = "network", short = 'n', value_name = "PATH", num_args = 1..)]
+        networks: Vec<String>,
+        /// Print the foundation as a `.lino` declaration instead.
+        #[arg(long)]
+        lino: bool,
+        /// Print the JSON API response instead of the report.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        foundation: FoundationArgs,
     },
     /// Prove a goal from the network's axioms and rules.
     ///
@@ -68,6 +116,33 @@ pub enum KernelCmd {
     Prove {
         /// Goal duplet, e.g. `a: c a` or `(in x y)`.
         goal: String,
+        #[command(flatten)]
+        net: NetworkArgs,
+        #[command(flatten)]
+        bounds: BoundsArgs,
+    },
+    /// Prove a statement about every matching link of the network.
+    ///
+    /// The statement has the shape of a rule, `(premises) (conclusions)`:
+    /// whenever the premises match, the conclusions hold. Variables that
+    /// occur only in the conclusions are existential, so
+    /// `($x: $t $x) ($t: $u $t)` reads "every type in use is defined".
+    /// Exit code 2 when the verdict is not `proven`; the trace then lists
+    /// the counterexamples.
+    Entails {
+        /// Statement, e.g. `($x: $t $x) ($t: $u $t)`.
+        #[arg(required_unless_present = "marked")]
+        statement: Option<String>,
+        /// Check every statement stored as data under this marker word
+        /// (`t: theorem t` with a shape `t: (premises) (conclusions)`).
+        #[arg(long, value_name = "WORD", conflicts_with = "statement")]
+        marked: Option<String>,
+        /// Ask about the links as written: apply no rule.
+        #[arg(long)]
+        stated: bool,
+        /// List up to this many instances in the trace (default 8).
+        #[arg(long, value_name = "N")]
+        listed: Option<u64>,
         #[command(flatten)]
         net: NetworkArgs,
         #[command(flatten)]
@@ -228,11 +303,24 @@ fn with_bounds(req: &mut Value, bounds: BoundsArgs) {
     }
 }
 
+/// Add the `foundation` / `foundations` fields a command was given.
+fn with_foundation(req: &mut Value, foundation: &FoundationArgs) -> Result<(), String> {
+    if let Some(name) = &foundation.foundation {
+        req["foundation"] = Value::String(name.clone());
+    }
+    if !foundation.foundations.is_empty() {
+        req["foundations"] = load_specs(&foundation.foundations)?;
+    }
+    Ok(())
+}
+
 fn request(command: &str, net: &NetworkArgs) -> Result<Value, String> {
     if net.networks.is_empty() {
         return Err("at least one --network is required".into());
     }
-    Ok(json!({ "command": command, "network": load_specs(&net.networks)? }))
+    let mut req = json!({ "command": command, "network": load_specs(&net.networks)? });
+    with_foundation(&mut req, &net.foundation)?;
+    Ok(req)
 }
 
 fn lines(value: &Value) -> Vec<String> {
@@ -288,12 +376,86 @@ fn run_api() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn run_merge(inputs: &[String], policy: Option<&Path>, as_json: bool) -> ExitCode {
+fn run_lint(paths: &[String], as_json: bool) -> ExitCode {
+    let mut files = Vec::new();
+    for path in paths {
+        if let Err(e) = lino_files(Path::new(path), &mut files) {
+            return fail(&e);
+        }
+    }
+    if files.is_empty() {
+        return fail("no .lino files given");
+    }
+    let mut documents = Vec::new();
+    for file in &files {
+        match std::fs::read_to_string(file) {
+            Ok(text) => documents.push(json!({ "name": file.display().to_string(), "text": text })),
+            Err(e) => return fail(&format!("{}: {e}", file.display())),
+        }
+    }
+    let response = run_value(&json!({ "command": "lint", "network": documents }));
+    let code = finish(&response, as_json, |r| {
+        for found in r["redefinitions"].as_array().into_iter().flatten() {
+            let parent = text(&found["parent"]);
+            let place = if parent.is_empty() {
+                String::new()
+            } else {
+                format!(" inside {parent}")
+            };
+            println!(
+                "{}: `{}` is defined {} times{place}; state it once, as an `and` block",
+                text(&found["context"]),
+                text(&found["id"]),
+                found["count"]
+            );
+        }
+        eprintln!(
+            "{} files, {} names defined twice",
+            files.len(),
+            r["redefinitions"].as_array().map_or(0, Vec::len)
+        );
+    });
+    if code == ExitCode::SUCCESS && response["clean"] != true && !as_json {
+        return ExitCode::from(2);
+    }
+    code
+}
+
+fn run_foundation(
+    networks: &[String],
+    foundation: &FoundationArgs,
+    as_lino: bool,
+    as_json: bool,
+) -> ExitCode {
+    let mut req = json!({ "command": "foundation" });
+    if !networks.is_empty() {
+        req["network"] = match load_specs(networks) {
+            Ok(v) => v,
+            Err(e) => return fail(&e),
+        };
+    }
+    if let Err(e) = with_foundation(&mut req, foundation) {
+        return fail(&e);
+    }
+    finish(&run_value(&req), as_json, |r| {
+        print!("{}", text(&r[if as_lino { "lino" } else { "report" }]));
+    })
+}
+
+fn run_merge(
+    inputs: &[String],
+    policy: Option<&Path>,
+    foundation: &FoundationArgs,
+    as_json: bool,
+) -> ExitCode {
     let inputs = match load_specs(inputs) {
         Ok(v) => v,
         Err(e) => return fail(&e),
     };
     let mut req = json!({ "command": "merge", "inputs": inputs });
+    if let Err(e) = with_foundation(&mut req, foundation) {
+        return fail(&e);
+    }
     if let Some(path) = policy {
         let mut entries = Vec::new();
         if let Err(e) = load_spec(&path.display().to_string(), &mut entries) {
@@ -349,9 +511,12 @@ fn run_conformance(suites: &[String], net: &NetworkArgs) -> ExitCode {
             Err(e) => return fail(&format!("{}: {e}", file.display())),
         };
         let name = file.display().to_string();
-        let response = run_value(
-            &json!({ "command": "conformance", "name": name, "suite": text, "base": base }),
-        );
+        let mut req =
+            json!({ "command": "conformance", "name": name, "suite": text, "base": base });
+        if let Err(e) = with_foundation(&mut req, &net.foundation) {
+            return fail(&e);
+        }
+        let response = run_value(&req);
         let ok = response["ok"] == true;
         all_ok &= ok && response["all_passed"] == true;
         if net.json {
@@ -389,7 +554,15 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
             inputs,
             policy,
             json,
-        } => run_merge(&inputs, policy.as_deref(), json),
+            foundation,
+        } => run_merge(&inputs, policy.as_deref(), &foundation, json),
+        KernelCmd::Lint { paths, json } => run_lint(&paths, json),
+        KernelCmd::Foundation {
+            networks,
+            lino,
+            json,
+            foundation,
+        } => run_foundation(&networks, &foundation, lino, json),
         KernelCmd::Conformance { suites, net } => run_conformance(&suites, &net),
         KernelCmd::Prove { goal, net, bounds } => {
             let mut req = match request("prove", &net) {
@@ -403,6 +576,64 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
                 println!("{} ({})", text(&r["verdict"]), text(&r["reason"]));
                 for line in lines(&r["trace"]) {
                     println!("  {line}");
+                }
+            });
+            if code == ExitCode::SUCCESS && response["verdict"] != "proven" && !net.json {
+                return ExitCode::from(2);
+            }
+            code
+        }
+        KernelCmd::Entails {
+            statement,
+            marked,
+            stated,
+            listed,
+            net,
+            bounds,
+        } => {
+            let mut req = match request("entails", &net) {
+                Ok(r) => r,
+                Err(e) => return fail(&e),
+            };
+            if let Some(statement) = statement {
+                req["statement"] = Value::String(statement);
+            }
+            if let Some(marked) = marked {
+                req["marked"] = Value::String(marked);
+            }
+            if stated {
+                req["stated"] = Value::Bool(true);
+            }
+            if let Some(listed) = listed {
+                req["listed"] = json!(listed);
+            }
+            with_bounds(&mut req, bounds);
+            let response = run_value(&req);
+            let code = finish(&response, net.json, |r| {
+                let Some(statements) = r["statements"].as_array() else {
+                    println!("{} ({})", text(&r["verdict"]), text(&r["reason"]));
+                    for line in lines(&r["trace"]) {
+                        println!("  {line}");
+                    }
+                    return;
+                };
+                println!(
+                    "{} ({} of {} proven)",
+                    text(&r["verdict"]),
+                    r["proven"],
+                    r["total"]
+                );
+                for s in statements {
+                    println!(
+                        "{}: {} ({})",
+                        text(&s["name"]),
+                        text(&s["verdict"]),
+                        text(&s["reason"])
+                    );
+                    println!("  {}", text(&s["statement"]));
+                    for line in lines(&s["trace"]) {
+                        println!("  {line}");
+                    }
                 }
             });
             if code == ExitCode::SUCCESS && response["verdict"] != "proven" && !net.json {

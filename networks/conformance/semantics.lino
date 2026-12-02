@@ -1,49 +1,53 @@
-case: operational-semantics-is-data
-  include: kernel.bootstrap
-  include: semantics.operational
-  expect: (is-a kernel.store kernel) true
-  expect: (is-a belnap.both belnap) true
-  expect: (is-a reason.resource-bound reason) true
-  expect: (contains (kernel.evaluate: output belnap)) true
-  expect: (contains (belnap.table: (for against) both)) true
-  expect: (contains (bounds.max-depth: default 16)) true
-  expect: (contains (reason.resource-bound: after stop.bound)) true
-  expect: (supertypes query.prove) query type
-  expect: (conforms (r: rule r) rule.marker) true
-  expect: (conforms (r: (p) (q)) rule.shape) true
-  expect: (conforms ($x: $x $x) variable) true
-  expect: (conforms (and p q) premise.conjunction) true
-  expect: (conforms (not p) premise.negative) true
-case: belnap-table-matches-the-evaluator
-  include: semantics.operational
-  given: sample
+case operational-semantics-is-data
+  include kernel.bootstrap
+  include semantics.operational
+  expect (is-a kernel.store kernel) true
+  expect (is-a belnap.both belnap) true
+  expect (is-a reason.resource-bound reason) true
+  expect (contains (kernel.evaluate: output belnap)) true
+  expect (contains (belnap.both: has support.against)) true
+  expect (contains (belnap.both: named evidence-both)) true
+  expect (contains (support.against: derives (not goal))) true
+  expect (contains (query.stated: ignores rule)) true
+  expect (contains (notation.conjunction: default notation.indented)) true
+  expect (contains (bounds.max-depth: default 16)) true
+  expect (contains (reason.resource-bound: after stop.bound)) true
+  expect (supertypes query.prove) query type
+  expect (conforms (r: rule r) rule.marker) true
+  expect (conforms (r: (p) (q)) rule.shape) true
+  expect (conforms ($x: $x $x) variable) true
+  expect (conforms (and p q) premise.conjunction) true
+  expect (conforms (not p) premise.negative) true
+case belnap-table-matches-the-evaluator
+  include semantics.operational
+  given sample
     p: true p
     (not (q: true q))
     r: true r
     (not (r: true r))
-  expect: (value (p: true p)) true
-  expect: (value (q: true q)) false
-  expect: (value (r: true r)) both
-  expect: (value (s: true s)) neither
-  expect: (reason (p: true p)) derived
-  expect: (reason (q: true q)) negation-derived
-  expect: (reason (r: true r)) both
-  expect: (reason (s: true s)) not-derivable-within-axioms
-  expect: (stop) fixed-point
-case: lists-nest-to-the-left
-  given: flat
+  expect (value (p: true p)) true
+  expect (value (q: true q)) false
+  expect (value (r: true r)) both
+  expect (value (s: true s)) neither
+  expect (reason (p: true p)) derived
+  expect (reason (q: true q)) negation-derived
+  expect (reason (r: true r)) both
+  expect (reason (s: true s)) not-derivable-within-axioms
+  expect (stop) fixed-point
+case lists-nest-to-the-left
+  given flat
     x: (a b c) x
     y: (f (g h)) y
-  given: nested
-    x: ((a b) c) x
+  given nested
+    x: (a b c) x
     y: (f (g h)) y
-  given: right
+  given right
     x: (a (b c)) x
     y: (f (g h)) y
-  expect: (same-shape flat nested) true
-  expect: (same-shape flat right) false
-  expect: (contains (nesting.left: (a b c) (a b c))) false
-case: nesting-example-is-reflexive
-  include: semantics.operational
-  expect: (contains (nesting.left: (a b c) (a b c))) true
-  expect: (contains (nesting.head: ((a b) c) a)) true
+  expect (same-shape flat nested) true
+  expect (same-shape flat right) false
+  expect (contains (nesting.left: (a b c) (a b c))) false
+case nesting-example-is-reflexive
+  include semantics.operational
+  expect (contains (nesting.left: (a b c) (a b c))) true
+  expect (contains (nesting.head: ((a b) c) a)) true

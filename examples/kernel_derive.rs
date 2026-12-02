@@ -7,7 +7,6 @@
 
 use std::path::Path;
 
-use meta_ontology::kernel::rules::Bounds;
 use meta_ontology::kernel::Network;
 
 fn main() {
@@ -26,7 +25,7 @@ fn main() {
             println!("  conclusion {c}");
         }
     }
-    let derivation = net.saturate(Bounds::default());
+    let derivation = net.saturate(net.bounds());
     println!(
         "stop: {:?} after {} rounds",
         derivation.stop, derivation.rounds

@@ -1,34 +1,36 @@
-case: rdfs-entailment-rules-are-data
-  include: theories.rdf
-  include: rules.typing
-  given: facts
+case rdfs-entailment-rules-are-data
+  include theories.rdf
+  include rules.typing
+  given facts
     Agent: rdf.type rdfs.Class
     Person: rdfs.subClassOf Agent
-    knows: rdfs.domain Person
-    knows: rdfs.range Person
+    knows:
+      and
+        rdfs.domain Person
+        rdfs.range Person
     alice: knows bob
-  expect: (prove (alice: rdf.type Person)) proven
-  expect: (prove (bob: rdf.type Agent)) proven
-  expect: (prove (knows: rdf.type rdf.Property)) proven
-  expect: (prove (Person: rdfs.subClassOf rdfs.Resource)) proven
-  expect: (prove (alice: rdf.type rdfs.Resource)) proven
-  expect: (prove (bob: knows alice)) unknown
-  expect: (reason (bob: knows alice)) not-derivable-within-axioms
-case: rdf-typing-is-the-reflexive-duplet
-  include: theories.rdf
-  include: rules.typing
-  given: facts
+  expect (prove (alice: rdf.type Person)) proven
+  expect (prove (bob: rdf.type Agent)) proven
+  expect (prove (knows: rdf.type rdf.Property)) proven
+  expect (prove (Person: rdfs.subClassOf rdfs.Resource)) proven
+  expect (prove (alice: rdf.type rdfs.Resource)) proven
+  expect (prove (bob: knows alice)) unknown
+  expect (reason (bob: knows alice)) not-derivable-within-axioms
+case rdf-typing-is-the-reflexive-duplet
+  include theories.rdf
+  include rules.typing
+  given facts
     Person: rdfs.subClassOf Agent
     alice: rdf.type Person
-  expect: (prove (alice: Person alice)) proven
-  expect: (prove (Person: Agent Person)) proven
-  expect: (prove (alice: Agent alice)) proven
-case: subproperty-chains-terminate-on-cycles
-  include: theories.rdf
-  given: facts
+  expect (prove (alice: Person alice)) proven
+  expect (prove (Person: Agent Person)) proven
+  expect (prove (alice: Agent alice)) proven
+case subproperty-chains-terminate-on-cycles
+  include theories.rdf
+  given facts
     p: rdfs.subPropertyOf q
     q: rdfs.subPropertyOf r
     r: rdfs.subPropertyOf p
     x: p y
-  expect: (prove (x: r y)) proven
-  expect: (prove (p: rdfs.subPropertyOf p)) proven
+  expect (prove (x: r y)) proven
+  expect (prove (p: rdfs.subPropertyOf p)) proven

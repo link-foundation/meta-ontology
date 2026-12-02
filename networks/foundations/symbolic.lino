@@ -1,0 +1,10 @@
+&: connective &
+|: connective |
+~: connective ~
+symbolic:
+  and
+    foundation symbolic
+    extends core
+    conjunction &
+    disjunction |
+    negation ~

@@ -1,41 +1,75 @@
 owl: context owl
-owl.Class: rdfs.Class owl.Class
-owl.Class: rdfs.subClassOf rdfs.Class
+owl.Class:
+  and
+    rdfs.Class owl.Class
+    rdfs.subClassOf rdfs.Class
 owl.Thing: owl.Class owl.Thing
-owl.Nothing: owl.Class owl.Nothing
-owl.Nothing: rdfs.subClassOf owl.Thing
+owl.Nothing:
+  and
+    owl.Class owl.Nothing
+    rdfs.subClassOf owl.Thing
 owl.Ontology: rdfs.Class owl.Ontology
 owl.NamedIndividual: owl.Class owl.NamedIndividual
-owl.Restriction: rdfs.Class owl.Restriction
-owl.Restriction: rdfs.subClassOf owl.Class
-owl.DataRange: rdfs.Class owl.DataRange
-owl.DataRange: rdfs.subClassOf rdfs.Datatype
-owl.ObjectProperty: rdfs.Class owl.ObjectProperty
-owl.ObjectProperty: rdfs.subClassOf rdf.Property
-owl.DatatypeProperty: rdfs.Class owl.DatatypeProperty
-owl.DatatypeProperty: rdfs.subClassOf rdf.Property
-owl.AnnotationProperty: rdfs.Class owl.AnnotationProperty
-owl.AnnotationProperty: rdfs.subClassOf rdf.Property
-owl.OntologyProperty: rdfs.Class owl.OntologyProperty
-owl.OntologyProperty: rdfs.subClassOf rdf.Property
-owl.FunctionalProperty: rdfs.Class owl.FunctionalProperty
-owl.FunctionalProperty: rdfs.subClassOf rdf.Property
-owl.InverseFunctionalProperty: rdfs.Class owl.InverseFunctionalProperty
-owl.InverseFunctionalProperty: rdfs.subClassOf owl.ObjectProperty
-owl.TransitiveProperty: rdfs.Class owl.TransitiveProperty
-owl.TransitiveProperty: rdfs.subClassOf owl.ObjectProperty
-owl.SymmetricProperty: rdfs.Class owl.SymmetricProperty
-owl.SymmetricProperty: rdfs.subClassOf owl.ObjectProperty
-owl.AsymmetricProperty: rdfs.Class owl.AsymmetricProperty
-owl.AsymmetricProperty: rdfs.subClassOf owl.ObjectProperty
-owl.ReflexiveProperty: rdfs.Class owl.ReflexiveProperty
-owl.ReflexiveProperty: rdfs.subClassOf owl.ObjectProperty
-owl.IrreflexiveProperty: rdfs.Class owl.IrreflexiveProperty
-owl.IrreflexiveProperty: rdfs.subClassOf owl.ObjectProperty
-owl.DeprecatedClass: rdfs.Class owl.DeprecatedClass
-owl.DeprecatedClass: rdfs.subClassOf rdfs.Class
-owl.DeprecatedProperty: rdfs.Class owl.DeprecatedProperty
-owl.DeprecatedProperty: rdfs.subClassOf rdf.Property
+owl.Restriction:
+  and
+    rdfs.Class owl.Restriction
+    rdfs.subClassOf owl.Class
+owl.DataRange:
+  and
+    rdfs.Class owl.DataRange
+    rdfs.subClassOf rdfs.Datatype
+owl.ObjectProperty:
+  and
+    rdfs.Class owl.ObjectProperty
+    rdfs.subClassOf rdf.Property
+owl.DatatypeProperty:
+  and
+    rdfs.Class owl.DatatypeProperty
+    rdfs.subClassOf rdf.Property
+owl.AnnotationProperty:
+  and
+    rdfs.Class owl.AnnotationProperty
+    rdfs.subClassOf rdf.Property
+owl.OntologyProperty:
+  and
+    rdfs.Class owl.OntologyProperty
+    rdfs.subClassOf rdf.Property
+owl.FunctionalProperty:
+  and
+    rdfs.Class owl.FunctionalProperty
+    rdfs.subClassOf rdf.Property
+owl.InverseFunctionalProperty:
+  and
+    rdfs.Class owl.InverseFunctionalProperty
+    rdfs.subClassOf owl.ObjectProperty
+owl.TransitiveProperty:
+  and
+    rdfs.Class owl.TransitiveProperty
+    rdfs.subClassOf owl.ObjectProperty
+owl.SymmetricProperty:
+  and
+    rdfs.Class owl.SymmetricProperty
+    rdfs.subClassOf owl.ObjectProperty
+owl.AsymmetricProperty:
+  and
+    rdfs.Class owl.AsymmetricProperty
+    rdfs.subClassOf owl.ObjectProperty
+owl.ReflexiveProperty:
+  and
+    rdfs.Class owl.ReflexiveProperty
+    rdfs.subClassOf owl.ObjectProperty
+owl.IrreflexiveProperty:
+  and
+    rdfs.Class owl.IrreflexiveProperty
+    rdfs.subClassOf owl.ObjectProperty
+owl.DeprecatedClass:
+  and
+    rdfs.Class owl.DeprecatedClass
+    rdfs.subClassOf rdfs.Class
+owl.DeprecatedProperty:
+  and
+    rdfs.Class owl.DeprecatedProperty
+    rdfs.subClassOf rdf.Property
 owl.AllDisjointClasses: rdfs.Class owl.AllDisjointClasses
 owl.AllDisjointProperties: rdfs.Class owl.AllDisjointProperties
 owl.AllDifferent: rdfs.Class owl.AllDifferent
@@ -95,137 +129,271 @@ owl.priorVersion: owl.OntologyProperty owl.priorVersion
 owl.backwardCompatibleWith: owl.OntologyProperty owl.backwardCompatibleWith
 owl.incompatibleWith: owl.OntologyProperty owl.incompatibleWith
 owl.deprecated: owl.AnnotationProperty owl.deprecated
-owl.rl.eq-ref: rule owl.rl.eq-ref
-owl.rl.eq-ref: ($s: $p $o) (and ($s: owl.sameAs $s) ($o: owl.sameAs $o))
-owl.rl.eq-sym: rule owl.rl.eq-sym
-owl.rl.eq-sym: ($x: owl.sameAs $y) ($y: owl.sameAs $x)
-owl.rl.eq-trans: rule owl.rl.eq-trans
-owl.rl.eq-trans: (and ($x: owl.sameAs $y) ($y: owl.sameAs $z)) ($x: owl.sameAs $z)
-owl.rl.eq-rep-s: rule owl.rl.eq-rep-s
-owl.rl.eq-rep-s: (and ($s: owl.sameAs $t) ($s: $p $o)) ($t: $p $o)
-owl.rl.eq-rep-p: rule owl.rl.eq-rep-p
-owl.rl.eq-rep-p: (and ($p: owl.sameAs $q) ($s: $p $o)) ($s: $q $o)
-owl.rl.eq-rep-o: rule owl.rl.eq-rep-o
-owl.rl.eq-rep-o: (and ($o: owl.sameAs $u) ($s: $p $o)) ($s: $p $u)
-owl.rl.eq-diff1: rule owl.rl.eq-diff1
-owl.rl.eq-diff1: (and ($x: owl.sameAs $y) ($x: owl.differentFrom $y)) (not ($x: owl.sameAs $y))
-owl.rl.prp-dom: rule owl.rl.prp-dom
-owl.rl.prp-dom: (and ($p: rdfs.domain $c) ($x: $p $y)) ($x: rdf.type $c)
-owl.rl.prp-rng: rule owl.rl.prp-rng
-owl.rl.prp-rng: (and ($p: rdfs.range $c) ($x: $p $y)) ($y: rdf.type $c)
-owl.rl.prp-fp: rule owl.rl.prp-fp
-owl.rl.prp-fp: (and ($p: rdf.type owl.FunctionalProperty) ($x: $p $y1) ($x: $p $y2)) ($y1: owl.sameAs $y2)
-owl.rl.prp-ifp: rule owl.rl.prp-ifp
-owl.rl.prp-ifp: (and ($p: rdf.type owl.InverseFunctionalProperty) ($x1: $p $y) ($x2: $p $y)) ($x1: owl.sameAs $x2)
-owl.rl.prp-irp: rule owl.rl.prp-irp
-owl.rl.prp-irp: (and ($p: rdf.type owl.IrreflexiveProperty) ($x: $p $x)) (not ($x: $p $x))
-owl.rl.prp-symp: rule owl.rl.prp-symp
-owl.rl.prp-symp: (and ($p: rdf.type owl.SymmetricProperty) ($x: $p $y)) ($y: $p $x)
-owl.rl.prp-asyp: rule owl.rl.prp-asyp
-owl.rl.prp-asyp: (and ($p: rdf.type owl.AsymmetricProperty) ($x: $p $y) ($y: $p $x)) (not ($y: $p $x))
-owl.rl.prp-trp: rule owl.rl.prp-trp
-owl.rl.prp-trp: (and ($p: rdf.type owl.TransitiveProperty) ($x: $p $y) ($y: $p $z)) ($x: $p $z)
-owl.rl.prp-spo1: rule owl.rl.prp-spo1
-owl.rl.prp-spo1: (and ($p1: rdfs.subPropertyOf $p2) ($x: $p1 $y)) ($x: $p2 $y)
-owl.rl.chain-last: rule owl.rl.chain-last
-owl.rl.chain-last: (and ($l: rdf.first $p) ($l: rdf.rest rdf.nil) ($x: $p $y)) (chain $x $l $y)
-owl.rl.chain-step: rule owl.rl.chain-step
-owl.rl.chain-step: (and ($l: rdf.first $p) ($l: rdf.rest $r) ($x: $p $z) (chain $z $r $y)) (chain $x $l $y)
-owl.rl.prp-spo2: rule owl.rl.prp-spo2
-owl.rl.prp-spo2: (and ($p: owl.propertyChainAxiom $l) (chain $x $l $y)) ($x: $p $y)
-owl.rl.prp-eqp1: rule owl.rl.prp-eqp1
-owl.rl.prp-eqp1: (and ($p1: owl.equivalentProperty $p2) ($x: $p1 $y)) ($x: $p2 $y)
-owl.rl.prp-eqp2: rule owl.rl.prp-eqp2
-owl.rl.prp-eqp2: (and ($p1: owl.equivalentProperty $p2) ($x: $p2 $y)) ($x: $p1 $y)
-owl.rl.prp-pdw: rule owl.rl.prp-pdw
-owl.rl.prp-pdw: (and ($p1: owl.propertyDisjointWith $p2) ($x: $p1 $y) ($x: $p2 $y)) (and (not ($x: $p1 $y)) (not ($x: $p2 $y)))
-owl.rl.prp-inv1: rule owl.rl.prp-inv1
-owl.rl.prp-inv1: (and ($p1: owl.inverseOf $p2) ($x: $p1 $y)) ($y: $p2 $x)
-owl.rl.prp-inv2: rule owl.rl.prp-inv2
-owl.rl.prp-inv2: (and ($p1: owl.inverseOf $p2) ($x: $p2 $y)) ($y: $p1 $x)
-owl.rl.prp-npa1: rule owl.rl.prp-npa1
-owl.rl.prp-npa1: (and ($a: owl.sourceIndividual $x) ($a: owl.assertionProperty $p) ($a: owl.targetIndividual $y) ($x: $p $y)) (not ($x: $p $y))
-owl.rl.prp-npa2: rule owl.rl.prp-npa2
-owl.rl.prp-npa2: (and ($a: owl.sourceIndividual $x) ($a: owl.assertionProperty $p) ($a: owl.targetValue $y) ($x: $p $y)) (not ($x: $p $y))
-owl.rl.cls-thing: rule owl.rl.cls-thing
-owl.rl.cls-thing: ($x: rdf.type owl.Class) ($x: rdfs.subClassOf owl.Thing)
-owl.rl.cls-nothing2: rule owl.rl.cls-nothing2
-owl.rl.cls-nothing2: ($x: rdf.type owl.Nothing) (not ($x: rdf.type owl.Nothing))
-owl.rl.cls-int1-last: rule owl.rl.cls-int1-last
-owl.rl.cls-int1-last: (and ($l: rdf.first $c) ($l: rdf.rest rdf.nil) ($x: rdf.type $c)) (all-types $x $l)
-owl.rl.cls-int1-step: rule owl.rl.cls-int1-step
-owl.rl.cls-int1-step: (and ($l: rdf.first $c) ($l: rdf.rest $r) ($x: rdf.type $c) (all-types $x $r)) (all-types $x $l)
-owl.rl.cls-int1: rule owl.rl.cls-int1
-owl.rl.cls-int1: (and ($c: owl.intersectionOf $l) (all-types $x $l)) ($x: rdf.type $c)
-owl.rl.cls-int2: rule owl.rl.cls-int2
-owl.rl.cls-int2: (and ($c: owl.intersectionOf $l) (member $l $ci) ($x: rdf.type $c)) ($x: rdf.type $ci)
-owl.rl.cls-uni: rule owl.rl.cls-uni
-owl.rl.cls-uni: (and ($c: owl.unionOf $l) (member $l $ci) ($x: rdf.type $ci)) ($x: rdf.type $c)
-owl.rl.cls-com: rule owl.rl.cls-com
-owl.rl.cls-com: (and ($c1: owl.complementOf $c2) ($x: rdf.type $c1) ($x: rdf.type $c2)) (and (not ($x: rdf.type $c1)) (not ($x: rdf.type $c2)))
-owl.rl.cls-svf1: rule owl.rl.cls-svf1
-owl.rl.cls-svf1: (and ($x: owl.someValuesFrom $y) ($x: owl.onProperty $p) ($u: $p $v) ($v: rdf.type $y)) ($u: rdf.type $x)
-owl.rl.cls-svf2: rule owl.rl.cls-svf2
-owl.rl.cls-svf2: (and ($x: owl.someValuesFrom owl.Thing) ($x: owl.onProperty $p) ($u: $p $v)) ($u: rdf.type $x)
-owl.rl.cls-avf: rule owl.rl.cls-avf
-owl.rl.cls-avf: (and ($x: owl.allValuesFrom $y) ($x: owl.onProperty $p) ($u: rdf.type $x) ($u: $p $v)) ($v: rdf.type $y)
-owl.rl.cls-hv1: rule owl.rl.cls-hv1
-owl.rl.cls-hv1: (and ($x: owl.hasValue $y) ($x: owl.onProperty $p) ($u: rdf.type $x)) ($u: $p $y)
-owl.rl.cls-hv2: rule owl.rl.cls-hv2
-owl.rl.cls-hv2: (and ($x: owl.hasValue $y) ($x: owl.onProperty $p) ($u: $p $y)) ($u: rdf.type $x)
-owl.rl.cls-maxc1: rule owl.rl.cls-maxc1
-owl.rl.cls-maxc1: (and ($x: owl.maxCardinality 0) ($x: owl.onProperty $p) ($u: rdf.type $x) ($u: $p $y)) (not ($u: $p $y))
-owl.rl.cls-maxc2: rule owl.rl.cls-maxc2
-owl.rl.cls-maxc2: (and ($x: owl.maxCardinality 1) ($x: owl.onProperty $p) ($u: rdf.type $x) ($u: $p $y1) ($u: $p $y2)) ($y1: owl.sameAs $y2)
-owl.rl.cls-maxqc3: rule owl.rl.cls-maxqc3
-owl.rl.cls-maxqc3: (and ($x: owl.maxQualifiedCardinality 1) ($x: owl.onProperty $p) ($x: owl.onClass $c) ($u: rdf.type $x) ($u: $p $y1) ($y1: rdf.type $c) ($u: $p $y2) ($y2: rdf.type $c)) ($y1: owl.sameAs $y2)
-owl.rl.cls-oo: rule owl.rl.cls-oo
-owl.rl.cls-oo: (and ($c: owl.oneOf $l) (member $l $y)) ($y: rdf.type $c)
-owl.rl.cax-sco: rule owl.rl.cax-sco
-owl.rl.cax-sco: (and ($c1: rdfs.subClassOf $c2) ($x: rdf.type $c1)) ($x: rdf.type $c2)
-owl.rl.cax-eqc1: rule owl.rl.cax-eqc1
-owl.rl.cax-eqc1: (and ($c1: owl.equivalentClass $c2) ($x: rdf.type $c1)) ($x: rdf.type $c2)
-owl.rl.cax-eqc2: rule owl.rl.cax-eqc2
-owl.rl.cax-eqc2: (and ($c1: owl.equivalentClass $c2) ($x: rdf.type $c2)) ($x: rdf.type $c1)
-owl.rl.cax-dw: rule owl.rl.cax-dw
-owl.rl.cax-dw: (and ($c1: owl.disjointWith $c2) ($x: rdf.type $c1) ($x: rdf.type $c2)) (and (not ($x: rdf.type $c1)) (not ($x: rdf.type $c2)))
-owl.rl.scm-cls: rule owl.rl.scm-cls
-owl.rl.scm-cls: ($c: rdf.type owl.Class) (and ($c: rdfs.subClassOf $c) ($c: owl.equivalentClass $c) ($c: rdfs.subClassOf owl.Thing) (owl.Nothing: rdfs.subClassOf $c))
-owl.rl.scm-sco: rule owl.rl.scm-sco
-owl.rl.scm-sco: (and ($c1: rdfs.subClassOf $c2) ($c2: rdfs.subClassOf $c3)) ($c1: rdfs.subClassOf $c3)
-owl.rl.scm-eqc1: rule owl.rl.scm-eqc1
-owl.rl.scm-eqc1: ($c1: owl.equivalentClass $c2) (and ($c1: rdfs.subClassOf $c2) ($c2: rdfs.subClassOf $c1))
-owl.rl.scm-eqc2: rule owl.rl.scm-eqc2
-owl.rl.scm-eqc2: (and ($c1: rdfs.subClassOf $c2) ($c2: rdfs.subClassOf $c1)) ($c1: owl.equivalentClass $c2)
-owl.rl.scm-op: rule owl.rl.scm-op
-owl.rl.scm-op: ($p: rdf.type owl.ObjectProperty) (and ($p: rdfs.subPropertyOf $p) ($p: owl.equivalentProperty $p))
-owl.rl.scm-dp: rule owl.rl.scm-dp
-owl.rl.scm-dp: ($p: rdf.type owl.DatatypeProperty) (and ($p: rdfs.subPropertyOf $p) ($p: owl.equivalentProperty $p))
-owl.rl.scm-spo: rule owl.rl.scm-spo
-owl.rl.scm-spo: (and ($p1: rdfs.subPropertyOf $p2) ($p2: rdfs.subPropertyOf $p3)) ($p1: rdfs.subPropertyOf $p3)
-owl.rl.scm-eqp1: rule owl.rl.scm-eqp1
-owl.rl.scm-eqp1: ($p1: owl.equivalentProperty $p2) (and ($p1: rdfs.subPropertyOf $p2) ($p2: rdfs.subPropertyOf $p1))
-owl.rl.scm-eqp2: rule owl.rl.scm-eqp2
-owl.rl.scm-eqp2: (and ($p1: rdfs.subPropertyOf $p2) ($p2: rdfs.subPropertyOf $p1)) ($p1: owl.equivalentProperty $p2)
-owl.rl.scm-dom1: rule owl.rl.scm-dom1
-owl.rl.scm-dom1: (and ($p: rdfs.domain $c1) ($c1: rdfs.subClassOf $c2)) ($p: rdfs.domain $c2)
-owl.rl.scm-dom2: rule owl.rl.scm-dom2
-owl.rl.scm-dom2: (and ($p2: rdfs.domain $c) ($p1: rdfs.subPropertyOf $p2)) ($p1: rdfs.domain $c)
-owl.rl.scm-rng1: rule owl.rl.scm-rng1
-owl.rl.scm-rng1: (and ($p: rdfs.range $c1) ($c1: rdfs.subClassOf $c2)) ($p: rdfs.range $c2)
-owl.rl.scm-rng2: rule owl.rl.scm-rng2
-owl.rl.scm-rng2: (and ($p2: rdfs.range $c) ($p1: rdfs.subPropertyOf $p2)) ($p1: rdfs.range $c)
-owl.rl.scm-hv: rule owl.rl.scm-hv
-owl.rl.scm-hv: (and ($c1: owl.hasValue $i) ($c1: owl.onProperty $p1) ($c2: owl.hasValue $i) ($c2: owl.onProperty $p2) ($p1: rdfs.subPropertyOf $p2)) ($c1: rdfs.subClassOf $c2)
-owl.rl.scm-svf1: rule owl.rl.scm-svf1
-owl.rl.scm-svf1: (and ($c1: owl.someValuesFrom $y1) ($c1: owl.onProperty $p) ($c2: owl.someValuesFrom $y2) ($c2: owl.onProperty $p) ($y1: rdfs.subClassOf $y2)) ($c1: rdfs.subClassOf $c2)
-owl.rl.scm-svf2: rule owl.rl.scm-svf2
-owl.rl.scm-svf2: (and ($c1: owl.someValuesFrom $y) ($c1: owl.onProperty $p1) ($c2: owl.someValuesFrom $y) ($c2: owl.onProperty $p2) ($p1: rdfs.subPropertyOf $p2)) ($c1: rdfs.subClassOf $c2)
-owl.rl.scm-avf1: rule owl.rl.scm-avf1
-owl.rl.scm-avf1: (and ($c1: owl.allValuesFrom $y1) ($c1: owl.onProperty $p) ($c2: owl.allValuesFrom $y2) ($c2: owl.onProperty $p) ($y1: rdfs.subClassOf $y2)) ($c1: rdfs.subClassOf $c2)
-owl.rl.scm-avf2: rule owl.rl.scm-avf2
-owl.rl.scm-avf2: (and ($c1: owl.allValuesFrom $y) ($c1: owl.onProperty $p1) ($c2: owl.allValuesFrom $y) ($c2: owl.onProperty $p2) ($p1: rdfs.subPropertyOf $p2)) ($c2: rdfs.subClassOf $c1)
-owl.rl.scm-int: rule owl.rl.scm-int
-owl.rl.scm-int: (and ($c: owl.intersectionOf $l) (member $l $ci)) ($c: rdfs.subClassOf $ci)
-owl.rl.scm-uni: rule owl.rl.scm-uni
-owl.rl.scm-uni: (and ($c: owl.unionOf $l) (member $l $ci)) ($ci: rdfs.subClassOf $c)
+owl.rl.eq-ref:
+  and
+    rule owl.rl.eq-ref
+    ($s: $p $o) (and ($s: owl.sameAs $s) ($o: owl.sameAs $o))
+owl.rl.eq-sym:
+  and
+    rule owl.rl.eq-sym
+    ($x: owl.sameAs $y) ($y: owl.sameAs $x)
+owl.rl.eq-trans:
+  and
+    rule owl.rl.eq-trans
+    (and ($x: owl.sameAs $y) ($y: owl.sameAs $z)) ($x: owl.sameAs $z)
+owl.rl.eq-rep-s:
+  and
+    rule owl.rl.eq-rep-s
+    (and ($s: owl.sameAs $t) ($s: $p $o)) ($t: $p $o)
+owl.rl.eq-rep-p:
+  and
+    rule owl.rl.eq-rep-p
+    (and ($p: owl.sameAs $q) ($s: $p $o)) ($s: $q $o)
+owl.rl.eq-rep-o:
+  and
+    rule owl.rl.eq-rep-o
+    (and ($o: owl.sameAs $u) ($s: $p $o)) ($s: $p $u)
+owl.rl.eq-diff1:
+  and
+    rule owl.rl.eq-diff1
+    (and ($x: owl.sameAs $y) ($x: owl.differentFrom $y)) (not ($x: owl.sameAs $y))
+owl.rl.prp-dom:
+  and
+    rule owl.rl.prp-dom
+    (and ($p: rdfs.domain $c) ($x: $p $y)) ($x: rdf.type $c)
+owl.rl.prp-rng:
+  and
+    rule owl.rl.prp-rng
+    (and ($p: rdfs.range $c) ($x: $p $y)) ($y: rdf.type $c)
+owl.rl.prp-fp:
+  and
+    rule owl.rl.prp-fp
+    (and ($p: rdf.type owl.FunctionalProperty) ($x: $p $y1) ($x: $p $y2)) ($y1: owl.sameAs $y2)
+owl.rl.prp-ifp:
+  and
+    rule owl.rl.prp-ifp
+    (and ($p: rdf.type owl.InverseFunctionalProperty) ($x1: $p $y) ($x2: $p $y)) ($x1: owl.sameAs $x2)
+owl.rl.prp-irp:
+  and
+    rule owl.rl.prp-irp
+    (and ($p: rdf.type owl.IrreflexiveProperty) ($x: $p $x)) (not ($x: $p $x))
+owl.rl.prp-symp:
+  and
+    rule owl.rl.prp-symp
+    (and ($p: rdf.type owl.SymmetricProperty) ($x: $p $y)) ($y: $p $x)
+owl.rl.prp-asyp:
+  and
+    rule owl.rl.prp-asyp
+    (and ($p: rdf.type owl.AsymmetricProperty) ($x: $p $y) ($y: $p $x)) (not ($y: $p $x))
+owl.rl.prp-trp:
+  and
+    rule owl.rl.prp-trp
+    (and ($p: rdf.type owl.TransitiveProperty) ($x: $p $y) ($y: $p $z)) ($x: $p $z)
+owl.rl.prp-spo1:
+  and
+    rule owl.rl.prp-spo1
+    (and ($p1: rdfs.subPropertyOf $p2) ($x: $p1 $y)) ($x: $p2 $y)
+owl.rl.chain-last:
+  and
+    rule owl.rl.chain-last
+    (and ($l: rdf.first $p) ($l: rdf.rest rdf.nil) ($x: $p $y)) (chain $x $l $y)
+owl.rl.chain-step:
+  and
+    rule owl.rl.chain-step
+    (and ($l: rdf.first $p) ($l: rdf.rest $r) ($x: $p $z) (chain $z $r $y)) (chain $x $l $y)
+owl.rl.prp-spo2:
+  and
+    rule owl.rl.prp-spo2
+    (and ($p: owl.propertyChainAxiom $l) (chain $x $l $y)) ($x: $p $y)
+owl.rl.prp-eqp1:
+  and
+    rule owl.rl.prp-eqp1
+    (and ($p1: owl.equivalentProperty $p2) ($x: $p1 $y)) ($x: $p2 $y)
+owl.rl.prp-eqp2:
+  and
+    rule owl.rl.prp-eqp2
+    (and ($p1: owl.equivalentProperty $p2) ($x: $p2 $y)) ($x: $p1 $y)
+owl.rl.prp-pdw:
+  and
+    rule owl.rl.prp-pdw
+    (and ($p1: owl.propertyDisjointWith $p2) ($x: $p1 $y) ($x: $p2 $y)) (and (not ($x: $p1 $y)) (not ($x: $p2 $y)))
+owl.rl.prp-inv1:
+  and
+    rule owl.rl.prp-inv1
+    (and ($p1: owl.inverseOf $p2) ($x: $p1 $y)) ($y: $p2 $x)
+owl.rl.prp-inv2:
+  and
+    rule owl.rl.prp-inv2
+    (and ($p1: owl.inverseOf $p2) ($x: $p2 $y)) ($y: $p1 $x)
+owl.rl.prp-npa1:
+  and
+    rule owl.rl.prp-npa1
+    (and ($a: owl.sourceIndividual $x) ($a: owl.assertionProperty $p) ($a: owl.targetIndividual $y) ($x: $p $y)) (not ($x: $p $y))
+owl.rl.prp-npa2:
+  and
+    rule owl.rl.prp-npa2
+    (and ($a: owl.sourceIndividual $x) ($a: owl.assertionProperty $p) ($a: owl.targetValue $y) ($x: $p $y)) (not ($x: $p $y))
+owl.rl.cls-thing:
+  and
+    rule owl.rl.cls-thing
+    ($x: rdf.type owl.Class) ($x: rdfs.subClassOf owl.Thing)
+owl.rl.cls-nothing2:
+  and
+    rule owl.rl.cls-nothing2
+    ($x: rdf.type owl.Nothing) (not ($x: rdf.type owl.Nothing))
+owl.rl.cls-int1-last:
+  and
+    rule owl.rl.cls-int1-last
+    (and ($l: rdf.first $c) ($l: rdf.rest rdf.nil) ($x: rdf.type $c)) (all-types $x $l)
+owl.rl.cls-int1-step:
+  and
+    rule owl.rl.cls-int1-step
+    (and ($l: rdf.first $c) ($l: rdf.rest $r) ($x: rdf.type $c) (all-types $x $r)) (all-types $x $l)
+owl.rl.cls-int1:
+  and
+    rule owl.rl.cls-int1
+    (and ($c: owl.intersectionOf $l) (all-types $x $l)) ($x: rdf.type $c)
+owl.rl.cls-int2:
+  and
+    rule owl.rl.cls-int2
+    (and ($c: owl.intersectionOf $l) (member $l $ci) ($x: rdf.type $c)) ($x: rdf.type $ci)
+owl.rl.cls-uni:
+  and
+    rule owl.rl.cls-uni
+    (and ($c: owl.unionOf $l) (member $l $ci) ($x: rdf.type $ci)) ($x: rdf.type $c)
+owl.rl.cls-com:
+  and
+    rule owl.rl.cls-com
+    (and ($c1: owl.complementOf $c2) ($x: rdf.type $c1) ($x: rdf.type $c2)) (and (not ($x: rdf.type $c1)) (not ($x: rdf.type $c2)))
+owl.rl.cls-svf1:
+  and
+    rule owl.rl.cls-svf1
+    (and ($x: owl.someValuesFrom $y) ($x: owl.onProperty $p) ($u: $p $v) ($v: rdf.type $y)) ($u: rdf.type $x)
+owl.rl.cls-svf2:
+  and
+    rule owl.rl.cls-svf2
+    (and ($x: owl.someValuesFrom owl.Thing) ($x: owl.onProperty $p) ($u: $p $v)) ($u: rdf.type $x)
+owl.rl.cls-avf:
+  and
+    rule owl.rl.cls-avf
+    (and ($x: owl.allValuesFrom $y) ($x: owl.onProperty $p) ($u: rdf.type $x) ($u: $p $v)) ($v: rdf.type $y)
+owl.rl.cls-hv1:
+  and
+    rule owl.rl.cls-hv1
+    (and ($x: owl.hasValue $y) ($x: owl.onProperty $p) ($u: rdf.type $x)) ($u: $p $y)
+owl.rl.cls-hv2:
+  and
+    rule owl.rl.cls-hv2
+    (and ($x: owl.hasValue $y) ($x: owl.onProperty $p) ($u: $p $y)) ($u: rdf.type $x)
+owl.rl.cls-maxc1:
+  and
+    rule owl.rl.cls-maxc1
+    (and ($x: owl.maxCardinality 0) ($x: owl.onProperty $p) ($u: rdf.type $x) ($u: $p $y)) (not ($u: $p $y))
+owl.rl.cls-maxc2:
+  and
+    rule owl.rl.cls-maxc2
+    (and ($x: owl.maxCardinality 1) ($x: owl.onProperty $p) ($u: rdf.type $x) ($u: $p $y1) ($u: $p $y2)) ($y1: owl.sameAs $y2)
+owl.rl.cls-maxqc3:
+  and
+    rule owl.rl.cls-maxqc3
+    (and ($x: owl.maxQualifiedCardinality 1) ($x: owl.onProperty $p) ($x: owl.onClass $c) ($u: rdf.type $x) ($u: $p $y1) ($y1: rdf.type $c) ($u: $p $y2) ($y2: rdf.type $c)) ($y1: owl.sameAs $y2)
+owl.rl.cls-oo:
+  and
+    rule owl.rl.cls-oo
+    (and ($c: owl.oneOf $l) (member $l $y)) ($y: rdf.type $c)
+owl.rl.cax-sco:
+  and
+    rule owl.rl.cax-sco
+    (and ($c1: rdfs.subClassOf $c2) ($x: rdf.type $c1)) ($x: rdf.type $c2)
+owl.rl.cax-eqc1:
+  and
+    rule owl.rl.cax-eqc1
+    (and ($c1: owl.equivalentClass $c2) ($x: rdf.type $c1)) ($x: rdf.type $c2)
+owl.rl.cax-eqc2:
+  and
+    rule owl.rl.cax-eqc2
+    (and ($c1: owl.equivalentClass $c2) ($x: rdf.type $c2)) ($x: rdf.type $c1)
+owl.rl.cax-dw:
+  and
+    rule owl.rl.cax-dw
+    (and ($c1: owl.disjointWith $c2) ($x: rdf.type $c1) ($x: rdf.type $c2)) (and (not ($x: rdf.type $c1)) (not ($x: rdf.type $c2)))
+owl.rl.scm-cls:
+  and
+    rule owl.rl.scm-cls
+    ($c: rdf.type owl.Class) (and ($c: rdfs.subClassOf $c) ($c: owl.equivalentClass $c) ($c: rdfs.subClassOf owl.Thing) (owl.Nothing: rdfs.subClassOf $c))
+owl.rl.scm-sco:
+  and
+    rule owl.rl.scm-sco
+    (and ($c1: rdfs.subClassOf $c2) ($c2: rdfs.subClassOf $c3)) ($c1: rdfs.subClassOf $c3)
+owl.rl.scm-eqc1:
+  and
+    rule owl.rl.scm-eqc1
+    ($c1: owl.equivalentClass $c2) (and ($c1: rdfs.subClassOf $c2) ($c2: rdfs.subClassOf $c1))
+owl.rl.scm-eqc2:
+  and
+    rule owl.rl.scm-eqc2
+    (and ($c1: rdfs.subClassOf $c2) ($c2: rdfs.subClassOf $c1)) ($c1: owl.equivalentClass $c2)
+owl.rl.scm-op:
+  and
+    rule owl.rl.scm-op
+    ($p: rdf.type owl.ObjectProperty) (and ($p: rdfs.subPropertyOf $p) ($p: owl.equivalentProperty $p))
+owl.rl.scm-dp:
+  and
+    rule owl.rl.scm-dp
+    ($p: rdf.type owl.DatatypeProperty) (and ($p: rdfs.subPropertyOf $p) ($p: owl.equivalentProperty $p))
+owl.rl.scm-spo:
+  and
+    rule owl.rl.scm-spo
+    (and ($p1: rdfs.subPropertyOf $p2) ($p2: rdfs.subPropertyOf $p3)) ($p1: rdfs.subPropertyOf $p3)
+owl.rl.scm-eqp1:
+  and
+    rule owl.rl.scm-eqp1
+    ($p1: owl.equivalentProperty $p2) (and ($p1: rdfs.subPropertyOf $p2) ($p2: rdfs.subPropertyOf $p1))
+owl.rl.scm-eqp2:
+  and
+    rule owl.rl.scm-eqp2
+    (and ($p1: rdfs.subPropertyOf $p2) ($p2: rdfs.subPropertyOf $p1)) ($p1: owl.equivalentProperty $p2)
+owl.rl.scm-dom1:
+  and
+    rule owl.rl.scm-dom1
+    (and ($p: rdfs.domain $c1) ($c1: rdfs.subClassOf $c2)) ($p: rdfs.domain $c2)
+owl.rl.scm-dom2:
+  and
+    rule owl.rl.scm-dom2
+    (and ($p2: rdfs.domain $c) ($p1: rdfs.subPropertyOf $p2)) ($p1: rdfs.domain $c)
+owl.rl.scm-rng1:
+  and
+    rule owl.rl.scm-rng1
+    (and ($p: rdfs.range $c1) ($c1: rdfs.subClassOf $c2)) ($p: rdfs.range $c2)
+owl.rl.scm-rng2:
+  and
+    rule owl.rl.scm-rng2
+    (and ($p2: rdfs.range $c) ($p1: rdfs.subPropertyOf $p2)) ($p1: rdfs.range $c)
+owl.rl.scm-hv:
+  and
+    rule owl.rl.scm-hv
+    (and ($c1: owl.hasValue $i) ($c1: owl.onProperty $p1) ($c2: owl.hasValue $i) ($c2: owl.onProperty $p2) ($p1: rdfs.subPropertyOf $p2)) ($c1: rdfs.subClassOf $c2)
+owl.rl.scm-svf1:
+  and
+    rule owl.rl.scm-svf1
+    (and ($c1: owl.someValuesFrom $y1) ($c1: owl.onProperty $p) ($c2: owl.someValuesFrom $y2) ($c2: owl.onProperty $p) ($y1: rdfs.subClassOf $y2)) ($c1: rdfs.subClassOf $c2)
+owl.rl.scm-svf2:
+  and
+    rule owl.rl.scm-svf2
+    (and ($c1: owl.someValuesFrom $y) ($c1: owl.onProperty $p1) ($c2: owl.someValuesFrom $y) ($c2: owl.onProperty $p2) ($p1: rdfs.subPropertyOf $p2)) ($c1: rdfs.subClassOf $c2)
+owl.rl.scm-avf1:
+  and
+    rule owl.rl.scm-avf1
+    (and ($c1: owl.allValuesFrom $y1) ($c1: owl.onProperty $p) ($c2: owl.allValuesFrom $y2) ($c2: owl.onProperty $p) ($y1: rdfs.subClassOf $y2)) ($c1: rdfs.subClassOf $c2)
+owl.rl.scm-avf2:
+  and
+    rule owl.rl.scm-avf2
+    (and ($c1: owl.allValuesFrom $y) ($c1: owl.onProperty $p1) ($c2: owl.allValuesFrom $y) ($c2: owl.onProperty $p2) ($p1: rdfs.subPropertyOf $p2)) ($c2: rdfs.subClassOf $c1)
+owl.rl.scm-int:
+  and
+    rule owl.rl.scm-int
+    (and ($c: owl.intersectionOf $l) (member $l $ci)) ($c: rdfs.subClassOf $ci)
+owl.rl.scm-uni:
+  and
+    rule owl.rl.scm-uni
+    (and ($c: owl.unionOf $l) (member $l $ci)) ($ci: rdfs.subClassOf $c)

@@ -1,6 +1,10 @@
 lists: context lists
 rdf.nil: rdf.List rdf.nil
-member: rule member
-member: ($l: rdf.first $x) (member $l $x)
-member-rest: rule member-rest
-member-rest: (and ($l: rdf.rest $r) (member $r $x)) (member $l $x)
+member:
+  and
+    rule member
+    ($l: rdf.first $x) (member $l $x)
+member-rest:
+  and
+    rule member-rest
+    (and ($l: rdf.rest $r) (member $r $x)) (member $l $x)

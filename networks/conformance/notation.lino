@@ -1,0 +1,183 @@
+case every-spelling-of-and-reads-as-the-same-links
+  given block
+    owl.DataRange:
+      and
+        rdfs.Class owl.DataRange
+        rdfs.subClassOf rdfs.Datatype
+  given duplet
+    owl.DataRange: and ((rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype))
+  given prefix
+    owl.DataRange: and (rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype)
+  given triplet
+    owl.DataRange: (rdfs.Class owl.DataRange) and (rdfs.subClassOf rdfs.Datatype)
+  expect (count block) 2
+  expect (count triplet) 2
+  expect (same-shape block duplet named) true
+  expect (same-shape block prefix named) true
+  expect (same-shape block triplet named) true
+  expect (contains (owl.DataRange: rdfs.Class owl.DataRange)) true
+  expect (contains (owl.DataRange: rdfs.subClassOf rdfs.Datatype)) true
+  expect (is-a owl.DataRange rdfs.Class) true
+  expect (reads-as 'owl.DataRange: rdfs.Class owl.DataRange
+owl.DataRange: rdfs.subClassOf rdfs.Datatype' block) true
+  expect (redefinitions 'owl.DataRange: rdfs.Class owl.DataRange
+owl.DataRange: rdfs.subClassOf rdfs.Datatype') 1
+  expect (redefinitions 'owl.DataRange: (rdfs.Class owl.DataRange) and (rdfs.subClassOf rdfs.Datatype)') 0
+case multiple-inheritance-is-one-definition
+  given k
+    child:
+      and
+        parent-a child
+        parent-b child
+        parent-c child
+    parent-a: type parent-a
+    parent-b: type parent-b
+    parent-c: type parent-c
+  expect (count) 6
+  expect (supertypes child) parent-a parent-b parent-c type
+  expect (reads-as 'child: (parent-a child) and (parent-b child) and (parent-c child)
+parent-a: type parent-a
+parent-b: type parent-b
+parent-c: type parent-c' k) true
+case members-keep-their-own-shape
+  given block
+    r:
+      and
+        rule r
+        ($x: man $x) ($x: mortal $x)
+    socrates: man socrates
+    n:
+      and
+        a b
+        and
+          c d
+          e f
+    q:
+      and
+        type q
+        ((quoted link))
+  given flat
+    n: (a b) and (c d) and (e f)
+  expect (prove (socrates: mortal socrates)) proven
+  expect (contains (n: c d)) true
+  expect (contains (n: e f)) true
+  expect (contains (q: (quoted link) (quoted link))) true
+  expect (count flat) 3
+case or-keeps-the-alternatives-in-one-link
+  given block
+    x:
+      or
+        a x
+        b x
+  given duplet
+    x: or ((a x) (b x))
+  given prefix
+    x: or (a x) (b x)
+  given triplet
+    x: (a x) or (b x)
+  expect (count block) 1
+  expect (count triplet) 1
+  expect (same-shape block duplet named) true
+  expect (same-shape block prefix named) true
+  expect (same-shape block triplet named) true
+  expect (contains (x: or ((a x) (b x)))) true
+  expect (contains (x: a x)) false
+  expect (is-a x a) false
+  expect (value (x: a x)) neither
+case alternatives-are-settled-by-refuting-the-others
+  include rules.alternatives
+  given k
+    x:
+      or
+        a x
+        b x
+    (not (x: a x))
+    y:
+      or
+        a y
+        b y
+        c y
+    (not (y: b y))
+    z:
+      or
+        a z
+        b z
+        c z
+        d z
+    (not (z: a z))
+    (not (z: b z))
+    (not (z: d z))
+    w:
+      or
+        a w
+        b w
+        c w
+    (not (w: b w))
+    (not (w: c w))
+  expect (prove (x: b x)) proven
+  expect (prove (x: a x)) refuted
+  expect (prove (y: or ((a y) (c y)))) proven
+  expect (prove (y: a y)) unknown
+  expect (prove (y: c y)) unknown
+  expect (prove (z: c z)) proven
+  expect (prove (w: a w)) proven
+  expect (stop) fixed-point
+case and-and-or-nest
+  include rules.alternatives
+  given k
+    pet:
+      and
+        animal pet
+        or
+          cat pet
+          dog pet
+    (not (pet: dog pet))
+  given flat
+    pet: (animal pet) and ((cat pet) or (dog pet))
+  expect (count k) 3
+  expect (contains (pet: animal pet)) true
+  expect (contains (pet: or ((cat pet) (dog pet)))) true
+  expect (prove (pet: cat pet)) proven
+  expect (reads-as 'pet: (animal pet) and ((cat pet) or (dog pet))' flat) true
+  expect (count flat) 2
+case malformed-groups-are-explicit-errors
+  expect (reads 'x: (a x) and (b x)') 2
+  expect (reads 'x: (a x) and (b x) or (c x)') invalid
+  expect (reads 'x: (a x) and b') invalid
+  expect (reads 'x:
+  and
+    a x') invalid
+  expect (reads 'x: and (a x)') 1
+  expect (reads 'x: and or') 1
+  expect (reads 'x: (and) ((a x) (b x))') 1
+case the-keywords-are-plain-names-everywhere-else
+  given k
+    and: type and
+    or: type or
+    (and p q)
+    conj: (and $p $q)
+    r:
+      and
+        rule r
+        (and (p $x) (q $x)) (r $x)
+    (p 1)
+    (q 1)
+  expect (is-a and type) true
+  expect (contains (and p q)) true
+  expect (prove (r 1)) proven
+case a-nested-parent-is-an-anonymous-link-about-the-definition
+  include rules.typing
+  given nested
+    owl.DataRange: rdfs.Class owl.DataRange
+      rdfs.Datatype owl.DataRange
+  given block
+    owl.DataRange:
+      and
+        rdfs.Class owl.DataRange
+        rdfs.Datatype owl.DataRange
+  expect (count nested) 2
+  expect (contains ((owl.DataRange: rdfs.Class owl.DataRange) (rdfs.Datatype owl.DataRange))) true
+  expect (same-shape nested block named) false
+  expect (prove (owl.DataRange: rdfs.Datatype owl.DataRange)) proven
+  expect (reads 'owl.DataRange: rdfs.Class owl.DataRange
+rdfs.Datatype owl.DataRange') 2

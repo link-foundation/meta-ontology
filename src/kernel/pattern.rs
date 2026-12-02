@@ -25,6 +25,9 @@ pub fn unify(pattern: &Term, term: &Term, subst: &mut Substitution) -> bool {
         (Term::Name(a), Term::Name(b)) => a == b,
         (Term::Pair(a1, b1), Term::Pair(a2, b2)) => unify(a1, a2, subst) && unify(b1, b2, subst),
         (Term::Link(p), Term::Link(d)) => unify_duplet(p, d, subst),
+        // An anonymous link is the pair of its source and target, so a link
+        // pattern meets it nested exactly as it meets it as a fact.
+        (Term::Link(p), Term::Pair(..)) => unify_duplet(p, &term.to_duplet(), subst),
         _ => false,
     }
 }
@@ -45,7 +48,9 @@ pub fn apply(term: &Term, subst: &Substitution) -> Term {
         }
         Term::Name(_) => term.clone(),
         Term::Pair(a, b) => Term::pair(apply(a, subst), apply(b, subst)),
-        Term::Link(d) => Term::Link(Box::new(apply_duplet(d, subst))),
+        // `to_term` gives a link bound to its own structure back as the
+        // anonymous pair, the one spelling such a link has.
+        Term::Link(d) => apply_duplet(d, subst).to_term(),
     }
 }
 
@@ -226,7 +231,7 @@ impl Network {
         if self.is_a(x, t) {
             return true;
         }
-        if !self.is_a(t, &Term::name("pattern")) {
+        if !self.is_a(t, &self.foundation().term(super::foundation::role::PATTERN)) {
             return false;
         }
         let subjects: Vec<Duplet> = match x {
@@ -298,7 +303,9 @@ mod tests {
 
     #[test]
     fn multiple_inheritance_and_cyclic_closure() {
-        let n = net("type: type type\nconcept: type concept\nchild: parent-a child\nchild: parent-b child\nparent-a: concept parent-a\nparent-b: concept parent-b\n");
+        let n = net(
+            "type: type type\nconcept: type concept\nchild:\n  and\n    parent-a child\n    parent-b child\nparent-a: concept parent-a\nparent-b: concept parent-b\n",
+        );
         let child = Term::name("child");
         assert_eq!(n.types_of(&child).len(), 2);
         let sup = n.supertypes(&child);
@@ -310,7 +317,7 @@ mod tests {
 
     #[test]
     fn pattern_types_match_by_shape() {
-        let n = net("self-loop: pattern self-loop\nself-loop: ($x: $y $x)\nq: t q\nz: a b\n");
+        let n = net("self-loop:\n  and\n    pattern self-loop\n    ($x: $y $x)\nq: t q\nz: a b\n");
         assert!(n.conforms(&Term::name("q"), &Term::name("self-loop")));
         assert!(!n.conforms(&Term::name("z"), &Term::name("self-loop")));
     }
