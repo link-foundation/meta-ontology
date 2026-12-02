@@ -69,8 +69,9 @@ Paths are relative to the repository root. "Suite" means a file under
   (`research/online-research.md` §12).
 - **Solution.** `src/kernel/rewrite.rs`: a `Lexicon` is read from any network
   (`ru.type: тип type`), `render` renames consistently, `check` renders back
-  and compares structural hashes; `lossless` means round-trip identity and
-  no two concepts sharing a word, `complete` means no name without an entry.
+  and compares the duplet sets, reporting the structural and named hashes;
+  `lossless` means round-trip identity and no two concepts sharing a word,
+  `complete` means no name without an entry.
   CLI `kernel render --base ru -l networks/lexicon`; API `render`.
 - **Verification.** Suite `bootstrap.lino` renders into `ru` and `es`
   (English plus two other bases); `tests/integration/kernel_cli.rs`
