@@ -206,7 +206,8 @@ fn render_rewrites_into_another_language_base_losslessly() {
     assert!(stderr(&complete).starts_with("lossless true, complete true"));
     assert!(stdout(&complete).contains("clase: tipo clase"));
     assert!(stdout(&complete).contains("($x: tipo $x)"));
-    let partial = kernel(&[
+    // The lexicons cover the theories too: set theory reads in Russian.
+    let theory = kernel(&[
         "render",
         "--base",
         "ru",
@@ -215,8 +216,23 @@ fn render_rewrites_into_another_language_base_losslessly() {
         "-n",
         "networks/theories/zfc.lino",
     ]);
+    assert!(theory.status.success(), "{}", stderr(&theory));
+    assert!(stderr(&theory).starts_with("lossless true, complete true"));
+    assert!(stdout(&theory).contains("цфс.пустое: цфс.Множество цфс.пустое"));
+    // The identifiers of a published standard have no word and stay as
+    // they are, which the report says without calling the rendering lossy.
+    let partial = kernel(&[
+        "render",
+        "--base",
+        "ru",
+        "-l",
+        "networks/lexicon/ru.lino",
+        "-n",
+        "networks/theories/rdf.lino",
+    ]);
     assert_eq!(partial.status.code(), Some(2));
     assert!(stderr(&partial).starts_with("lossless true, complete false"));
+    assert!(stdout(&partial).contains("rdf.type"));
 }
 
 #[test]

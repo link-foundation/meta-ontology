@@ -7,7 +7,7 @@ use std::path::Path;
 use meta_ontology::kernel::conformance::{run_document, QUERIES};
 use meta_ontology::kernel::foundation::{Foundation, Status, ROLES};
 use meta_ontology::kernel::network::{lint, parse_duplet};
-use meta_ontology::kernel::{Network, Term};
+use meta_ontology::kernel::{Mode, Network, Term};
 
 /// Every `.lino` file below `networks/`, sorted.
 fn network_files() -> Vec<std::path::PathBuf> {
@@ -196,4 +196,68 @@ fn the_core_proves_its_own_theorems() {
         .trace
         .iter()
         .any(|l| l == "(used gadget) but (defined gadget) is not derivable"));
+}
+
+/// A name that a published standard owns: a term of one of the namespaces
+/// the networks import, or the name the W3C gives one of its entailment
+/// rules. Such a name is an identifier and has no word in any language.
+fn belongs_to_a_published_standard(name: &str) -> bool {
+    const NAMESPACES: [&str; 10] = [
+        "rdf.",
+        "rdfs.",
+        "owl.",
+        "schema.",
+        "sumo.",
+        "wd.",
+        "wdt.",
+        "dul.",
+        "obo.",
+        "framenet.",
+    ];
+    let w3c_rule = |prefix: &str| {
+        name.strip_prefix(prefix).is_some_and(|rest| {
+            rest.starts_with(|c: char| c.is_ascii_digit())
+                && rest.chars().all(|c| c.is_ascii_alphanumeric())
+        })
+    };
+    NAMESPACES.iter().any(|ns| name.starts_with(ns)) || w3c_rule("rdfs") || w3c_rule("rdf")
+}
+
+#[test]
+fn the_lexicons_name_the_whole_ontology_in_two_more_languages() {
+    let net = base();
+    let mut named = 0;
+    for language in ["ru", "es"] {
+        let lexicon = net.lexicon(language);
+        assert_eq!(lexicon.ambiguous_words(), Vec::<String>::new());
+        for context in net.contexts() {
+            // A lexicon is not rendered through itself, and a conformance
+            // suite states its expectations in the words of the cases.
+            if context.starts_with("lexicon.") || context.starts_with("conformance.") {
+                continue;
+            }
+            let part = net.restrict(&[context.as_str()]);
+            let report = lexicon.check(&part);
+            assert!(report.lossless, "{language} {context}: {report:?}");
+            assert_eq!(report.ambiguous, Vec::<String>::new(), "{context}");
+            // The words change and the shape does not.
+            assert_ne!(report.rendered_hash, report.source_hash, "{context}");
+            assert_eq!(
+                lexicon.render(&part).canonical_hash(Mode::Structural),
+                report.structural_hash,
+                "{context}"
+            );
+            let own: Vec<&String> = report
+                .missing
+                .iter()
+                .filter(|name| !belongs_to_a_published_standard(name))
+                .collect();
+            assert!(
+                own.is_empty(),
+                "{language} {context} has no word for {own:?}"
+            );
+            named += report.renamed;
+        }
+    }
+    assert!(named > 1000, "{named}");
 }
