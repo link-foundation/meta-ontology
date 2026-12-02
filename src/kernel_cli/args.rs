@@ -87,9 +87,10 @@ pub enum KernelCmd {
     Version,
     /// Read a foreign ontology into Links Notation.
     ///
-    /// One statement becomes one link: an RDF triple `s p o` is `s: p o`,
-    /// KIF `(subclass Human Hominid)` is `sumo.Human: sumo.subclass
-    /// sumo.Hominid`. The links go to stdout; what was read and what was
+    /// One statement becomes one link that describes its subject: an RDF
+    /// triple `s p o` is `p o` indented under `s`, the link `(s (p o))`, and
+    /// KIF `(subclass Human Hominid)` is `sumo.subclass sumo.Hominid` under
+    /// `sumo.Human`. The links go to stdout; what was read and what was
     /// left out goes to stderr. Every other command takes foreign files
     /// directly (`kernel merge schema.ttl sumo=Merge.kif`); this one is for
     /// keeping the result and for the options.
@@ -180,7 +181,8 @@ pub enum KernelCmd {
     ///
     /// Exit code 2 when the verdict is not `proven` (refuted or unknown).
     Prove {
-        /// Goal duplet, e.g. `a: c a` or `(in x y)`.
+        /// Goal link: a definition `a: c a`, a description `a (p o)` or a
+        /// relation `(in x y)`.
         goal: String,
         #[command(flatten)]
         net: NetworkArgs,
@@ -200,7 +202,7 @@ pub enum KernelCmd {
         #[arg(required_unless_present = "marked")]
         statement: Option<String>,
         /// Check every statement stored as data under this marker word
-        /// (`t: theorem t` with a shape `t: (premises) (conclusions)`).
+        /// (`t: theorem premises conclusions`).
         #[arg(long, value_name = "WORD", conflicts_with = "statement")]
         marked: Option<String>,
         /// Ask about the links as written: apply no rule.

@@ -31,7 +31,7 @@ ontologies. So:
 
 ```sh
 F=tests/fixtures/ontologies
-meta-ontology kernel prove 'wd.Q42: rdf.type sumo.Entity' --network \
+meta-ontology kernel prove 'wd.Q42 (rdf.type sumo.Entity)' --network \
   schema=$F/schema.ttl dbpedia=$F/dbpedia.nt sumo=$F/sumo.kif \
   wikidata=$F/Q42.json alignments=networks/alignments
 ```

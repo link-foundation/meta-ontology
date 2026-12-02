@@ -210,7 +210,7 @@ fn render_rewrites_into_another_language_base_losslessly() {
     assert_eq!(out.status.code(), Some(2));
     let small = write_temp(
         "small.lino",
-        "link: link link\ntype: type type\nclass: type class\nmerge:\n  and\n    rule merge\n    ($x: type $x) ($x: link $x)\n",
+        "link: link link\ntype: type type\nclass: type class\nmerge: rule ($x: type $x) ($x: link $x)\n",
     );
     let complete = kernel(&[
         "render",

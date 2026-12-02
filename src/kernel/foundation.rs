@@ -35,9 +35,10 @@ use super::term::Term;
 
 /// Name of the default foundation.
 pub const DEFAULT: &str = "core";
-/// Marker of a foundation declaration: `(name: foundation name)`.
+/// Type of a foundation, in its definition: `name: foundation name`.
 pub const MARKER: &str = "foundation";
-/// Inheritance between foundations: `(name: extends parent)`.
+/// Inheritance between foundations, a description of the child:
+/// `extends parent` indented under its definition.
 pub const EXTENDS: &str = "extends";
 
 /// The irreducible capabilities of the host kernel. They are the only
@@ -90,11 +91,11 @@ pub mod role {
     pub const DISJUNCTION: &str = "disjunction";
     /// Head of a negated link: `(not goal)`.
     pub const NEGATION: &str = "negation";
-    /// Marker of a rule: `(r: rule r)`.
+    /// Kind of a rule: `r: rule premises conclusions`.
     pub const RULE: &str = "rule";
-    /// Marker of a pattern type: `(p: pattern p)`.
+    /// Kind of a pattern type: `p: pattern shape`.
     pub const PATTERN: &str = "pattern";
-    /// Marker of a lexicon: `(ru: lexicon ru)`.
+    /// Type of a lexicon: `ru: lexicon ru`.
     pub const LEXICON: &str = "lexicon";
     /// Policy relation between two names that cannot hold together.
     pub const EXCLUSIVE: &str = "exclusive";

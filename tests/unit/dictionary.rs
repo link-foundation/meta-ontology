@@ -1,5 +1,6 @@
 //! The concept dictionary under `data/` is written like every network of
-//! the kernel: one definition per name, statements listed under `and`.
+//! the kernel: a name is defined once, and what describes it is indented
+//! under that definition, or under the bare name in another file.
 //! The loader reads that form, and still reads the earlier records.
 
 use std::collections::BTreeSet;
@@ -22,23 +23,20 @@ fn load(files: &[(&str, &str)]) -> Ontology {
 }
 
 const STATEMENTS: &str = "\
-dataset: schema_version 2
-thing:
-  and
-    concept thing
-    label Thing
-    origin lino
-    alias entity
-    definition thing is something or someone
-    mapping owl.Thing
-    mapping schema.Thing <
-    owner link_foundation
-    tag foundational
-    defines concept
-dont_want:
-  and
-    concept dont_want
-    label \"don't want\"
+dataset
+  schema_version 2
+thing: concept thing
+  label Thing
+  origin lino
+  alias entity
+  definition thing is something or someone
+  mapping owl.Thing
+  mapping schema.Thing <
+  owner link_foundation
+  tag foundational
+  defines concept
+dont_want: concept dont_want
+  label \"don't want\"
 concept: concept concept
 ";
 
@@ -64,7 +62,7 @@ fn a_definition_reads_as_a_concept_record() {
     assert_eq!(thing.governance.owners, ["link_foundation"]);
     assert_eq!(thing.governance.tags, ["foundational"]);
     assert_eq!(o.find("dont_want").expect("dont_want").label, "don't want");
-    // The one-line form is the same definition with one member.
+    // A definition with nothing indented under it is a concept all the same.
     assert!(o.find("concept").is_some());
 }
 
@@ -84,32 +82,29 @@ fn a_statement_that_is_not_a_field_is_a_relation() {
 #[test]
 fn a_definition_records_the_line_it_starts_on() {
     let o = load(&[("a.lino", STATEMENTS)]);
-    assert_eq!(o.find("thing").expect("thing").provenance.source_line, 2);
+    assert_eq!(o.find("thing").expect("thing").provenance.source_line, 3);
     assert_eq!(
         o.find("dont_want")
             .expect("dont_want")
             .provenance
             .source_line,
-        14
+        13
     );
     assert_eq!(
         o.find("concept").expect("concept").provenance.source_line,
-        18
+        15
     );
 }
 
 #[test]
 fn statements_about_a_concept_may_live_in_another_file() {
     let o = load(&[
-        (
-            "a.lino",
-            "thing:\n  and\n    concept thing\n    label Thing\n",
-        ),
+        ("a.lino", "thing: concept thing\n  label Thing\n"),
         (
             "b.lino",
-            "thing:\n  and\n    mapping owl.Thing\n    mapping wd.Q35120\n",
+            "thing\n  mapping owl.Thing\n  mapping wd.Q35120\n",
         ),
-        ("c.lino", "thing: mapping owl.Thing\n"),
+        ("c.lino", "thing\n  mapping owl.Thing\n"),
     ]);
     let thing = o.find("thing").expect("thing");
     assert!(thing.provenance.source_uri.ends_with("a.lino"));
@@ -124,11 +119,11 @@ fn an_exponent_table_is_a_lexicon() {
     let o = load(&[
         (
             "a.lino",
-            "i: concept i\nthe_same:\n  and\n    concept the_same\n    label 'the same'\n",
+            "i: concept i\nthe_same: concept the_same\n  label 'the same'\n",
         ),
         (
             "ru.lino",
-            "ru:\n  and\n    lexicon ru\n    label Russian\n    coverage full\nru.i: я i\nru.the_same: 'то же самое' the_same\n",
+            "ru: lexicon ru\n  label Russian\n  coverage full\nru.i: я i\nru.the_same: 'то же самое' the_same\n",
         ),
     ]);
     assert_eq!(o.languages().collect::<Vec<_>>(), ["ru"]);
@@ -236,7 +231,7 @@ github: allowlist proper noun GitHub
 fn a_file_may_mix_both_spellings() {
     let o = load(&[(
         "a.lino",
-        "(thing (label Thing))\nconcept:\n  and\n    concept concept\n    label Concept\n(mapping concept ~ skos.Concept)\n",
+        "(thing (label Thing))\nconcept: concept concept\n  label Concept\n(mapping concept ~ skos.Concept)\n",
     )]);
     assert_eq!(o.len(), 2);
     assert_eq!(
@@ -250,7 +245,7 @@ fn a_tab_indented_definition_is_refused() {
     let dir = tempfile::tempdir().expect("temp dir");
     fs::write(
         dir.path().join("a.lino"),
-        "thing:\n\tand\n\t\tconcept thing\n\t\tlabel Thing\n",
+        "thing: concept thing\n\tlabel Thing\n",
     )
     .expect("write fixture");
     let error = load_from_dir(dir.path()).expect_err("tabs are not indentation");
