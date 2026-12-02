@@ -50,22 +50,113 @@ test('merge isolates conflicting foundations with provenance', () => {
   });
   assert.equal(r.conflicts.length, 1);
   assert.match(r.lino, /zfc\.regularity: axiom zfc\.regularity/u);
-  assert.match(r.lino, /provenance: \(afa\.anti-foundation: axiom afa\.anti-foundation\) afa/u);
+  // One definition per name: every provenance record is listed under it.
+  assert.match(r.lino, /provenance:\n {2}and\n(?: {4}.*\n)* {4}\(afa\.anti-foundation: axiom afa\.anti-foundation\) afa\n/u);
+  assert.equal(kernel.run({ command: 'lint', network: r.lino }).clean, true);
 });
 
 test('paradoxes and undecidable goals return explicit values', () => {
-  const liar = 'liar-a: rule liar-a\nliar-a: (liar: true liar) (not (liar: true liar))\nliar-b: rule liar-b\nliar-b: (not (liar: true liar)) (liar: true liar)\n';
+  const liar = [
+    'liar-a:',
+    '  and',
+    '    rule liar-a',
+    '    (liar: true liar) (not (liar: true liar))',
+    'liar-b:',
+    '  and',
+    '    rule liar-b',
+    '    (not (liar: true liar)) (liar: true liar)',
+    '',
+  ].join('\n');
   assert.equal(kernel.run({ command: 'value', network: liar, goal: 'liar: true liar' }).value, 'neither');
   assert.equal(kernel.run({ command: 'value', network: `${liar}liar: true liar\n`, goal: 'liar: true liar' }).value, 'both');
   const bounded = kernel.run({
     command: 'prove',
-    network: 'succ: rule succ\nsucc: (nat $n) (nat (s $n))\n(nat zero)\n',
+    network: 'succ:\n  and\n    rule succ\n    (nat $n) (nat (s $n))\n(nat zero)\n',
     goal: 'halts: machine halts',
     max_facts: 3,
     max_depth: 64,
   });
   assert.equal(bounded.verdict, 'unknown');
   assert.equal(bounded.reason, 'resource-bound');
+});
+
+test('a name is defined once and every spelling of a conjunction reads alike', () => {
+  const spellings = [
+    'owl.DataRange:\n  and\n    rdfs.Class owl.DataRange\n    rdfs.subClassOf rdfs.Datatype\n',
+    'owl.DataRange: and ((rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype))\n',
+    'owl.DataRange: and (rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype)\n',
+    'owl.DataRange: (rdfs.Class owl.DataRange) and (rdfs.subClassOf rdfs.Datatype)\n',
+  ];
+  const hashes = spellings.map((network) => kernel.run({ command: 'hash', network, mode: 'named' }).hash);
+  assert.equal(new Set(hashes).size, 1);
+  const normal = kernel.run({ command: 'normalize', network: spellings[3] });
+  assert.equal(normal.facts, 2);
+  assert.equal(normal.lino, spellings[0]);
+  const twice = kernel.run({
+    command: 'lint',
+    network: 'owl.DataRange: rdfs.Class owl.DataRange\nowl.DataRange: rdfs.subClassOf rdfs.Datatype\n',
+  });
+  assert.equal(twice.clean, false);
+  assert.deepEqual(twice.redefinitions.map((r) => [r.id, r.count]), [['owl.DataRange', 2]]);
+  assert.equal(kernel.run({ command: 'lint', network: spellings[0] }).clean, true);
+  assert.equal(kernel.run({ command: 'lint', network: loadSpecs([path.join(root, 'networks')]) }).clean, true);
+});
+
+test('the foundation is data: the default is the simple core and a request redefines it', () => {
+  const core = kernel.run({ command: 'foundation' });
+  assert.equal(core.name, 'core');
+  assert.equal(core.bindings.length, 23);
+  assert.ok(core.bindings.every((b) => b.status === 'host-seed'));
+  const carried = kernel.run({
+    command: 'foundation',
+    network: loadSpecs([path.join(root, 'networks', 'kernel', 'foundation.lino')]),
+  });
+  assert.ok(carried.bindings.every((b) => b.status === 'links-defined'));
+  assert.deepEqual(
+    carried.bindings.map((b) => [b.role, b.word]),
+    core.bindings.map((b) => [b.role, b.word]),
+  );
+  const foundations = loadSpecs([
+    path.join(root, 'networks', 'kernel', 'foundation.lino'),
+    path.join(root, 'networks', 'foundations'),
+  ]);
+  const open = kernel.run({ command: 'prove', network: 'p: true p\n', goal: 'q: true q' });
+  assert.deepEqual([open.verdict, open.foundation], ['unknown', 'core']);
+  const closed = kernel.run({
+    command: 'prove',
+    network: 'p: true p\n',
+    goal: 'q: true q',
+    foundation: 'closed-world',
+    foundations,
+  });
+  assert.deepEqual([closed.verdict, closed.reason, closed.foundation], ['refuted', 'not-derivable-within-axioms', 'closed-world']);
+  const unknown = kernel.run({ command: 'prove', network: 'p: true p\n', goal: 'q: true q', foundation: 'nope' });
+  assert.equal(unknown.ok, false);
+  assert.match(unknown.error, /nope/u);
+});
+
+test('the ontology proves the theorems it states about itself', () => {
+  const self = loadSpecs(['kernel', 'semantics', 'foundations', 'theorems'].map((d) => path.join(root, 'networks', d)));
+  const all = kernel.run({ command: 'entails', network: self, marked: 'theorem' });
+  assert.equal(all.ok, true);
+  assert.deepEqual([all.verdict, all.proven, all.total], ['proven', 11, 11]);
+  assert.ok(all.statements.every((t) => t.verdict === 'proven' && t.trace.length > 0));
+  const one = kernel.run({ command: 'entails', network: self, statement: '(used $x) (defined $x)' });
+  assert.deepEqual([one.verdict, one.reason], ['proven', 'derived']);
+  // One word used without a definition is a named counterexample.
+  const broken = kernel.run({
+    command: 'entails',
+    network: [...self, { name: 'broken', text: 'widget: gadget widget\n' }],
+    statement: '(used $x) (defined $x)',
+  });
+  assert.equal(broken.verdict, 'unknown');
+  assert.ok(broken.trace.some((line) => line.includes('(used gadget) but (defined gadget) is not derivable')));
+  // A stated denial refutes; what is only written is decided without rules.
+  const birds = 'bird: type bird\nflies: type flies\na: bird a\nb: bird b\n(flies a)\n(not (flies b))\n';
+  const refuted = kernel.run({ command: 'entails', network: birds, statement: '($x: bird $x) (flies $x)' });
+  assert.equal(refuted.verdict, 'refuted');
+  const stated = kernel.run({ command: 'entails', network: birds, statement: '($x: bird $x) ($x: $t $x)', stated: true });
+  assert.deepEqual([stated.verdict, stated.stated], ['proven', true]);
 });
 
 test('errors are reported, never thrown', () => {
@@ -79,5 +170,5 @@ test('the whole conformance corpus passes in JS', async () => {
   const failed = results.filter((r) => !(r.response.ok && r.response.all_passed));
   assert.deepEqual(failed.map((r) => `${r.suite}: ${r.response.summary ?? r.response.error}`), []);
   assert.equal(ok, true);
-  assert.ok(results.length >= 9);
+  assert.ok(results.length >= 12);
 });

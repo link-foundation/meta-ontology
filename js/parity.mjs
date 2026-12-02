@@ -28,6 +28,13 @@ export function parityRequests() {
   const bootstrap = loadSpecs([path.join(root, 'networks', 'kernel', 'bootstrap.lino')]);
   const zfc = loadSpecs([`theories.zfc=${path.join(root, 'networks', 'theories', 'zfc.lino')}`]);
   const afa = loadSpecs([`theories.afa=${path.join(root, 'networks', 'theories', 'afa.lino')}`]);
+  const foundations = loadSpecs([
+    path.join(root, 'networks', 'kernel', 'foundation.lino'),
+    `foundations=${path.join(root, 'networks', 'foundations')}`,
+  ]);
+  const self = loadSpecs(
+    ['kernel', 'semantics', 'foundations', 'theorems'].map((d) => `${d}=${path.join(root, 'networks', d)}`),
+  );
   const policy = readFileSync(path.join(root, 'networks', 'policies', 'merge.lino'), 'utf8');
   const requests = [
     { command: 'version' },
@@ -45,6 +52,24 @@ export function parityRequests() {
     { command: 'merge', inputs: [...zfc, ...afa], policy },
     { command: 'render', network: bootstrap, lexicon: loadSpecs([path.join(root, 'networks', 'lexicon')]), base: 'ru' },
     { command: 'render', network: bootstrap, lexicon: loadSpecs([path.join(root, 'networks', 'lexicon')]), base: 'es' },
+    { command: 'lint', network: all },
+    { command: 'lint', network: 'a: b a\na: c a\n' },
+    { command: 'foundation' },
+    { command: 'foundation', network: foundations },
+    ...['closed-world', 'paraconsistent', 'three-valued', 'symbolic', 'small'].map((foundation) => ({
+      command: 'foundation',
+      foundation,
+      foundations,
+    })),
+    { command: 'prove', network: bootstrap, goal: 'q: true q', foundation: 'closed-world', foundations },
+    { command: 'value', network: bootstrap, goal: 'q: true q', foundation: 'three-valued', foundations },
+    { command: 'prove', network: bootstrap, goal: 'q: true q', foundation: 'nope' },
+    { command: 'entails', network: self, marked: 'theorem' },
+    { command: 'entails', network: self, statement: '(used $x) (defined $x)', listed: 2 },
+    { command: 'entails', network: [...self, { name: 'broken', text: 'widget: gadget widget\n' }], marked: 'theorem' },
+    { command: 'entails', network: zfc, statement: '($a: axiom $a) ($a: formula $f)' },
+    { command: 'entails', network: zfc, statement: '($a: axiom $a) ($a: formula $f)', stated: true },
+    { command: 'entails', network: bootstrap, statement: 'not a statement' },
     { command: 'nope' },
   ];
   for (const file of suiteFiles([path.join(root, 'networks', 'conformance')])) {
