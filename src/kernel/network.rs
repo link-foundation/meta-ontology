@@ -533,7 +533,7 @@ mod tests {
 
     #[test]
     fn parse_errors_name_the_context() {
-        let err = Network::from_lino("broken", "a:b: c\n").unwrap_err();
+        let err = Network::from_lino("broken", "(a: b c\n").unwrap_err();
         assert!(matches!(err, KernelError::Parse { ref context, .. } if context == "broken"));
     }
 }

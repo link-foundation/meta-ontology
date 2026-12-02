@@ -23,7 +23,7 @@ name = "meta-ontology"
 path = "src/main.rs"
 
 [dependencies]
-links-notation = "0.13"
+links-notation = "0.32"
 lino-arguments = "0.3"
 clap = { version = "4.4", features = ["derive", "env"] }
 jsonschema = { version = "=0.33.0", default-features = false }
@@ -59,6 +59,10 @@ module_name_repetitions = "allow"
 too_many_lines = "allow"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
+
+[[example]]
+name = "lino_and_spellings"
+path = "experiments/lino_and_spellings.rs"
 
 [[test]]
 name = "unit"

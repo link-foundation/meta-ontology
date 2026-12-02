@@ -80,6 +80,7 @@ fn absorb_file(path: &Path, ontology: &mut Ontology) -> Result<(), LoadError> {
     let source_uri = path.to_string_lossy();
     let mut search_from = 0;
     for link in links {
+        let link = flatten_group(link);
         let source_line = source_line(&text, &link, &mut search_from);
         absorb_top_level(link, ontology, &source_uri, source_line);
     }
@@ -380,6 +381,55 @@ fn absorb_language(values: &[LiNo<String>], ontology: &mut Ontology) {
 
 // --- helpers ---------------------------------------------------------
 
+/// Read a multi-line parenthesised record as one flat list.
+///
+/// Since `links-notation` 0.21 a parenthesised group that spans several
+/// lines is a *nested document*: `(link\n  (label Link)\n  (origin lino))`
+/// parses to `((link) ((link) (label Link)) ((link) (origin lino)))`, the
+/// same parent/child pairs an indented block produces at the top level.
+/// The seed catalog under `data/` stores each concept as such a record, so
+/// the pairs are folded back into `(link (label Link) (origin lino))`; a
+/// first line with several words, `(governance thing\n  (owner x))`, folds
+/// into `(governance thing (owner x))`. Single-line groups are untouched,
+/// and the function is the identity on the shape older parser versions
+/// produced.
+fn flatten_group(node: LiNo<String>) -> LiNo<String> {
+    let LiNo::Link { id, values } = node else {
+        return node;
+    };
+    let values: Vec<LiNo<String>> = values.into_iter().map(flatten_group).collect();
+    let is_child = |value: &LiNo<String>| {
+        matches!(
+            value,
+            LiNo::Link { id: None, values: pair } if pair.len() == 2 && pair[0] == values[0]
+        )
+    };
+    let folds = id.is_none()
+        && values.len() > 1
+        && matches!(&values[0], LiNo::Link { id: None, .. })
+        && values[1..].iter().all(is_child);
+    if !folds {
+        return LiNo::Link { id, values };
+    }
+    let mut rest = values.into_iter();
+    let mut flat = match rest.next() {
+        Some(LiNo::Link { values: head, .. }) => head,
+        _ => Vec::new(),
+    };
+    for value in rest {
+        if let LiNo::Link {
+            values: mut pair, ..
+        } = value
+        {
+            flat.extend(pair.pop());
+        }
+    }
+    LiNo::Link {
+        id: None,
+        values: flat,
+    }
+}
+
 fn source_line(text: &str, node: &LiNo<String>, search_from: &mut usize) -> usize {
     let Some(head) = (match node {
         LiNo::Link { values, .. } => first_ref(values),
@@ -429,5 +479,40 @@ fn flatten_words(v: &LiNo<String>) -> Vec<String> {
     match v {
         LiNo::Ref(s) => vec![s.clone()],
         LiNo::Link { values, .. } => values.iter().flat_map(flatten_words).collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(text: &str) -> Vec<LiNo<String>> {
+        parse_lino_to_links(text)
+            .expect("fixture parses")
+            .into_iter()
+            .map(flatten_group)
+            .collect()
+    }
+
+    #[test]
+    fn multi_line_records_read_like_single_line_records() {
+        let single = parse("(link (label Link) (definition link is a connection))\n");
+        let multi = parse("(link\n  (label Link)\n  (definition link is a connection))\n");
+        assert_eq!(single, multi);
+        let single = parse("(governance thing (owner link_foundation) (tag foundational))\n");
+        let multi = parse("(governance thing\n  (owner link_foundation)\n  (tag foundational))\n");
+        assert_eq!(single, multi);
+    }
+
+    #[test]
+    fn single_line_shapes_are_left_alone() {
+        for text in [
+            "(mapping thing ~ owl_Thing)\n",
+            "(allowlist a (reason english article))\n",
+            "(dataset (schema_version 1))\n",
+        ] {
+            let raw = parse_lino_to_links(text).expect("fixture parses");
+            assert_eq!(parse(text), raw);
+        }
     }
 }
