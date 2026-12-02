@@ -48,3 +48,37 @@ case merge-without-policy-keeps-everything
   expect (value (p: axiom p)) both
   expect (value-in x (p: axiom p)) true
   expect (value-in y (p: axiom p)) false
+case what-describes-an-isolated-link-follows-it
+  include policies.merge
+  given policy
+    functional
+      age
+    exclusive
+      foundation anti
+  given a
+    bob
+      age 5
+        since 2020
+          checked yes
+      small
+    foundation: axiom foundation
+      label well founded
+        lang en
+    other
+      uses foundation
+  given b
+    bob
+      age 6
+    anti: axiom anti
+    third
+      uses foundation
+  expect (merge-conflicts a b) 2
+  expect (merge-contains a b (bob (a.age 5))) true
+  expect (merge-contains a b ((bob (a.age 5)) (since 2020))) true
+  expect (merge-contains a b (((bob (a.age 5)) (since 2020)) (checked yes))) true
+  expect (merge-contains a b ((bob (age 5)) (since 2020))) false
+  expect (merge-contains a b (bob small)) true
+  expect (merge-contains a b (a.foundation: axiom a.foundation)) true
+  expect (merge-contains a b ((a.foundation (label well founded)) (lang en))) true
+  expect (merge-contains a b (other (uses a.foundation))) true
+  expect (merge-contains a b (third (uses foundation))) true

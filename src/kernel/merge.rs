@@ -15,9 +15,11 @@
 //! context; `(functional p)` says a link may be described by `p` with one
 //! value only. Conflicting facts are kept, not dropped: they are isolated
 //! under namespace-scoped names (`zfc.regularity` of the context
-//! `theories.zfc` becomes `theories.zfc.zfc.regularity`, in its definition
-//! and in every description of it), and every output fact records which
-//! input it came from.
+//! `theories.zfc` becomes `theories.zfc.zfc.regularity` wherever that
+//! context says the name; a description that conflicts gets its property
+//! prefixed, `(france (a.capital paris))`, and what describes that
+//! description follows it), and every output fact records which input it
+//! came from.
 //!
 //! The records are descriptions too: `((fact) (provenance context))`
 //! describes the fact itself, `(name (isolated context))` an isolated name
@@ -30,6 +32,7 @@
 //! number of conflicts, not to the square of their size.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use super::foundation::{role, Foundation};
 use super::network::{property_of, Fact, Network};
@@ -208,6 +211,49 @@ fn isolated_name(d: &Duplet, context: &str) -> Term {
     isolate_head(word, context)
 }
 
+/// What isolation changes in the facts of one context: the names it
+/// renames, and the descriptions whose property it prefixes.
+///
+/// A link is referred to by what it is, so a fact that mentions an isolated
+/// link has to say it the new way too: the description of a description,
+/// `((bob (age 5)) (since 2020))`, would otherwise stay on a link the
+/// merged network no longer has.
+#[derive(Default)]
+struct Isolation<'a> {
+    names: BTreeSet<&'a str>,
+    described: BTreeSet<&'a Term>,
+}
+
+impl Isolation<'_> {
+    fn term(&self, t: &Term, context: &str) -> Term {
+        match t {
+            Term::Name(n) if self.names.contains(&**n) => Term::name(format!("{context}.{n}")),
+            Term::Name(_) => t.clone(),
+            Term::Pair(a, b) => {
+                let target = self.term(b, context);
+                let target = if self.described.contains(t) {
+                    isolate_head(&target, context)
+                } else {
+                    target
+                };
+                Term::pair(self.term(a, context), target)
+            }
+            Term::Link(d) => Term::Link(Arc::new(self.duplet(d, context))),
+        }
+    }
+
+    fn duplet(&self, d: &Duplet, context: &str) -> Duplet {
+        if d.is_anonymous() {
+            return self.term(&d.id, context).to_duplet();
+        }
+        Duplet::new(
+            self.term(&d.id, context),
+            self.term(&d.source, context),
+            self.term(&d.target, context),
+        )
+    }
+}
+
 /// Merge `inputs` (in order) under `policy`. Deterministic: same inputs,
 /// same order, same output. The merged network keeps the foundation of the
 /// first input (the default one when there is no input).
@@ -224,15 +270,19 @@ pub fn merge(inputs: &[(String, Network)], policy: &Policy) -> Merged {
     // A conflicting description is isolated by its property; a conflicting
     // definition isolates its name in the whole context it was defined in.
     let mut properties: Vec<bool> = vec![false; facts.len()];
-    let mut names: BTreeSet<(&str, &str)> = BTreeSet::new();
+    let mut isolation: BTreeMap<&str, Isolation> = BTreeMap::new();
     for ((i, j), kind) in policy.conflicts(&facts) {
         for k in [i, j] {
             let (f, ctx) = facts[k];
+            let changes = isolation.entry(ctx).or_default();
             match f.duplet.id.as_name() {
                 Some(n) if kind == role::EXCLUSIVE => {
-                    names.insert((ctx, n));
+                    changes.names.insert(n);
                 }
-                _ => properties[k] = true,
+                _ => {
+                    properties[k] = true;
+                    changes.described.insert(&f.duplet.id);
+                }
             }
         }
         conflicts.push(Conflict {
@@ -253,31 +303,22 @@ pub fn merge(inputs: &[(String, Network)], policy: &Policy) -> Merged {
         .join("+");
     for (k, (fact, ctx)) in facts.iter().enumerate() {
         let d = &fact.duplet;
-        let about = d.id.as_name().or_else(|| subject_name(d));
-        let duplet = match about {
-            Some(n) if names.contains(&(*ctx, n)) => {
-                let renamed = format!("{ctx}.{n}");
-                d.map_names(&|w| {
-                    if w == n {
-                        renamed.clone()
-                    } else {
-                        w.to_owned()
-                    }
-                })
-            }
-            _ if properties[k] => {
-                Term::pair(d.source.clone(), isolate_head(&d.target, ctx)).to_duplet()
-            }
-            _ => d.clone(),
-        };
-        if duplet != *d {
-            let name = match about {
-                Some(n) if names.contains(&(*ctx, n)) => Term::name(format!("{ctx}.{n}")),
-                _ => isolated_name(d, ctx),
-            };
+        let changes = isolation.get(ctx);
+        let duplet = changes.map_or_else(|| d.clone(), |c| c.duplet(d, ctx));
+        let renamed =
+            d.id.as_name()
+                .or_else(|| subject_name(d))
+                .filter(|n| changes.is_some_and(|c| c.names.contains(n)));
+        let name = renamed.map_or_else(
+            || properties[k].then(|| isolated_name(d, ctx)),
+            |n| Some(Term::name(format!("{ctx}.{n}"))),
+        );
+        if let Some(name) = name {
             if !isolated_names.iter().any(|(t, c)| *t == name && c == ctx) {
                 isolated_names.push((name, (*ctx).to_owned()));
             }
+        }
+        if duplet != *d {
             isolated.push((duplet.clone(), (*ctx).to_owned()));
         }
         network.insert(duplet.clone(), &merged_name);
@@ -425,6 +466,52 @@ mod tests {
         let none = merge(&inputs(), &Policy::default());
         assert_eq!(none.conflicts, Vec::new());
         assert_eq!(none.network.contexts(), ["zfc+afa", "provenance"]);
+    }
+
+    /// What describes an isolated link follows it: the description of a
+    /// description, and every other mention the context makes of the name.
+    #[test]
+    fn what_describes_an_isolated_link_follows_it() {
+        let read =
+            |name: &str, text: &str| (name.to_owned(), Network::from_lino(name, text).unwrap());
+        let policy = Policy::from_network(&Network::from_lino("p", "functional\n  age\n").unwrap());
+        let first = read(
+            "a",
+            "bob\n  age 5\n    since 2020\n      checked yes\n  small\n",
+        );
+        let second = read("b", "bob\n  age 6\n    since 2021\n");
+        let m = merge(&[first, second], &policy);
+        let has = |text: &str| m.network.contains(&parse_duplet(text).unwrap());
+        assert!(has("bob (a.age 5)") && has("bob (b.age 6)"));
+        assert!(has("(bob (a.age 5)) (since 2020)"));
+        assert!(has("((bob (a.age 5)) (since 2020)) (checked yes)"));
+        assert!(has("(bob (b.age 6)) (since 2021)"));
+        assert!(!has("(bob (age 5)) (since 2020)"));
+        assert!(has("bob small"));
+        assert!(has("a.age (isolated a)") && !has("a.since (isolated a)"));
+        assert_eq!(m.isolated.len(), 5);
+
+        let policy = Policy::from_network(
+            &Network::from_lino("p", "exclusive\n  foundation anti\n").unwrap(),
+        );
+        let first = read(
+            "z",
+            "foundation: axiom foundation\n  label well founded\n    lang en\nother\n  uses foundation\n",
+        );
+        let second = read("y", "anti: axiom anti\nthird\n  uses foundation\n");
+        let m = merge(&[first, second], &policy);
+        let has = |text: &str| m.network.contains(&parse_duplet(text).unwrap());
+        assert!(has("z.foundation: axiom z.foundation"));
+        assert!(has("z.foundation (label well founded)"));
+        assert!(has("(z.foundation (label well founded)) (lang en)"));
+        assert!(has("other (uses z.foundation)"));
+        // Another context that says the word is not the one that defined it.
+        assert!(has("third (uses foundation)"));
+        let lino = m.network.to_lino();
+        assert_eq!(
+            Network::from_lino("merged", &lino).unwrap().duplets(),
+            m.network.duplets()
+        );
     }
 
     #[test]
