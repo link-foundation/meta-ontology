@@ -32,19 +32,19 @@ repository is already compatible and only needs small additions.
 
 | Organisation | Repository | Gaps | Severity | Issue |
 |--------------|------------|------|----------|-------|
-| link-foundation | relative-meta-logic | (b) high, (d) high, (e) medium, (a) low, (f) low | medium-high | ISSUE_RML |
-| link-foundation | meta-language | (c) high, (d) high, (e) high, (b) low, (f) low | high | ISSUE_ML |
-| link-foundation | links-notation | (b) medium, (e) low-medium, (d) low, (f) low; parser defects | low | ISSUE_LN |
-| link-foundation | links-client | (a)(b)(c)(d)(f) high, (e) medium | high | ISSUE_LC |
-| link-foundation | ui | (c) high, (a)(d)(e) medium, (b)(f) low | medium | ISSUE_UI |
-| linksplatform | Data.Doublets | (a)(c)(d)(e)(f) | high | ISSUE_DD |
-| linksplatform | doublets-rs | (a)(c)(d)(e), (f) partial | medium | ISSUE_DR |
+| link-foundation | relative-meta-logic | (b) high, (d) high, (e) medium, (a) low, (f) low | medium-high | [relative-meta-logic#197](https://github.com/link-foundation/relative-meta-logic/issues/197) |
+| link-foundation | meta-language | (c) high, (d) high, (e) high, (b) low, (f) low | high | [meta-language#256](https://github.com/link-foundation/meta-language/issues/256) |
+| link-foundation | links-notation | (b) medium, (e) low-medium, (d) low, (f) low; parser defects | low | [links-notation#455](https://github.com/link-foundation/links-notation/issues/455) |
+| link-foundation | links-client | (a)(b)(c)(d)(f) high, (e) medium | high | [links-client#28](https://github.com/link-foundation/links-client/issues/28) |
+| link-foundation | ui | (c) high, (a)(d)(e) medium, (b)(f) low | medium | [ui#299](https://github.com/link-foundation/ui/issues/299) |
+| linksplatform | Data.Doublets | (a)(c)(d)(e)(f) | high | [Data.Doublets#593](https://github.com/linksplatform/Data.Doublets/issues/593) |
+| linksplatform | doublets-rs | (a)(c)(d)(e), (f) partial | medium | [doublets-rs#100](https://github.com/linksplatform/doublets-rs/issues/100) |
 | linksplatform | platform-rs | (a)(c)(d)(e) | low, **archived** | none (see below) |
-| linksplatform | Documentation | (a)(c)(d)(e) | medium | ISSUE_DOC |
-| link-assistant | formal-ai | (a)(c)(d)(e), (b) minor | medium | ISSUE_FA |
-| link-assistant | hive-mind | (a)(b)(c)(d)(e) | medium | ISSUE_HM |
-| link-assistant | agent | (a)(c)(d)(e), (b) uncertain | low | ISSUE_AG |
-| link-assistant | law | (a)(b)(c)(d)(e), (f) as missing capability | high | ISSUE_LAW |
+| linksplatform | Documentation | (a)(c)(d)(e) | medium | [Documentation#36](https://github.com/linksplatform/Documentation/issues/36) |
+| link-assistant | formal-ai | (a)(c)(d)(e), (b) minor | medium | [formal-ai#1687](https://github.com/link-assistant/formal-ai/issues/1687) |
+| link-assistant | hive-mind | (a)(b)(c)(d)(e) | medium | [hive-mind#4226](https://github.com/link-assistant/hive-mind/issues/4226) |
+| link-assistant | agent | (a)(c)(d)(e), (b) uncertain | low | [agent#347](https://github.com/link-assistant/agent/issues/347) |
+| link-assistant | law | (a)(b)(c)(d)(e), (f) as missing capability | high | [law#4](https://github.com/link-assistant/law/issues/4) |
 
 ## What the core offers each repository
 
@@ -272,15 +272,15 @@ this audit. None uses a closing keyword for issue #11.
 
 | Repository | Issue |
 |------------|-------|
-| link-foundation/relative-meta-logic | ISSUE_RML |
-| link-foundation/meta-language | ISSUE_ML |
-| link-foundation/links-notation | ISSUE_LN |
-| link-foundation/links-client | ISSUE_LC |
-| link-foundation/ui | ISSUE_UI |
-| linksplatform/Data.Doublets | ISSUE_DD |
-| linksplatform/doublets-rs | ISSUE_DR |
-| linksplatform/Documentation | ISSUE_DOC |
-| link-assistant/formal-ai | ISSUE_FA |
-| link-assistant/hive-mind | ISSUE_HM |
-| link-assistant/agent | ISSUE_AG |
-| link-assistant/law | ISSUE_LAW |
+| link-foundation/relative-meta-logic | [relative-meta-logic#197](https://github.com/link-foundation/relative-meta-logic/issues/197) |
+| link-foundation/meta-language | [meta-language#256](https://github.com/link-foundation/meta-language/issues/256) |
+| link-foundation/links-notation | [links-notation#455](https://github.com/link-foundation/links-notation/issues/455) |
+| link-foundation/links-client | [links-client#28](https://github.com/link-foundation/links-client/issues/28) |
+| link-foundation/ui | [ui#299](https://github.com/link-foundation/ui/issues/299) |
+| linksplatform/Data.Doublets | [Data.Doublets#593](https://github.com/linksplatform/Data.Doublets/issues/593) |
+| linksplatform/doublets-rs | [doublets-rs#100](https://github.com/linksplatform/doublets-rs/issues/100) |
+| linksplatform/Documentation | [Documentation#36](https://github.com/linksplatform/Documentation/issues/36) |
+| link-assistant/formal-ai | [formal-ai#1687](https://github.com/link-assistant/formal-ai/issues/1687) |
+| link-assistant/hive-mind | [hive-mind#4226](https://github.com/link-assistant/hive-mind/issues/4226) |
+| link-assistant/agent | [agent#347](https://github.com/link-assistant/agent/issues/347) |
+| link-assistant/law | [law#4](https://github.com/link-assistant/law/issues/4) |

@@ -37,6 +37,7 @@ kernel ...` CLI subcommands.
 | [`research/ecosystem-linksplatform.md`](./research/ecosystem-linksplatform.md) | Audit of `Data.Doublets`, `doublets-rs`, `platform-rs`, `Documentation` |
 | [`research/ecosystem-link-assistant.md`](./research/ecosystem-link-assistant.md) | Audit of `formal-ai`, `hive-mind`, `agent`, `law` |
 | [`raw-data/`](./raw-data/) | Issue and pull request JSON as fetched from the GitHub API |
+| [`filed-issues/`](./filed-issues/) | The twelve cross-repository issues filed from the ecosystem audit, one body per repository, with their URLs |
 
 ## Timeline
 
@@ -103,7 +104,7 @@ kernel ...` CLI subcommands.
 | Kernel integration (`tests/integration/kernel.rs`) | every `networks/**/*.lino` parses; whole conformance corpus passes | passed |
 | CLI integration (`tests/integration/kernel_cli.rs`) | `version`, `hash`, `prove`, `value`, `merge`, `render`, `conformance`, `api` | 8 passed |
 | Conformance corpus | `meta-ontology kernel conformance networks/conformance -n networks` | 9 suites, all checks passed |
-| JS tests | `node --test js/test/` | 7 passed |
+| JS tests | `node --test js/test/*.test.mjs` | 7 passed |
 | JS conformance | `node js/conformance.mjs` | same 9 suites, all passed |
 | Rust/JS parity | `node js/parity.mjs` | 25 requests, 0 differences |
 | WASM module | zero imports, exports `memory`, `kernel_alloc`, `kernel_run_json`, `kernel_free_result` | 406 KB release build |
