@@ -25,7 +25,10 @@
 //! A token is a run of letters and digits, with an apostrophe, a hyphen or
 //! an underscore inside it (`don't`, `well-known`), or with a point or a
 //! comma between digits (`3.14`); any other character that is not a space
-//! is a token by itself (`(`, `+`, `.`). A token is a `word` when it has a
+//! is a token by itself (`(`, `+`, `.`). The line is read in graphemes, so
+//! the combining marks after a letter stay in its word: an accent written
+//! apart (`e` and U+0301), the vowel signs and the virama of Devanagari, the
+//! points of Hebrew and Arabic. A token is a `word` when it has a
 //! letter, a `numeral` when it has only digits, points and commas, and a
 //! `symbol` otherwise: its shape is described once, so that a grammar can
 //! give a category to every numeral at once. A word is written in lower
@@ -42,6 +45,7 @@
 use super::names::{lexical_name, Sink};
 use super::Options;
 use crate::kernel::Term;
+use unicode_segmentation::UnicodeSegmentation;
 
 /// The shape of a token.
 fn shape(token: &str) -> &'static str {
@@ -54,35 +58,54 @@ fn shape(token: &str) -> &'static str {
     }
 }
 
-/// The tokens of one line.
+/// True when the grapheme `g` starts with a letter or a digit: the marks
+/// that follow its first character (an accent written apart, a vowel sign,
+/// a virama, the points of Hebrew or Arabic) belong to it.
+fn alphanumeric(g: &str) -> bool {
+    g.chars().next().is_some_and(char::is_alphanumeric)
+}
+
+fn numeric(g: &str) -> bool {
+    g.chars().next().is_some_and(char::is_numeric)
+}
+
+/// The tokens of one line, read one grapheme (a character with the marks
+/// that combine with it) at a time, so that a word written with combining
+/// marks is one token.
 fn tokens(line: &str) -> Vec<&str> {
-    let chars: Vec<(usize, char)> = line.char_indices().collect();
+    let graphemes: Vec<(usize, &str)> = line.grapheme_indices(true).collect();
     let mut out = Vec::new();
     let mut at = 0;
-    while at < chars.len() {
-        let (start, c) = chars[at];
-        if c.is_whitespace() {
+    while at < graphemes.len() {
+        let (start, g) = graphemes[at];
+        if let Some(space) = g.chars().next().filter(|c| c.is_whitespace()) {
+            // Marks after a space combine with it: they are a symbol.
+            let marks = &g[space.len_utf8()..];
+            if !marks.trim_start().is_empty() {
+                let skip = start + g.len() - marks.trim_start().len();
+                out.push(&line[skip..start + g.len()]);
+            }
             at += 1;
             continue;
         }
         let mut end = at + 1;
-        if c.is_alphanumeric() {
-            while end < chars.len() {
-                let here = chars[end].1;
-                let next_alphanumeric =
-                    chars.get(end + 1).is_some_and(|(_, n)| n.is_alphanumeric());
-                let inside = matches!(here, '\'' | '\u{2019}' | '-' | '_') && next_alphanumeric;
-                let between_digits = matches!(here, '.' | ',')
-                    && chars[end - 1].1.is_numeric()
-                    && chars.get(end + 1).is_some_and(|(_, n)| n.is_numeric());
-                if here.is_alphanumeric() || inside || between_digits {
+        if alphanumeric(g) {
+            while end < graphemes.len() {
+                let here = graphemes[end].1;
+                let next = graphemes.get(end + 1).map(|(_, n)| *n);
+                let inside =
+                    matches!(here, "'" | "\u{2019}" | "-" | "_") && next.is_some_and(alphanumeric);
+                let between_digits = matches!(here, "." | ",")
+                    && numeric(graphemes[end - 1].1)
+                    && next.is_some_and(numeric);
+                if alphanumeric(here) || inside || between_digits {
                     end += 1;
                 } else {
                     break;
                 }
             }
         }
-        let stop = chars.get(end).map_or(line.len(), |(i, _)| *i);
+        let stop = graphemes.get(end).map_or(line.len(), |(i, _)| *i);
         out.push(&line[start..stop]);
         at = end;
     }
@@ -224,6 +247,40 @@ mod tests {
                 "(t.1.0 (token Да t.1.1))",
                 "(Да (shape word))",
             ]
+        );
+    }
+
+    #[test]
+    fn combining_marks_stay_in_their_word() {
+        // `café` with the accent written apart (U+0301), Hindi with vowel
+        // signs and a virama, and pointed Hebrew: every mark is a category M
+        // character, which is not alphanumeric, and none may split a word.
+        assert_eq!(
+            tokens("Cafe\u{301} \u{939}\u{93f}\u{928}\u{94d}\u{926}\u{940} \u{5e9}\u{5c1}\u{5b8}\u{5dc}\u{5d5}\u{5b9}\u{5dd}."),
+            [
+                "Cafe\u{301}",
+                "\u{939}\u{93f}\u{928}\u{94d}\u{926}\u{940}",
+                "\u{5e9}\u{5c1}\u{5b8}\u{5dc}\u{5d5}\u{5b9}\u{5dd}",
+                ".",
+            ]
+        );
+        // A mark after an apostrophe, a hyphen or a digit is still inside.
+        assert_eq!(
+            tokens("l'e\u{301}te\u{301} well-e\u{301} 3.1\u{301}4"),
+            ["l'e\u{301}te\u{301}", "well-e\u{301}", "3.1\u{301}4"]
+        );
+        // A mark with nothing before it is a symbol by itself.
+        assert_eq!(tokens(" \u{301}a"), ["\u{301}", "a"]);
+        let imported = import(
+            Format::Text,
+            "cafe\u{301} au lait\n",
+            &Options::named("doc"),
+        )
+        .unwrap();
+        let links: Vec<String> = imported.links.iter().map(|(_, d)| d.to_string()).collect();
+        assert!(
+            links.contains(&"(doc.1 (ends doc.1.3))".to_owned()),
+            "{links:?}"
         );
     }
 }

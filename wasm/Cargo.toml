@@ -17,6 +17,7 @@ crate-type = ["cdylib", "rlib"]
 links-notation = "0.32"
 serde_json = "1"
 sha2 = "0.10"
+unicode-segmentation = "1.13"
 
 [dev-dependencies]
 # The tests of the shared import module (`spill`) write to a scratch directory.

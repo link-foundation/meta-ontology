@@ -718,12 +718,13 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
         KernelCmd::Merge {
             inputs,
             policy,
-            json,
+            // `--json` conflicts with `--spill`: clap refuses the two.
+            json: _,
             spill: Some(dir),
             buckets,
             foundation,
             naming,
-        } if !json => run_merge_on_disk(
+        } => run_merge_on_disk(
             &inputs,
             policy.as_deref(),
             (&foundation, &naming),
