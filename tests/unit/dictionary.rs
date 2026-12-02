@@ -2,6 +2,7 @@
 //! the kernel: one definition per name, statements listed under `and`.
 //! The loader reads that form, and still reads the earlier records.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
@@ -272,6 +273,46 @@ fn the_seed_words_of_the_core_are_dictionary_concepts() {
     }
 }
 
+/// The concepts that are circular in the published ontologies each name at
+/// least one of their counterparts there, under the name an import of that
+/// ontology gives it: a mapping points at a node, not at a spelling.
+#[test]
+fn the_circular_concepts_are_mapped_to_names_the_importers_write() {
+    let o = load_from_dir(data_dir()).expect("load");
+    for word in [
+        "thing",
+        "class",
+        "property",
+        "relation",
+        "concept",
+        "set",
+        "entity",
+        "link",
+        "reference",
+        "name",
+    ] {
+        let concept = o.find(word).expect(word);
+        assert!(!concept.mappings.is_empty(), "`{word}` has no mapping");
+    }
+    let prefixes: BTreeSet<&str> = meta_ontology::import::names::WELL_KNOWN
+        .iter()
+        .map(|(prefix, _)| *prefix)
+        .collect();
+    let mut mappings = 0;
+    for name in o.names() {
+        for mapping in &o.find(name).expect("concept").mappings {
+            mappings += 1;
+            let (prefix, local) = mapping
+                .external
+                .split_once('.')
+                .unwrap_or_else(|| panic!("`{}` has no prefix", mapping.external));
+            assert!(prefixes.contains(prefix), "{}", mapping.external);
+            assert!(!local.is_empty(), "{}", mapping.external);
+        }
+    }
+    assert!(mappings >= 20, "{mappings} mappings");
+}
+
 /// Every language of the dictionary names every prime, in its own script.
 /// The tables are read before the file that declares the primes, and the
 /// words still reach their concepts.
@@ -310,4 +351,28 @@ fn no_concept_is_also_an_allowed_word() {
     let o = load_from_dir(data_dir()).expect("load");
     let both: Vec<&str> = o.names().filter(|name| o.is_allowed(name)).collect();
     assert!(both.is_empty(), "{both:?}");
+}
+
+/// The dictionary describes itself: every word of every definition is a
+/// concept or an allowed word, as it is, lower-cased, or as one of the
+/// trivial English lemmas the scanner of `check-words` tries.
+#[test]
+fn every_word_of_a_definition_is_a_concept_or_an_allowed_word() {
+    let o = load_from_dir(data_dir()).expect("load");
+    let mut unknown = Vec::new();
+    for name in o.names() {
+        for definition in &o.find(name).expect("concept").definitions {
+            for word in &definition.words {
+                let lower = word.to_lowercase();
+                let lemmas = ["ies", "es", "s", "ed", "ing", "ly"]
+                    .iter()
+                    .filter_map(|suffix| lower.strip_suffix(suffix))
+                    .flat_map(|stem| [stem.to_string(), format!("{stem}y")]);
+                if !o.covers(&lower) && !lemmas.into_iter().any(|lemma| o.covers(&lemma)) {
+                    unknown.push(format!("{name}: {word}"));
+                }
+            }
+        }
+    }
+    assert!(unknown.is_empty(), "{unknown:#?}");
 }

@@ -318,3 +318,52 @@ theory: allowlist english noun
 trust: allowlist english noun
 valued: allowlist english adjective
 zfc: allowlist acronym set theory
+block: allowlist lino term indented group of statements
+came: allowlist english past of come
+conflict: allowlist english noun
+core: allowlist english noun
+decision: allowlist english noun
+default: allowlist programming term
+dictionary: allowlist english noun
+down: allowlist english adverb
+dublin: allowlist proper noun Dublin Core vocabulary
+eleven: allowlist english number
+equivalent: allowlist mathematics term
+evaluate: allowlist programming term
+everything: allowlist english pronoun
+five: allowlist english number
+foaf: allowlist acronym friend of a friend vocabulary
+goal: allowlist mathematics term
+hold: allowlist english verb
+importer: allowlist programming term
+indent: allowlist programming term
+isolate: allowlist english verb
+keep: allowlist english verb
+layer: allowlist english noun
+mean: allowlist english verb
+measured: allowlist english past participle
+nine: allowlist english number
+nothing: allowlist english pronoun
+once: allowlist english adverb
+operational: allowlist mathematics semantics term
+package: allowlist programming term
+pattern: allowlist programming term
+planned: allowlist english past participle
+policy: allowlist english noun
+prove: allowlist mathematics term
+proven: allowlist english past participle
+publish: allowlist english verb
+reader: allowlist programming term
+redefined: allowlist english past participle
+registry: allowlist programming term
+rule: allowlist mathematics term
+said: allowlist english past of say
+script: allowlist linguistic technical term writing system
+skos: allowlist acronym simple knowledge organization system
+statement: allowlist lino term
+theorem: allowlist mathematics term
+together: allowlist english adverb
+too: allowlist english adverb
+twice: allowlist english adverb
+upload: allowlist programming term
+vision: allowlist english noun

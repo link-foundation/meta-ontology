@@ -540,3 +540,77 @@ trips: allowlist english noun plural
 typed: allowlist english past participle
 validated: allowlist english past participle
 verified: allowlist english past participle
+ability: allowlist english noun
+addressee: allowlist english noun
+alive: allowlist english adjective
+amount: allowlist english noun
+another: allowlist english pronoun
+attach: allowlist english verb
+basic: allowlist english adjective
+belong: allowlist english verb
+cannot: allowlist english auxiliary negated
+change: allowlist english noun
+classification: allowlist english noun
+collection: allowlist english noun
+come: allowlist english verb
+connect: allowlist english verb
+connection: allowlist english noun
+contact: allowlist english noun
+count: allowlist english verb
+degree: allowlist english noun
+direction: allowlist english noun
+earlier: allowlist english adverb comparative
+ear: allowlist english noun
+explain: allowlist english verb
+eye: allowlist english noun
+facing: allowlist english gerund
+find: allowlist english verb
+general: allowlist english adjective
+great: allowlist english adjective
+greater: allowlist english adjective comparative
+group: allowlist english noun
+higher: allowlist english adjective comparative
+identify: allowlist english verb
+later: allowlist english adverb comparative
+lexical: allowlist english adjective
+lifecycle: allowlist english noun
+location: allowlist english noun
+lot: allowlist english noun
+lower: allowlist english adjective comparative
+mention: allowlist english verb
+metalanguage: allowlist english noun
+mind: allowlist english noun
+natural: allowlist english adjective
+negation: allowlist english noun
+none: allowlist english pronoun
+normalization: allowlist english noun
+number: allowlist english noun
+opposite: allowlist english adjective
+own: allowlist english adjective
+ownership: allowlist english noun
+path: allowlist english noun
+person: allowlist english noun
+point: allowlist english noun
+possibility: allowlist english noun
+possibly: allowlist english adverb
+problem: allowlist english noun
+proposed: allowlist english past participle
+reason: allowlist english noun
+record: allowlist english noun
+refer: allowlist english verb
+related: allowlist english past participle
+representation: allowlist english noun
+return: allowlist english verb
+share: allowlist english verb
+show: allowlist english verb
+smallest: allowlist english adjective superlative
+speaker: allowlist english noun
+speech: allowlist english noun
+stop: allowlist english verb
+supposing: allowlist english gerund
+surface: allowlist english noun
+synonym: allowlist english noun
+system: allowlist english noun
+unit: allowlist english noun
+universal: allowlist english adjective
+well: allowlist english adverb

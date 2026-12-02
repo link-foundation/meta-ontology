@@ -1,5 +1,6 @@
 dataset:
   and
+    concept dataset
     schema_version 1
     label Dataset
     origin openmetadata

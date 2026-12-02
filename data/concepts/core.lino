@@ -15,6 +15,8 @@ reference:
     origin lino
     definition reference is a name that points to a link or to a concept
     definition reference is part of a link
+    mapping dcterms.identifier
+    mapping schema.identifier
 name:
   and
     concept name
@@ -22,6 +24,9 @@ name:
     origin lino
     definition name is a reference used to identify a concept
     definition name is words attached to a concept
+    mapping schema.name
+    mapping foaf.name
+    mapping rdfs.label
 concept:
   and
     concept concept
@@ -58,6 +63,7 @@ term:
     origin lino
     definition term is a name used in the ontology
     definition term is a word that refers to a concept
+    mapping schema.DefinedTerm
 class:
   and
     concept class
@@ -76,6 +82,9 @@ type:
     definition type is a concept that says what kind of thing a thing is
     definition type is a link from a kind to a thing of that kind
     definition one thing can have many types
+    mapping rdf.type
+    mapping wdt.P31
+    mapping sumo.instance
 merge:
   and
     concept merge
@@ -99,6 +108,7 @@ relation:
     origin lino
     definition relation is a link between two or more concepts
     definition relation is a kind of property
+    mapping sumo.Relation
 set:
   and
     concept set
