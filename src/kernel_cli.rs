@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 use meta_ontology::import::api::run_value;
 use meta_ontology::import::{framenet, spill, Format};
 use meta_ontology::kernel::api::conflict_json;
+use meta_ontology::kernel::notation::lint;
 
 mod args;
 
@@ -31,7 +32,7 @@ fn fail(message: &str) -> ExitCode {
 
 /// Extensions that are an ontology format and nothing else: files with
 /// them are read out of a directory beside its `.lino` files. (`.json`,
-/// `.csv` and `.tsv` are read when they are named, and so is `.xml`, except
+/// `.csv`, `.tsv` and `.txt` are read when they are named, and so is `.xml`, except
 /// that the `FrameNet` documents of a directory are read: that database is
 /// published as one `.xml` file per frame.)
 const ONTOLOGY_EXTENSIONS: [&str; 7] = ["nt", "nq", "ttl", "rdf", "owl", "jsonld", "kif"];
@@ -200,7 +201,8 @@ fn with_foundation(req: &mut Value, foundation: &FoundationArgs) -> Result<(), S
     Ok(())
 }
 
-/// Add the `prefixes` / `declared_prefixes` fields a command was given.
+/// Add the `prefixes`, `prefix_table` and `declared_prefixes` fields a
+/// command was given.
 fn with_naming(req: &mut Value, naming: &NamingArgs) -> Result<(), String> {
     let mut prefixes = serde_json::Map::new();
     for pair in &naming.prefixes {
@@ -211,6 +213,16 @@ fn with_naming(req: &mut Value, naming: &NamingArgs) -> Result<(), String> {
     }
     if !prefixes.is_empty() {
         req["prefixes"] = Value::Object(prefixes);
+    }
+    if !naming.prefix_tables.is_empty() {
+        let mut table = String::new();
+        for path in &naming.prefix_tables {
+            let text = std::fs::read_to_string(path)
+                .map_err(|e| format!("--prefix-table {}: {e}", path.display()))?;
+            table.push_str(&text);
+            table.push('\n');
+        }
+        req["prefix_table"] = Value::String(table);
     }
     if naming.declared_prefixes {
         req["declared_prefixes"] = Value::Bool(true);
@@ -319,14 +331,29 @@ fn run_lint(paths: &[String], as_json: bool) -> ExitCode {
     if files.is_empty() {
         return fail("no .lino files given");
     }
-    let mut documents = Vec::new();
+    // The `lint` the API command runs, one file in memory at a time: a merge
+    // of ten million lines does not fit three times over.
+    let mut found = Vec::new();
     for file in &files {
-        match std::fs::read_to_string(file) {
-            Ok(text) => documents.push(json!({ "name": file.display().to_string(), "text": text })),
-            Err(e) => return fail(&format!("{}: {e}", file.display())),
+        let name = file.display().to_string();
+        let text = match std::fs::read_to_string(file) {
+            Ok(text) => text,
+            Err(e) => return fail(&format!("{name}: {e}")),
+        };
+        match lint(&name, &text) {
+            Ok(redefinitions) => found.extend(redefinitions.into_iter().map(
+                |r| json!({ "context": name, "parent": r.parent, "id": r.id, "count": r.count }),
+            )),
+            Err(e) => {
+                return finish(
+                    &json!({ "ok": false, "error": e.to_string() }),
+                    as_json,
+                    |_| {},
+                )
+            }
         }
     }
-    let response = run_value(&json!({ "command": "lint", "network": documents }));
+    let response = json!({ "ok": true, "clean": found.is_empty(), "redefinitions": found });
     let code = finish(&response, as_json, |r| {
         for found in r["redefinitions"].as_array().into_iter().flatten() {
             let parent = text(&found["parent"]);
@@ -364,6 +391,7 @@ struct ImportArgs {
     naming: NamingArgs,
     languages: Vec<String>,
     rules: bool,
+    keep_case: bool,
 }
 
 fn run_import(args: ImportArgs, foundation: &FoundationArgs, as_json: bool) -> ExitCode {
@@ -410,6 +438,9 @@ fn run_import(args: ImportArgs, foundation: &FoundationArgs, as_json: bool) -> E
     if args.rules {
         req["rules"] = Value::Bool(true);
     }
+    if args.keep_case {
+        req["keep_case"] = Value::Bool(true);
+    }
     if let Err(e) = with_foundation(&mut req, foundation) {
         return fail(&e);
     }
@@ -421,6 +452,30 @@ fn run_import(args: ImportArgs, foundation: &FoundationArgs, as_json: bool) -> E
             eprintln!(
                 "  {graphs} contexts (named graphs) are written as one network here; give the file to `kernel merge` (or use --json) to keep them apart"
             );
+        }
+    })
+}
+
+fn run_export(format: String, context: Option<String>, net: &NetworkArgs) -> ExitCode {
+    let mut req = match request("export", net) {
+        Ok(req) => req,
+        Err(e) => return fail(&e),
+    };
+    req["format"] = Value::String(format);
+    if let Some(context) = context {
+        req["context"] = Value::String(context);
+    }
+    finish(&run_value(&req), net.json, |r| {
+        print!("{}", text(&r["text"]));
+        eprintln!(
+            "exported {} ({}): {} triples, {} of them links written whole",
+            text(&r["context"]),
+            text(&r["format"]),
+            r["triples"],
+            r["links"]
+        );
+        for note in lines(&r["notes"]) {
+            eprintln!("  {note}");
         }
     })
 }
@@ -631,6 +686,7 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
             naming,
             languages,
             rules,
+            keep_case,
             json,
             foundation,
         } => run_import(
@@ -643,6 +699,7 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
                 naming,
                 languages,
                 rules,
+                keep_case,
             },
             &foundation,
             json,
@@ -651,7 +708,13 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
             for format in lines(&r["formats"]) {
                 println!("{format}");
             }
+            eprintln!("export writes: {}", lines(&r["exports"]).join(", "));
         }),
+        KernelCmd::Export {
+            format,
+            context,
+            net,
+        } => run_export(format, context, &net),
         KernelCmd::Merge {
             inputs,
             policy,

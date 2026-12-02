@@ -19,6 +19,7 @@ downloads them and commits nothing of them.
 | `Q42.json` | Wikidata entity JSON | Wikidata | the item `Q42` with labels in two languages, a description, `P31` and a date |
 | `conceptnet.csv` | ConceptNet assertions (tab-separated) | ConceptNet 5 | three `IsA` edges |
 | `framenet/Abandonment.xml` | FrameNet frame XML | FrameNet 1.7 | a frame with two frame elements, two relations to other frames and one lexical unit |
+| `text.txt` | plain text | `networks/grammar/en.lino` | two English sentences, one of them with two parses (who has the telescope); every line parses under `networks/grammar/parser.lino` |
 
 The five `schema.*` files hold the same twelve statements, so they import to
 the same links: `kernel hash --mode named` gives one hash for all five.

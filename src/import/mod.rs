@@ -3,8 +3,8 @@
 //! The trust kernel reads Links Notation and nothing else. Everything the
 //! rest of the world publishes its ontologies in (RDF as N-Triples, N-Quads,
 //! Turtle, RDF/XML or JSON-LD, SUMO's SUO-KIF, Wikidata's entity JSON,
-//! `ConceptNet`'s assertion tables, `FrameNet`'s frame XML) is turned into
-//! links here, *outside* the
+//! `ConceptNet`'s assertion tables, `FrameNet`'s frame XML, and plain text
+//! for a grammar to parse) is turned into links here, *outside* the
 //! kernel: an importer can only ever produce data, the kernel then reads
 //! that data like any other network, and a mistake in an importer cannot
 //! make the kernel prove something about links that were never written.
@@ -27,6 +27,7 @@
 //! | Wikidata claim `Q42 P31 Q5` | `(wd.Q42 (wdt.P31 wd.Q5))` | `wd.Q42` / `  wdt.P31 wd.Q5` |
 //! | `ConceptNet` edge `/r/IsA /c/en/cat /c/en/animal` | `(cn.c/en/cat (cn.r/IsA cn.c/en/animal))` | `cn.c/en/cat` / `  cn.r/IsA cn.c/en/animal` |
 //! | `FrameNet` frame `Abandonment` inheriting from `Intentionally_affect` | `(framenet.frame/Abandonment (framenet.Inheritance framenet.frame/Intentionally_affect))` | under `framenet.frame/Abandonment` |
+//! | plain text, line 1 `The cat`: the token `cat` between positions 1 and 2 | `(doc.1.1 (token (cat doc.1.2)))` | `doc.1.1` / `  token cat doc.1.2` |
 //!
 //! The only definitions an importer writes are the ones a name cannot exist
 //! without: a prefix (`rdfs: namespace <IRI>`) and, when rules are asked
@@ -37,7 +38,9 @@
 //! document it came from, so that two ontologies that talk about
 //! `rdfs.subClassOf` meet on that name when they are merged. Every prefix
 //! that was used is itself written down as a link (`rdfs: namespace <IRI>`),
-//! so the IRIs can be recovered from the links.
+//! so the IRIs can be recovered from the links. The table of prefixes is
+//! links too, `networks/prefixes/well-known.lino`, and a caller may give
+//! another one in its place ([`prefixes`]).
 //!
 //! A name is written the way Links Notation writes any reference: bare when
 //! it can be, quoted when it holds a colon, a space, a parenthesis or a
@@ -45,6 +48,11 @@
 //! the versioned literal `~1{hex}` when it is empty or holds a line break or
 //! another control character, which no quoting can carry. All three read
 //! back to the same name.
+//!
+//! The way back is [`export`]: a network written as N-Triples, N-Quads,
+//! Turtle or JSON-LD, each description a triple and every other link
+//! written whole as Links Notation, so that importing the export gives the
+//! links back and a document can be converted from one format to another.
 //!
 //! The module has no dependency beyond the kernel's own (`serde_json` for
 //! the two JSON formats), does no input or output and fetches nothing: a
@@ -59,13 +67,16 @@ use crate::kernel::{Duplet, Foundation, Network};
 
 pub mod api;
 pub mod conceptnet;
+pub mod export;
 pub mod framenet;
 pub mod jsonld;
 pub mod kif;
 pub mod names;
+pub mod prefixes;
 pub mod rdfxml;
 pub mod scan;
 pub mod spill;
+pub mod text;
 pub mod turtle;
 pub mod wikidata;
 pub mod xml;
@@ -91,10 +102,13 @@ pub enum Format {
     ConceptNet,
     /// `FrameNet` frames, frame relations and semantic types (`.xml`).
     FrameNet,
+    /// Plain text (`.txt`): every line a segment of tokens, for a grammar
+    /// written as rules to parse (see [`text`]).
+    Text,
 }
 
 /// Every format, in the order they are documented.
-pub const FORMATS: [Format; 9] = [
+pub const FORMATS: [Format; 10] = [
     Format::NTriples,
     Format::NQuads,
     Format::Turtle,
@@ -104,6 +118,7 @@ pub const FORMATS: [Format; 9] = [
     Format::Wikidata,
     Format::ConceptNet,
     Format::FrameNet,
+    Format::Text,
 ];
 
 impl Format {
@@ -120,6 +135,7 @@ impl Format {
             Self::Wikidata => "wikidata",
             Self::ConceptNet => "conceptnet",
             Self::FrameNet => "framenet",
+            Self::Text => "text",
         }
     }
 
@@ -150,6 +166,7 @@ impl Format {
             "jsonld" => Self::JsonLd,
             "kif" => Self::Kif,
             "csv" | "tsv" => Self::ConceptNet,
+            "txt" => Self::Text,
             "json" => {
                 if wikidata::looks_like(text) {
                     Self::Wikidata
@@ -174,9 +191,11 @@ pub struct Options {
     /// own context and the namespace `sumo` keeps where a statement came
     /// from and still gives `Human` one name.
     pub namespace: Option<String>,
-    /// Extra `prefix -> namespace IRI` pairs; they win over the built-in
-    /// table.
+    /// Extra `prefix -> namespace IRI` pairs; they win over the table.
     pub prefixes: Vec<(String, String)>,
+    /// The table of prefixes every name is written with; the built-in one
+    /// ([`prefixes::well_known`]) when `None`. See [`prefixes`].
+    pub prefix_table: Option<prefixes::Table>,
     /// Also use the prefixes the document declares for namespaces that
     /// have none (see [`names`]). Names then depend on the document's own
     /// abbreviations: right for reading one document, and to be used with
@@ -191,6 +210,10 @@ pub struct Options {
     /// The foundation whose words those rules are written with (`rule`,
     /// and the conjunction of several premises); the core when `None`.
     pub foundation: Option<Arc<Foundation>>,
+    /// Keep the case of words as written (plain text only); by default a
+    /// word is read in lower case and its written form kept as its
+    /// `surface`.
+    pub keep_case: bool,
 }
 
 impl Options {
@@ -359,6 +382,7 @@ fn read(
         Format::Wikidata => wikidata::read(text, options, &mut sink)?,
         Format::ConceptNet => conceptnet::read(text, &mut sink)?,
         Format::FrameNet => framenet::read(text, &mut sink)?,
+        Format::Text => text::read(text, options, &mut sink),
     }
     Ok(sink.finish())
 }

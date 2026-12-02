@@ -26,13 +26,20 @@ pub struct FoundationArgs {
 /// The name of an IRI depends on the IRI alone: a well-known namespace has
 /// one short name (`rdfs.`, `owl.`, `schema.`, `wd.`...), any other IRI
 /// keeps its full text. So one resource has one name in every file, however
-/// each file abbreviates it, and files merge on what they share.
+/// each file abbreviates it, and files merge on what they share. The table
+/// of well-known namespaces is `networks/prefixes/well-known.lino`.
 #[derive(Args, Debug, Clone, Default)]
 pub struct NamingArgs {
-    /// A `prefix=IRI` pair naming a namespace; it wins over the built-in
+    /// A `prefix=IRI` pair naming a namespace; it wins over the table of
     /// prefixes. May be repeated.
     #[arg(long = "prefix", value_name = "PREFIX=IRI")]
     pub prefixes: Vec<String>,
+    /// A `.lino` table of prefixes to use instead of the built-in one
+    /// (`p` described by `namespace <IRI>`, as in
+    /// `networks/prefixes/well-known.lino`). May be repeated: the tables
+    /// are read one after the other.
+    #[arg(long = "prefix-table", value_name = "PATH")]
+    pub prefix_tables: Vec<PathBuf>,
     /// Also use the prefixes each file declares for itself (`@prefix`,
     /// `xmlns:`, `@context`). Two files that give one prefix to two
     /// namespaces are then refused.
@@ -49,8 +56,9 @@ pub struct NamingArgs {
 ///
 /// A file that is not Links Notation is imported first, its format told
 /// from its extension: `.nt`, `.nq`, `.ttl`, `.rdf`/`.owl`/`.xml`,
-/// `.jsonld`, `.kif`, `.json` (Wikidata entities or JSON-LD) and
-/// `.csv`/`.tsv` (`ConceptNet` assertions). `sumo=dir` reads every file of
+/// `.jsonld`, `.kif`, `.json` (Wikidata entities or JSON-LD),
+/// `.csv`/`.tsv` (`ConceptNet` assertions) and `.txt` (plain text, one
+/// segment to parse per line). `sumo=dir` reads every file of
 /// a directory into the one namespace `sumo`.
 #[derive(Args, Debug, Clone, Default)]
 pub struct NetworkArgs {
@@ -98,7 +106,8 @@ pub enum KernelCmd {
         /// File to read, or `-` for stdin (then give `--format`).
         file: String,
         /// Format, when the file name does not tell: ntriples, nquads,
-        /// turtle, rdfxml, jsonld, kif, wikidata, conceptnet or framenet.
+        /// turtle, rdfxml, jsonld, kif, wikidata, conceptnet, framenet or
+        /// text.
         #[arg(long, value_name = "FORMAT")]
         format: Option<String>,
         /// Name of the import: the context of its links and the scope of
@@ -120,14 +129,38 @@ pub enum KernelCmd {
         /// Also read Horn implications as kernel rules (KIF).
         #[arg(long)]
         rules: bool,
+        /// Keep the case of words as written (text); by default a word is
+        /// read in lower case and its written form kept as its `surface`.
+        #[arg(long = "keep-case")]
+        keep_case: bool,
         /// Print the JSON API response instead of the links.
         #[arg(long)]
         json: bool,
         #[command(flatten)]
         foundation: FoundationArgs,
     },
-    /// List the foreign formats `import` reads.
+    /// List the foreign formats `import` reads, one per line, and on standard
+    /// error those `export` writes.
     Formats,
+    /// Write a network as RDF: ntriples, nquads, turtle or jsonld.
+    ///
+    /// Each description `(s (p o))` is the triple `s p o`, with the IRIs an
+    /// import gives the names; every other link (a definition, a rule) is
+    /// written whole, as Links Notation in a literal, so importing the
+    /// export gives the links back. The networks may be foreign:
+    /// `kernel export --format turtle -n schema.jsonld` converts. The
+    /// document goes to stdout; what was written goes to stderr.
+    Export {
+        /// ntriples, nquads, turtle or jsonld.
+        #[arg(long, value_name = "FORMAT")]
+        format: String,
+        /// Context written as the default graph (default: that of the
+        /// first link). The others are named graphs in nquads and jsonld.
+        #[arg(long, value_name = "NAME")]
+        context: Option<String>,
+        #[command(flatten)]
+        net: NetworkArgs,
+    },
     /// Merge networks deterministically with a policy, keeping provenance.
     ///
     /// Foreign ontologies are imported first, so

@@ -7,9 +7,10 @@
 //!   foreign document into Links Notation. `format` is one of
 //!   [`FORMATS`](super::FORMATS); without it the format is guessed from
 //!   `file`, the document's file name. `context` names the import (default
-//!   `import`), and `namespace`, `prefixes` (an object), `declared_prefixes`,
-//!   `base`, `languages` (an array) and `rules` are the fields of
-//!   [`Options`](super::Options).
+//!   `import`), and `namespace`, `prefixes` (an object), `prefix_table`
+//!   (Links Notation, see [`prefixes`](super::prefixes)),
+//!   `declared_prefixes`, `base`, `languages` (an array), `rules` and
+//!   `keep_case` are the fields of [`Options`](super::Options).
 //! * wherever a kernel command takes documents as an array of
 //!   `{name, text}` objects (the `inputs` of `merge`, the `network` of
 //!   `prove`, `entails`, `hash` and the others, `a` and `b`, `base`,
@@ -18,7 +19,7 @@
 //!   the kernel is asked about the links. The response then also lists
 //!   `imports`, what each import says about itself.
 //!
-//! `prefixes` and `declared_prefixes` may also be given once, beside the
+//! `prefixes`, `prefix_table` and `declared_prefixes` may also be given once, beside the
 //! command, for every document of the request; a document's own are used
 //! over them. The name of an IRI depends on those `prefixes` and on nothing
 //! a document says, so the documents of a request agree on every name. A
@@ -27,7 +28,15 @@
 //! names of different things would run together, and the request is refused
 //! instead.
 //!
-//! `{"command": "formats"}` lists the formats. A request with no foreign
+//! `{"command": "export", "format": "turtle", "network": ...}` writes the
+//! network (its documents may be foreign, and are imported first) in one
+//! of the formats of [`export`](super::export): `context` names the
+//! default graph, and `prefixes` and `prefix_table` name the namespaces as
+//! in an import. The response has the `text`, the number of `triples` and
+//! of `links` written whole, the `prefixes` used and `notes`.
+//!
+//! `{"command": "formats"}` lists the formats an import reads and, as
+//! `exports`, those an export writes. A request with no foreign
 //! document goes to the kernel unchanged, so a host that routes everything
 //! through here answers kernel requests exactly as the kernel does.
 //!
@@ -129,6 +138,18 @@ fn options_of(
     prefixes_of(req, &mut prefixes)?;
     prefixes_of(object, &mut prefixes)?;
     options.prefixes = prefixes.into_iter().collect();
+    let table = match object.get("prefix_table") {
+        None | Some(Value::Null) => req.get("prefix_table"),
+        own => own,
+    };
+    match table {
+        None | Some(Value::Null) => {}
+        Some(Value::String(text)) => {
+            let table = super::prefixes::read(text).map_err(|e| format!("`prefix_table`: {e}"))?;
+            options.prefix_table = Some(table);
+        }
+        Some(_) => return Err("`prefix_table` must be a string of Links Notation".to_owned()),
+    }
     match object.get("languages") {
         None | Some(Value::Null) => {}
         Some(Value::Array(languages)) => {
@@ -142,6 +163,7 @@ fn options_of(
         Some(_) => return Err("`languages` must be an array of strings".to_owned()),
     }
     options.rules = flag_of(object, "rules")?.unwrap_or(false);
+    options.keep_case = flag_of(object, "keep_case")?.unwrap_or(false);
     if options.rules {
         options.foundation = Some(kernel::api::reader(req).map_err(|e| e.to_string())?);
     }
@@ -306,6 +328,38 @@ fn import_request(req: &Map<String, Value>) -> Result<Option<(Value, Vec<Value>)
     Ok(request.map(|request| (Value::Object(request), imports)))
 }
 
+/// Write the network of an `export` request, its foreign documents
+/// imported first.
+fn run_export(req: &Map<String, Value>) -> Result<Value, String> {
+    let name = text_of(req, "format")?;
+    let format = Format::from_name(name).ok_or_else(|| format!("unknown format `{name}`"))?;
+    let (request, imports) = match import_request(req)? {
+        Some((Value::Object(request), imports)) => (request, imports),
+        _ => (req.clone(), Vec::new()),
+    };
+    let selection = kernel::api::Selection::of(&request).map_err(|e| e.to_string())?;
+    let net = selection
+        .network(&request, "network")
+        .map_err(|e| e.to_string())?;
+    let context = match req.get("context") {
+        None | Some(Value::Null) => "",
+        Some(Value::String(context)) => context.as_str(),
+        Some(_) => return Err("`context` must be a string".to_owned()),
+    };
+    let exported = super::export::export(format, &net, &options_of(req, req, context)?)?;
+    Ok(json!({
+        "ok": true,
+        "format": format.name(),
+        "context": exported.context,
+        "text": exported.text,
+        "triples": exported.triples,
+        "links": exported.links,
+        "prefixes": exported.prefixes,
+        "notes": exported.notes,
+        "imports": imports,
+    }))
+}
+
 fn failure(error: &str) -> Value {
     json!({ "ok": false, "error": error })
 }
@@ -329,7 +383,9 @@ pub fn run_value(request: &Value) -> Value {
         Some("formats") => json!({
             "ok": true,
             "formats": FORMATS.iter().map(|f| f.name()).collect::<Vec<_>>(),
+            "exports": super::export::FORMATS.iter().map(|f| f.name()).collect::<Vec<_>>(),
         }),
+        Some("export") => run_export(req).unwrap_or_else(|error| failure(&error)),
         _ => match import_request(req) {
             Ok(None) => kernel::api::run_value(request),
             Ok(Some((request, imports))) => {
@@ -418,10 +474,10 @@ mod tests {
             "command": "import", "file": "data/zoo.TTL", "text": TURTLE, "context": "zoo",
         }));
         assert_eq!(by_file, by_format);
-        by_file = run(&json!({ "command": "import", "file": "zoo.txt", "text": TURTLE }));
+        by_file = run(&json!({ "command": "import", "file": "zoo.doc", "text": TURTLE }));
         assert_eq!(
             by_file["error"],
-            "the format of `zoo.txt` cannot be told from its name; give `format`"
+            "the format of `zoo.doc` cannot be told from its name; give `format`"
         );
     }
 
@@ -561,7 +617,7 @@ mod tests {
         );
         assert_eq!(
             error(json!({ "command": "import", "text": "", "format": "docx" })),
-            "unknown format `docx`; the formats are ntriples, nquads, turtle, rdfxml, jsonld, kif, wikidata, conceptnet, framenet (and `lino`)"
+            "unknown format `docx`; the formats are ntriples, nquads, turtle, rdfxml, jsonld, kif, wikidata, conceptnet, framenet, text (and `lino`)"
         );
         assert_eq!(
             error(json!({ "command": "import", "format": "turtle", "text": "ex:a ex:b" })),
@@ -599,7 +655,8 @@ mod tests {
                 "kif",
                 "wikidata",
                 "conceptnet",
-                "framenet"
+                "framenet",
+                "text"
             ])
         );
         for request in [

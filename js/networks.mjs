@@ -13,7 +13,7 @@ import path from 'node:path';
 /** Extensions read out of a directory beside its `.lino` files. */
 const ONTOLOGY_EXTENSIONS = ['nt', 'nq', 'ttl', 'rdf', 'owl', 'jsonld', 'kif'];
 /** Extensions that are a foreign format only when the file is named. */
-const NAMED_EXTENSIONS = ['json', 'csv', 'tsv', 'xml'];
+const NAMED_EXTENSIONS = ['json', 'csv', 'tsv', 'xml', 'txt'];
 const FRAMENET = 'http://framenet.icsi.berkeley.edu';
 
 function extension(file) {

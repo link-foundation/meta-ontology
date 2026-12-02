@@ -74,7 +74,7 @@ enum Cmd {
     },
     /// Frozen trust kernel commands over `.lino` networks (no data dir).
     #[command(subcommand)]
-    Kernel(kernel_cli::KernelCmd),
+    Kernel(Box<kernel_cli::KernelCmd>),
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -93,7 +93,7 @@ enum PlanFormat {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     if let Cmd::Kernel(cmd) = cli.cmd {
-        return kernel_cli::run(cmd);
+        return kernel_cli::run(*cmd);
     }
     let ontology = cli.data.as_ref().map_or_else(load_default, load_from_dir);
     let ontology = match ontology {

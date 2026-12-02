@@ -289,9 +289,9 @@ fn the_circular_concepts_are_mapped_to_names_the_importers_write() {
         let concept = o.find(word).expect(word);
         assert!(!concept.mappings.is_empty(), "`{word}` has no mapping");
     }
-    let prefixes: BTreeSet<&str> = meta_ontology::import::names::WELL_KNOWN
+    let prefixes: BTreeSet<&str> = meta_ontology::import::prefixes::well_known()
         .iter()
-        .map(|(prefix, _)| *prefix)
+        .map(|(prefix, _)| prefix.as_str())
         .collect();
     let mut mappings = 0;
     for name in o.names() {

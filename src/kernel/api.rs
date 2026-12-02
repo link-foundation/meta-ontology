@@ -146,7 +146,12 @@ impl Selection {
 
     /// Read the documents of `key` and switch the network to the selected
     /// foundation as the registry and the network together declare it.
-    fn network(&self, req: &Map<String, Value>, key: &str) -> Result<Network, KernelError> {
+    ///
+    /// # Errors
+    ///
+    /// When a document is missing or is not a network, or the foundation
+    /// is not declared.
+    pub fn network(&self, req: &Map<String, Value>, key: &str) -> Result<Network, KernelError> {
         let mut net = Network::with_foundation(Arc::clone(&self.reader));
         for (ctx, text) in documents_arg(req, key)? {
             net.absorb(&ctx, &text)?;

@@ -14,7 +14,7 @@ use super::kernel_cli::{kernel, stderr, stdout, write_temp};
 const DIR: &str = "tests/fixtures/ontologies";
 
 /// Every fixture, with the format its name tells and the links it holds.
-const FIXTURES: [(&str, &str, usize); 10] = [
+const FIXTURES: [(&str, &str, usize); 11] = [
     ("schema.ttl", "turtle", 16),
     ("schema.nt", "ntriples", 16),
     ("schema.nq", "nquads", 16),
@@ -25,6 +25,7 @@ const FIXTURES: [(&str, &str, usize); 10] = [
     ("Q42.json", "wikidata", 13),
     ("conceptnet.csv", "conceptnet", 5),
     ("framenet/Abandonment.xml", "framenet", 21),
+    ("text.txt", "text", 32),
 ];
 
 /// The fixtures as inputs of one merge, each under the name of its source.
@@ -83,7 +84,8 @@ fn formats_lists_every_reader() {
             "kif",
             "wikidata",
             "conceptnet",
-            "framenet"
+            "framenet",
+            "text"
         ]
     );
     for (_, format, _) in FIXTURES {
@@ -477,7 +479,7 @@ fn the_api_reads_foreign_documents() {
         serde_json::from_str(stdout(&out).trim()).expect("one JSON response");
     assert_eq!(
         response["formats"].as_array().map(Vec::len),
-        Some(9),
+        Some(10),
         "{response}"
     );
 }

@@ -5,9 +5,10 @@
 //! `rdfs.Class`. The prefix of a namespace is decided in this order:
 //!
 //! 1. what the caller asked for ([`super::Options::prefixes`]);
-//! 2. the built-in table [`WELL_KNOWN`], so that the popular vocabularies
-//!    have the same names whichever document mentions them and however that
-//!    document abbreviates them.
+//! 2. the table of prefixes ([`super::prefixes`]): the built-in one, or the
+//!    one the caller gave instead ([`super::Options::prefix_table`]), so
+//!    that the popular vocabularies have the same names whichever document
+//!    mentions them and however that document abbreviates them.
 //!
 //! An IRI in no known namespace keeps its full text as its name. The name
 //! of an IRI is therefore a function of the IRI and of what the caller
@@ -41,7 +42,8 @@ use std::hash::BuildHasher;
 use std::sync::Arc;
 
 use super::{Imported, Options};
-use crate::kernel::{Duplet, Term};
+use crate::kernel::notation::parse_duplet_in;
+use crate::kernel::{Duplet, Foundation, Term};
 
 /// `rdf:` namespace.
 pub const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
@@ -49,86 +51,6 @@ pub const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 pub const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
 /// `xsd:` namespace.
 pub const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
-
-/// Namespaces that always get the same prefix.
-pub const WELL_KNOWN: [(&str, &str); 73] = [
-    ("rdf", RDF),
-    ("rdfs", RDFS),
-    ("xsd", XSD),
-    ("owl", "http://www.w3.org/2002/07/owl#"),
-    ("xml", "http://www.w3.org/XML/1998/namespace"),
-    ("schema", "https://schema.org/"),
-    ("schema", "http://schema.org/"),
-    ("skos", "http://www.w3.org/2004/02/skos/core#"),
-    ("foaf", "http://xmlns.com/foaf/0.1/"),
-    ("dc", "http://purl.org/dc/elements/1.1/"),
-    ("dcterms", "http://purl.org/dc/terms/"),
-    ("dcam", "http://purl.org/dc/dcam/"),
-    ("dctype", "http://purl.org/dc/dcmitype/"),
-    ("prov", "http://www.w3.org/ns/prov#"),
-    ("vann", "http://purl.org/vocab/vann/"),
-    ("void", "http://rdfs.org/ns/void#"),
-    ("dcat", "http://www.w3.org/ns/dcat#"),
-    ("sh", "http://www.w3.org/ns/shacl#"),
-    ("time", "http://www.w3.org/2006/time#"),
-    ("geo", "http://www.opengis.net/ont/geosparql#"),
-    ("wgs", "http://www.w3.org/2003/01/geo/wgs84_pos#"),
-    ("cc", "http://creativecommons.org/ns#"),
-    ("vs", "http://www.w3.org/2003/06/sw-vocab-status/ns#"),
-    ("wd", "http://www.wikidata.org/entity/"),
-    ("wdt", "http://www.wikidata.org/prop/direct/"),
-    ("wdp", "http://www.wikidata.org/prop/"),
-    ("wikibase", "http://wikiba.se/ontology#"),
-    ("dbo", "http://dbpedia.org/ontology/"),
-    ("dbr", "http://dbpedia.org/resource/"),
-    ("dbp", "http://dbpedia.org/property/"),
-    ("cn", "http://conceptnet.io/"),
-    ("framenet", "http://framenet.icsi.berkeley.edu/"),
-    ("sumo", "http://www.ontologyportal.org/SUMO.owl#"),
-    ("obo", "http://purl.obolibrary.org/obo/"),
-    ("oboInOwl", "http://www.geneontology.org/formats/oboInOwl#"),
-    ("cyc", "http://sw.opencyc.org/concept/"),
-    ("cycAnnot", "http://sw.cyc.com/CycAnnotations_v1#"),
-    ("ontolex", "http://www.w3.org/ns/lemon/ontolex#"),
-    ("lime", "http://www.w3.org/ns/lemon/lime#"),
-    ("synsem", "http://www.w3.org/ns/lemon/synsem#"),
-    ("decomp", "http://www.w3.org/ns/lemon/decomp#"),
-    ("vartrans", "http://www.w3.org/ns/lemon/vartrans#"),
-    ("lemon", "http://lemon-model.net/lemon#"),
-    ("wn", "https://globalwordnet.github.io/schemas/wn#"),
-    ("ili", "http://globalwordnet.org/ili/"),
-    ("wnid", "https://en-word.net/id/"),
-    ("wnlemma", "https://en-word.net/lemma/"),
-    ("wn20schema", "http://www.w3.org/2006/03/wn/wn20/schema/"),
-    ("lexinfo", "http://www.lexinfo.net/ontology/2.0/lexinfo#"),
-    ("bn", "http://babelnet.org/rdf/"),
-    (
-        "dul",
-        "http://www.ontologydesignpatterns.org/ont/dul/DUL.owl#",
-    ),
-    ("skosxl", "http://www.w3.org/2008/05/skos-xl#"),
-    ("vcard", "http://www.w3.org/2006/vcard/ns#"),
-    ("org", "http://www.w3.org/ns/org#"),
-    ("adms", "http://www.w3.org/ns/adms#"),
-    ("bibo", "http://purl.org/ontology/bibo/"),
-    ("pav", "http://purl.org/pav/"),
-    ("wot", "http://xmlns.com/wot/0.1/"),
-    ("grddl", "http://www.w3.org/2003/g/data-view#"),
-    ("xhv", "http://www.w3.org/1999/xhtml/vocab#"),
-    ("eli", "http://data.europa.eu/eli/ontology#"),
-    ("gr", "http://purl.org/goodrelations/v1#"),
-    ("sioc", "http://rdfs.org/sioc/ns#"),
-    ("doap", "http://usefulinc.com/ns/doap#"),
-    ("qb", "http://purl.org/linked-data/cube#"),
-    ("sosa", "http://www.w3.org/ns/sosa/"),
-    ("ssn", "http://www.w3.org/ns/ssn/"),
-    ("odrl", "http://www.w3.org/ns/odrl/2/"),
-    ("hydra", "http://www.w3.org/ns/hydra/core#"),
-    ("as", "https://www.w3.org/ns/activitystreams#"),
-    ("ldp", "http://www.w3.org/ns/ldp#"),
-    ("oa", "http://www.w3.org/ns/oa#"),
-    ("gn", "http://www.geonames.org/ontology#"),
-];
 
 /// An RDF term.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -189,7 +111,7 @@ impl Node {
 }
 
 /// True when `label` can stand before the dot of a name.
-fn is_label(label: &str) -> bool {
+pub(super) fn is_label(label: &str) -> bool {
     let mut chars = label.chars();
     chars.next().is_some_and(char::is_alphabetic)
         && chars.all(|c| c.is_alphanumeric() || matches!(c, '_' | '-'))
@@ -214,7 +136,7 @@ pub struct Namer {
     by_namespace: HashMap<String, String>,
     /// `prefix -> namespace IRI` it was first given to.
     by_label: HashMap<String, String>,
-    /// Namespaces fixed by the caller or the built-in table.
+    /// Namespaces fixed by the caller or the table of prefixes.
     fixed: HashSet<String>,
     /// Namespace IRIs, longest first, for the longest-match lookup.
     ordered: Vec<String>,
@@ -250,7 +172,11 @@ impl Namer {
             namer.bind(label, namespace, true);
         }
         // A prefix the caller took names the caller's namespace only.
-        for (label, namespace) in WELL_KNOWN {
+        let table = options
+            .prefix_table
+            .as_ref()
+            .unwrap_or_else(|| super::prefixes::well_known());
+        for (label, namespace) in table.iter() {
             if !options.prefixes.iter().any(|(taken, _)| taken == label) {
                 namer.bind(label, namespace, true);
             }
@@ -374,8 +300,13 @@ impl Namer {
     }
 
     /// The name of an IRI: `prefix.local` in the longest known namespace
-    /// that leaves a local part, the IRI itself otherwise.
+    /// that leaves a local part, the IRI itself otherwise. An IRI an export
+    /// wrote for a name that is no IRI ([`super::export::NAME_NS`]) is that
+    /// name again.
     pub fn iri(&mut self, iri: &str) -> String {
+        if let Some(name) = super::export::decode(iri) {
+            return name;
+        }
         let found = self
             .ordered
             .iter()
@@ -489,6 +420,8 @@ pub struct Sink {
     fresh: usize,
     notes: Vec<String>,
     counted: BTreeMap<String, usize>,
+    /// The foundation a link written whole is read with.
+    foundation: Arc<Foundation>,
 }
 
 impl Sink {
@@ -513,6 +446,7 @@ impl Sink {
             fresh: 0,
             notes: Vec::new(),
             counted: BTreeMap::new(),
+            foundation: options.foundation.clone().unwrap_or_else(Foundation::core),
         }
     }
 
@@ -563,30 +497,65 @@ impl Sink {
     /// subject to the pair of predicate and object, `(s (p o))`. It is not
     /// a definition of the subject: a document may state any number of
     /// triples about one resource, and the resource exists without each.
+    ///
+    /// The triple `<...lino#links> <...lino#link> "x: a b"` an export writes
+    /// for a link that is no triple ([`super::export::LINK`]) is that link,
+    /// read as Links Notation with the import's foundation.
     pub fn triple(&mut self, subject: &Node, predicate: &str, object: &Node, graph: Option<&Node>) {
+        if predicate == super::export::LINK {
+            if let Node::Literal {
+                lexical,
+                datatype,
+                language: None,
+            } = object
+            {
+                if datatype
+                    .as_deref()
+                    .is_none_or(|d| d.strip_prefix(XSD) == Some("string"))
+                {
+                    self.whole(lexical, graph);
+                    return;
+                }
+            }
+        }
         let duplet = Term::pair(
             self.namer.term(subject),
             Term::pair(self.namer.iri_term(predicate), self.namer.term(object)),
         )
         .to_duplet();
-        match graph {
-            Some(node) => {
-                // A context is a name, not notation: it is not quoted.
-                let term = self.namer.term(node);
-                let context = term
-                    .as_name()
-                    .map_or_else(|| term.to_string(), str::to_owned);
-                let context = if let Some(known) = self.contexts.get(&context) {
-                    Arc::clone(known)
-                } else {
-                    let shared: Arc<str> = Arc::from(context.as_str());
-                    self.contexts.insert(context, Arc::clone(&shared));
-                    shared
-                };
+        let context = self.context_of(graph);
+        self.statements += 1;
+        self.keep(context, duplet);
+    }
+
+    /// A link written whole as Links Notation.
+    fn whole(&mut self, text: &str, graph: Option<&Node>) {
+        match parse_duplet_in(text, &self.foundation) {
+            Ok(duplet) => {
+                let context = self.context_of(graph);
                 self.statements += 1;
                 self.keep(context, duplet);
             }
-            None => self.link(duplet),
+            Err(_) => self.count("links written whole that are not one link"),
+        }
+    }
+
+    /// The context of a named graph, the import's own without one.
+    fn context_of(&mut self, graph: Option<&Node>) -> Arc<str> {
+        let Some(node) = graph else {
+            return Arc::clone(&self.context);
+        };
+        // A context is a name, not notation: it is not quoted.
+        let term = self.namer.term(node);
+        let context = term
+            .as_name()
+            .map_or_else(|| term.to_string(), str::to_owned);
+        if let Some(known) = self.contexts.get(&context) {
+            Arc::clone(known)
+        } else {
+            let shared: Arc<str> = Arc::from(context.as_str());
+            self.contexts.insert(context, Arc::clone(&shared));
+            shared
         }
     }
 
@@ -745,22 +714,6 @@ mod tests {
         assert_eq!(n.iri("http://example.org/x"), "http://example.org/x");
         assert_eq!(n.used["schema"], "https://schema.org/");
         assert!(!n.used.contains_key("owl"));
-    }
-
-    #[test]
-    fn the_table_gives_a_prefix_to_one_namespace() {
-        let mut namespaces = HashSet::new();
-        let mut labels: HashMap<&str, &str> = HashMap::new();
-        for (label, namespace) in WELL_KNOWN {
-            assert!(is_label(label), "{label}");
-            assert!(namespaces.insert(namespace), "{namespace} is listed twice");
-            let first = labels.entry(label).or_insert(namespace);
-            // Schema.org is published under both spellings of one address.
-            assert!(
-                *first == namespace || label == "schema",
-                "{label} names {first} and {namespace}"
-            );
-        }
     }
 
     fn declare_all(n: &mut Namer) {

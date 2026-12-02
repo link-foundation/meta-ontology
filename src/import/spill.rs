@@ -23,7 +23,10 @@
 //! only the order of the names differs (bucket by bucket, then in order of
 //! first appearance). It is deterministic for a given number of buckets.
 //! Memory holds the largest input, the facts the policy concerns and one
-//! bucket.
+//! bucket. An imported input is not held as one network: its text is read
+//! a piece at a time, each piece a run of whole statements (an importer
+//! writes no statement over two lines and declares no foundation), so it
+//! costs its text and the links of one piece.
 
 use std::collections::BTreeSet;
 use std::fs::{self, OpenOptions};
@@ -43,6 +46,38 @@ use crate::kernel::{Conflict, Duplet, Foundation, Network, Plan, Policy, Term};
 
 /// The number of buckets when none is asked for.
 pub const DEFAULT_BUCKETS: usize = 256;
+
+/// Lines of an imported document read as one network at a time.
+const PIECE_LINES: usize = 1 << 16;
+
+/// The pieces a document is read in: the whole text, or, for an imported
+/// one, runs of about [`PIECE_LINES`] lines.
+fn pieces(text: &str, imported: bool) -> Vec<&str> {
+    if imported {
+        cut(text, PIECE_LINES)
+    } else {
+        vec![text]
+    }
+}
+
+/// `text` in runs of at least `size` lines (the last may be shorter), each
+/// cut before a line that starts a statement, that is not indented.
+fn cut(text: &str, size: usize) -> Vec<&str> {
+    let mut out = Vec::new();
+    let (mut start, mut lines, mut at) = (0, 0, 0);
+    for line in text.split_inclusive('\n') {
+        if lines >= size && !line.starts_with([' ', '\t']) {
+            out.push(&text[start..at]);
+            (start, lines) = (at, 0);
+        }
+        lines += 1;
+        at += line.len();
+    }
+    if start < text.len() {
+        out.push(&text[start..]);
+    }
+    out
+}
 
 /// What a merge on disk did.
 #[derive(Clone, Debug, Default)]
@@ -197,7 +232,7 @@ fn merge_in(
     let mut summary = Summary::default();
 
     // Pass 1: read every input once, keep what the policy concerns.
-    let mut names: Vec<String> = Vec::new();
+    let mut names: Vec<(String, bool)> = Vec::new();
     let mut concerned: Vec<(Duplet, usize)> = Vec::new();
     let mut foundation: Option<Arc<Foundation>> = None;
     let mut prefixes = std::collections::BTreeMap::new();
@@ -211,38 +246,42 @@ fn merge_in(
         let Value::Object(object) = &input else {
             return Err("an input must be an object".to_owned());
         };
-        let documents = match import_document(req, object, &mut prefixes)? {
+        let (documents, imported) = match import_document(req, object, &mut prefixes)? {
             Some(imported) => {
                 summary.imports.push(imported.summary);
-                imported.documents
+                (imported.documents, true)
             }
-            None => vec![(
-                str_field(object, "name")?.to_owned(),
-                str_field(object, "text")?.to_owned(),
-            )],
+            None => (
+                vec![(
+                    str_field(object, "name")?.to_owned(),
+                    str_field(object, "text")?.to_owned(),
+                )],
+                false,
+            ),
         };
         drop(input);
         for (name, text) in documents {
-            let net = selection
-                .document(&name, &text)
-                .map_err(|e| e.to_string())?;
-            foundation.get_or_insert_with(|| net.foundation_handle());
-            for f in net.facts() {
-                if policy.concerns(&f.duplet) {
-                    concerned.push((f.duplet.clone(), names.len()));
+            for piece in pieces(&text, imported) {
+                let net = selection
+                    .document(&name, piece)
+                    .map_err(|e| e.to_string())?;
+                foundation.get_or_insert_with(|| net.foundation_handle());
+                for f in net.facts() {
+                    if policy.concerns(&f.duplet) {
+                        concerned.push((f.duplet.clone(), names.len()));
+                    }
                 }
             }
-            drop(net);
             let path = spill.input(names.len());
             fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-            names.push(name);
+            names.push((name, imported));
         }
     }
     summary.documents = names.len();
     let plan = {
         let facts: Vec<(&Duplet, &str)> = concerned
             .iter()
-            .map(|(d, k)| (d, names[*k].as_str()))
+            .map(|(d, k)| (d, names[*k].0.as_str()))
             .collect();
         Plan::new(&policy, &facts)
     };
@@ -255,31 +294,32 @@ fn merge_in(
     // Pass 2: apply the plan input by input, into the buckets.
     let mut isolated_names: Vec<(Term, String)> = Vec::new();
     let mut seen: BTreeSet<(Term, String)> = BTreeSet::new();
-    for (k, name) in names.iter().enumerate() {
+    for (k, (name, imported)) in names.iter().enumerate() {
         let path = spill.input(k);
         let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let net = selection.document(name, &text).map_err(|e| e.to_string())?;
-        drop(text);
-        let mut facts: Vec<Vec<Duplet>> = vec![Vec::new(); buckets];
-        let mut records: Vec<Vec<Duplet>> = vec![Vec::new(); buckets];
-        for f in net.facts() {
-            let (d, isolated) = plan.apply(&f.duplet, name);
-            if let Some(n) = isolated {
-                if seen.insert((n.clone(), name.clone())) {
-                    isolated_names.push((n, name.clone()));
+        for piece in pieces(&text, *imported) {
+            let net = selection.document(name, piece).map_err(|e| e.to_string())?;
+            let mut facts: Vec<Vec<Duplet>> = vec![Vec::new(); buckets];
+            let mut records: Vec<Vec<Duplet>> = vec![Vec::new(); buckets];
+            for f in net.facts() {
+                let (d, isolated) = plan.apply(&f.duplet, name);
+                if let Some(n) = isolated {
+                    if seen.insert((n.clone(), name.clone())) {
+                        isolated_names.push((n, name.clone()));
+                    }
                 }
+                if d != f.duplet {
+                    summary.isolated += 1;
+                }
+                let b = bucket_of(&d, buckets);
+                records[b].push(provenance(&foundation, &d, name));
+                facts[b].push(d);
             }
-            if d != f.duplet {
-                summary.isolated += 1;
-            }
-            let b = bucket_of(&d, buckets);
-            records[b].push(provenance(&foundation, &d, name));
-            facts[b].push(d);
+            drop(net);
+            spill.append("facts", &facts)?;
+            spill.append("records", &records)?;
         }
-        drop(net);
-        spill.append("facts", &facts)?;
-        spill.append("records", &records)?;
     }
     let mut records: Vec<Vec<Duplet>> = vec![Vec::new(); buckets];
     for d in plan.records(&foundation, &isolated_names) {
@@ -289,7 +329,11 @@ fn merge_in(
     drop(records);
 
     // Pass 3: one bucket at a time, one definition per name.
-    let merged_name = names.join("+");
+    let merged_name = names
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect::<Vec<_>>()
+        .join("+");
     let records_context = foundation.word(role::PROVENANCE).to_owned();
     for b in 0..spill.buckets {
         let mut net = Network::with_foundation(Arc::clone(&foundation));
@@ -400,6 +444,30 @@ mod tests {
             1
         );
         assert_eq!(stable_hash("x"), 0xaf63_f54c_8602_1707);
+    }
+
+    #[test]
+    fn an_imported_document_reads_the_same_in_pieces() {
+        let text = "a\n  p b\n  q c\nb: t b\nc\n  p (d (e f))\n  r a\ng: t g\n";
+        let selection = Selection::of(&Map::new()).unwrap();
+        let whole = selection.document("x", text).unwrap();
+        for size in 1..=8 {
+            let pieces = cut(text, size);
+            assert_eq!(pieces.concat(), text, "{size}");
+            let mut facts = Vec::new();
+            for piece in &pieces {
+                assert!(!piece.starts_with(' '), "{size}: {piece:?}");
+                let net = selection.document("x", piece).unwrap();
+                facts.extend(net.facts().iter().map(|f| f.duplet.clone()));
+            }
+            let expected: Vec<Duplet> = whole.facts().iter().map(|f| f.duplet.clone()).collect();
+            assert_eq!(facts, expected, "{size}");
+        }
+        // One piece per unindented line: `a`, `b:`, `c` and `g:`.
+        assert_eq!(cut(text, 1).len(), 4);
+        assert_eq!(cut(text, 100), [text]);
+        assert_eq!(cut("", 1), Vec::<&str>::new());
+        assert_eq!(pieces(text, false), [text]);
     }
 
     #[test]
