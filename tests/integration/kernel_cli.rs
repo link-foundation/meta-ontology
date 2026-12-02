@@ -60,7 +60,8 @@ fn version_reports_kernel_and_api() {
     let out = kernel(&["version"]);
     assert!(out.status.success(), "{}", stderr(&out));
     assert!(stdout(&out).starts_with("kernel "));
-    assert!(stdout(&out).contains(" api 1"));
+    assert!(stdout(&out).contains(" api 1 host "));
+    assert!(stdout(&out).starts_with("kernel 1.0.0 "));
 }
 
 #[test]

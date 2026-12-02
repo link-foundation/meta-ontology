@@ -16,6 +16,11 @@ use super::rules::Bounds;
 /// Kernel API version reported by `version`.
 pub const API_VERSION: &str = "1";
 
+/// Version of the frozen kernel itself, independent of the host crate
+/// (native CLI, WASM build, ...) that embeds it. Every runtime embedding the
+/// same kernel sources reports the same value.
+pub const KERNEL_VERSION: &str = "1.0.0";
+
 fn str_arg<'a>(req: &'a Map<String, Value>, key: &str) -> Result<&'a str, KernelError> {
     req.get(key)
         .and_then(Value::as_str)
@@ -85,7 +90,11 @@ fn network_arg(req: &Map<String, Value>, key: &str) -> Result<Network, KernelErr
 fn execute(req: &Map<String, Value>) -> Result<Value, KernelError> {
     let command = str_arg(req, "command")?;
     Ok(match command {
-        "version" => json!({ "api": API_VERSION, "kernel": env!("CARGO_PKG_VERSION") }),
+        "version" => json!({
+            "api": API_VERSION,
+            "kernel": KERNEL_VERSION,
+            "host": env!("CARGO_PKG_VERSION"),
+        }),
         "normalize" => {
             let net = network_arg(req, "network")?;
             json!({ "lino": net.to_lino(), "sorted": net.to_sorted_lino(), "facts": net.len() })

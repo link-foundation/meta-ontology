@@ -11,6 +11,9 @@ repository = "https://github.com/link-foundation/meta-ontology"
 documentation = "https://github.com/link-foundation/meta-ontology"
 rust-version = "1.88"
 
+[workspace]
+members = ["wasm"]
+
 [lib]
 name = "meta_ontology"
 path = "src/lib.rs"

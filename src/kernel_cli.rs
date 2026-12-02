@@ -377,7 +377,12 @@ fn run_conformance(suites: &[String], net: &NetworkArgs) -> ExitCode {
 pub fn run(cmd: KernelCmd) -> ExitCode {
     match cmd {
         KernelCmd::Version => finish(&run_value(&json!({ "command": "version" })), false, |r| {
-            println!("kernel {} api {}", text(&r["kernel"]), text(&r["api"]));
+            println!(
+                "kernel {} api {} host {}",
+                text(&r["kernel"]),
+                text(&r["api"]),
+                text(&r["host"])
+            );
         }),
         KernelCmd::Api => run_api(),
         KernelCmd::Merge {
