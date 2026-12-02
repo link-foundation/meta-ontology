@@ -1,6 +1,4 @@
-closed-world:
-  and
-    foundation closed-world
-    extends core
-    evidence-none false
-    verdict-none refuted
+closed-world: foundation closed-world
+  extends core
+  evidence-none false
+  verdict-none refuted

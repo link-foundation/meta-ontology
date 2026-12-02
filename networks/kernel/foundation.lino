@@ -10,12 +10,16 @@ role.verdict: role role.verdict
 conjunction: role.notation conjunction
 disjunction: role.notation disjunction
 negation: role.word negation
-rule: role.word rule
-pattern: role.word pattern
-lexicon: role.word lexicon
+rule
+  role.word rule
+pattern
+  role.word pattern
+lexicon
+  role.word lexicon
 exclusive: role.word exclusive
 functional: role.word functional
-provenance: role.word provenance
+provenance
+  role.word provenance
 isolated: role.word isolated
 conflict: role.word conflict
 derived: role.context derived
@@ -47,29 +51,27 @@ verdict: type verdict
 proven: verdict proven
 refuted: verdict refuted
 unknown: verdict unknown
-core:
-  and
-    foundation core
-    conjunction and
-    disjunction or
-    negation not
-    rule rule
-    pattern pattern
-    lexicon lexicon
-    exclusive exclusive
-    functional functional
-    provenance provenance
-    isolated isolated
-    conflict conflict
-    derived derived
-    max-facts 10000
-    max-rounds 64
-    max-depth 16
-    evidence-for true
-    evidence-against false
-    evidence-both both
-    evidence-none neither
-    verdict-for proven
-    verdict-against refuted
-    verdict-both unknown
-    verdict-none unknown
+core: foundation core
+  conjunction and
+  disjunction or
+  negation not
+  rule rule
+  pattern pattern
+  lexicon lexicon
+  exclusive exclusive
+  functional functional
+  provenance provenance
+  isolated isolated
+  conflict conflict
+  derived derived
+  max-facts 10000
+  max-rounds 64
+  max-depth 16
+  evidence-for true
+  evidence-against false
+  evidence-both both
+  evidence-none neither
+  verdict-for proven
+  verdict-against refuted
+  verdict-both unknown
+  verdict-none unknown

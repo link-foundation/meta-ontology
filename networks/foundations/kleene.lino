@@ -1,6 +1,4 @@
-kleene:
-  and
-    foundation kleene
-    extends core
-    evidence-both unknown
-    evidence-none unknown
+kleene: foundation kleene
+  extends core
+  evidence-both unknown
+  evidence-none unknown

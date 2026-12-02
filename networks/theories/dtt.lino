@@ -1,7 +1,5 @@
-dtt:
-  and
-    context dtt
-    theory dtt
+dtt: context dtt
+  theory dtt
 dtt.judgment: class dtt.judgment
 dtt.ctx: dtt.judgment dtt.ctx
 dtt.is-type: dtt.judgment dtt.is-type
@@ -9,197 +7,179 @@ dtt.has-type: dtt.judgment dtt.has-type
 dtt.subst: dtt.judgment dtt.subst
 dtt.check: demand dtt.check
 dtt.check-type: demand dtt.check-type
-dtt.subst-demand:
-  and
-    demand dtt.subst-demand
-    note one-level-substitution-of-the-bound-variable
-(constant Nat)
-(constant Bool)
-(constant Type)
-(small Nat)
-(small Bool)
-dtt.ctx-empty:
-  and
-    rule dtt.ctx-empty
-    (dtt: theory dtt) (ctx empty)
-dtt.ctx-extend:
-  and
-    rule dtt.ctx-extend
-    (ctx (extend $g $x $a)) (ctx $g)
-dtt.check-app:
-  and
-    rule dtt.check-app
-    (check $g (app $f $u)) (and (check $g $f) (check $g $u))
+dtt.subst-demand: demand dtt.subst-demand
+  note one-level-substitution-of-the-bound-variable
+Nat
+  constant
+  small
+Bool
+  constant
+  small
+Type
+  constant
+dtt.ctx-empty: rule (dtt (theory dtt)) (ctx empty)
+dtt.ctx-extend: rule (ctx (extend $g $x $a)) (ctx $g)
+dtt.check-app: rule (check $g (app $f $u)) (and (check $g $f) (check $g $u))
 dtt.check-lam:
+  rule
+  check $g (lam $x $a $body)
   and
-    rule dtt.check-lam
-    (check $g (lam $x $a $body)) (and (check-type $g $a) (ctx (extend $g $x $a)) (check (extend $g $x $a) $body))
-dtt.check-succ:
-  and
-    rule dtt.check-succ
-    (check $g (succ $n)) (check $g $n)
-dtt.check-natrec:
-  and
-    rule dtt.check-natrec
-    (check $g (natrec $z $s $n)) (and (check $g $z) (check $g $s) (check $g $n))
-dtt.check-pair:
-  and
-    rule dtt.check-pair
-    (check $g (pair $u $v)) (and (check $g $u) (check $g $v))
-dtt.check-fst:
-  and
-    rule dtt.check-fst
-    (check $g (fst $p)) (check $g $p)
-dtt.check-snd:
-  and
-    rule dtt.check-snd
-    (check $g (snd $p)) (check $g $p)
-dtt.check-refl:
-  and
-    rule dtt.check-refl
-    (check $g (refl $u)) (check $g $u)
-dtt.check-transport:
-  and
-    rule dtt.check-transport
-    (check $g (transport $p $t)) (and (check $g $p) (check $g $t))
+    check-type $g $a
+    ctx (extend $g $x $a)
+    check (extend $g $x $a) $body
+dtt.check-succ: rule (check $g (succ $n)) (check $g $n)
+dtt.check-natrec: rule (check $g (natrec $z $s $n)) (and (check $g $z) (check $g $s) (check $g $n))
+dtt.check-pair: rule (check $g (pair $u $v)) (and (check $g $u) (check $g $v))
+dtt.check-fst: rule (check $g (fst $p)) (check $g $p)
+dtt.check-snd: rule (check $g (snd $p)) (check $g $p)
+dtt.check-refl: rule (check $g (refl $u)) (check $g $u)
+dtt.check-transport: rule (check $g (transport $p $t)) (and (check $g $p) (check $g $t))
 dtt.check-type-pi:
+  rule
+  check-type $g (pi $x $a $b)
   and
-    rule dtt.check-type-pi
-    (check-type $g (pi $x $a $b)) (and (check-type $g $a) (ctx (extend $g $x $a)) (check-type (extend $g $x $a) $b))
+    check-type $g $a
+    ctx (extend $g $x $a)
+    check-type (extend $g $x $a) $b
 dtt.check-type-sigma:
+  rule
+  check-type $g (sigma $x $a $b)
   and
-    rule dtt.check-type-sigma
-    (check-type $g (sigma $x $a $b)) (and (check-type $g $a) (ctx (extend $g $x $a)) (check-type (extend $g $x $a) $b))
+    check-type $g $a
+    ctx (extend $g $x $a)
+    check-type (extend $g $x $a) $b
 dtt.check-type-id:
+  rule
+  check-type $g (id $a $u $v)
   and
-    rule dtt.check-type-id
-    (check-type $g (id $a $u $v)) (and (check-type $g $a) (check $g $u) (check $g $v))
-dtt.universe-form:
-  and
-    rule dtt.universe-form
-    (check-type $g Type) (is-type $g Type)
-dtt.universe-intro:
-  and
-    rule dtt.universe-intro
-    (and (is-type $g $a) (small $a)) (has-type $g $a Type)
-dtt.universe-elim:
-  and
-    rule dtt.universe-elim
-    (has-type $g $a Type) (is-type $g $a)
-dtt.type-of-term-is-type:
-  and
-    rule dtt.type-of-term-is-type
-    (has-type $g $t $a) (is-type $g $a)
-dtt.nat-form:
-  and
-    rule dtt.nat-form
-    (check-type $g Nat) (is-type $g Nat)
-dtt.nat-zero:
-  and
-    rule dtt.nat-zero
-    (check $g zero) (has-type $g zero Nat)
-dtt.nat-succ:
-  and
-    rule dtt.nat-succ
-    (and (check $g (succ $n)) (has-type $g $n Nat)) (has-type $g (succ $n) Nat)
+    check-type $g $a
+    check $g $u
+    check $g $v
+dtt.universe-form: rule (check-type $g Type) (is-type $g Type)
+dtt.universe-intro: rule (and (is-type $g $a) ($a small)) (has-type $g $a Type)
+dtt.universe-elim: rule (has-type $g $a Type) (is-type $g $a)
+dtt.type-of-term-is-type: rule (has-type $g $t $a) (is-type $g $a)
+dtt.nat-form: rule (check-type $g Nat) (is-type $g Nat)
+dtt.nat-zero: rule (check $g zero) (has-type $g zero Nat)
+dtt.nat-succ: rule (and (check $g (succ $n)) (has-type $g $n Nat)) (has-type $g (succ $n) Nat)
 dtt.nat-elim:
+  rule
   and
-    rule dtt.nat-elim
-    (and (check $g (natrec $z $s $n)) (has-type $g $z $c) (has-type $g $s (pi $k Nat (pi $p $c $c))) (has-type $g $n Nat)) (has-type $g (natrec $z $s $n) $c)
-dtt.bool-form:
-  and
-    rule dtt.bool-form
-    (check-type $g Bool) (is-type $g Bool)
-dtt.bool-true:
-  and
-    rule dtt.bool-true
-    (check $g true) (has-type $g true Bool)
-dtt.bool-false:
-  and
-    rule dtt.bool-false
-    (check $g false) (has-type $g false Bool)
-dtt.var:
-  and
-    rule dtt.var
-    (ctx (extend $g $x $a)) (has-type (extend $g $x $a) $x $a)
+    check $g (natrec $z $s $n)
+    has-type $g $z $c
+    has-type $g $s (pi $k Nat (pi $p $c $c))
+    has-type $g $n Nat
+  has-type $g (natrec $z $s $n) $c
+dtt.bool-form: rule (check-type $g Bool) (is-type $g Bool)
+dtt.bool-true: rule (check $g true) (has-type $g true Bool)
+dtt.bool-false: rule (check $g false) (has-type $g false Bool)
+dtt.var: rule (ctx (extend $g $x $a)) (has-type (extend $g $x $a) $x $a)
 dtt.weaken:
+  rule
   and
-    rule dtt.weaken
-    (and (has-type $g $t $a) (ctx (extend $g $y $b))) (has-type (extend $g $y $b) $t $a)
-dtt.weaken-type:
-  and
-    rule dtt.weaken-type
-    (and (is-type $g $a) (ctx (extend $g $y $b))) (is-type (extend $g $y $b) $a)
+    has-type $g $t $a
+    ctx (extend $g $y $b)
+  has-type (extend $g $y $b) $t $a
+dtt.weaken-type: rule (and (is-type $g $a) (ctx (extend $g $y $b))) (is-type (extend $g $y $b) $a)
 dtt.pi-form:
+  rule
   and
-    rule dtt.pi-form
-    (and (check-type $g (pi $x $a $b)) (is-type $g $a) (is-type (extend $g $x $a) $b)) (is-type $g (pi $x $a $b))
+    check-type $g (pi $x $a $b)
+    is-type $g $a
+    is-type (extend $g $x $a) $b
+  is-type $g (pi $x $a $b)
 dtt.pi-intro:
+  rule
   and
-    rule dtt.pi-intro
-    (and (check $g (lam $x $a $body)) (has-type (extend $g $x $a) $body $b)) (has-type $g (lam $x $a $body) (pi $x $a $b))
+    check $g (lam $x $a $body)
+    has-type (extend $g $x $a) $body $b
+  has-type $g (lam $x $a $body) (pi $x $a $b)
 dtt.pi-elim-demand:
+  rule
   and
-    rule dtt.pi-elim-demand
-    (and (check $g (app $f $u)) (has-type $g $f (pi $x $a $b)) (has-type $g $u $a)) (subst-demand $b $x $u)
+    check $g (app $f $u)
+    has-type $g $f (pi $x $a $b)
+    has-type $g $u $a
+  subst-demand $b $x $u
 dtt.pi-elim:
+  rule
   and
-    rule dtt.pi-elim
-    (and (check $g (app $f $u)) (has-type $g $f (pi $x $a $b)) (has-type $g $u $a) (subst $b $x $u $r)) (has-type $g (app $f $u) $r)
-dtt.subst-constant:
-  and
-    rule dtt.subst-constant
-    (and (subst-demand $c $x $u) (constant $c)) (subst $c $x $u $c)
-dtt.subst-variable:
-  and
-    rule dtt.subst-variable
-    (subst-demand $x $x $u) (subst $x $x $u $u)
-dtt.subst-family:
-  and
-    rule dtt.subst-family
-    (subst-demand ($fam $x) $x $u) (subst ($fam $x) $x $u ($fam $u))
+    check $g (app $f $u)
+    has-type $g $f (pi $x $a $b)
+    has-type $g $u $a
+    subst $b $x $u $r
+  has-type $g (app $f $u) $r
+dtt.subst-constant: rule (and (subst-demand $c $x $u) ($c constant)) (subst $c $x $u $c)
+dtt.subst-variable: rule (subst-demand $x $x $u) (subst $x $x $u $u)
+dtt.subst-family: rule (subst-demand ($fam $x) $x $u) (subst ($fam $x) $x $u ($fam $u))
 dtt.subst-closed-family:
+  rule
   and
-    rule dtt.subst-closed-family
-    (and (subst-demand ($fam $c) $x $u) (constant $c)) (subst ($fam $c) $x $u ($fam $c))
+    subst-demand ($fam $c) $x $u
+    $c constant
+  subst ($fam $c) $x $u ($fam $c)
 dtt.sigma-form:
+  rule
   and
-    rule dtt.sigma-form
-    (and (check-type $g (sigma $x $a $b)) (is-type $g $a) (is-type (extend $g $x $a) $b)) (is-type $g (sigma $x $a $b))
+    check-type $g (sigma $x $a $b)
+    is-type $g $a
+    is-type (extend $g $x $a) $b
+  is-type $g (sigma $x $a $b)
 dtt.sigma-intro-demand:
+  rule
   and
-    rule dtt.sigma-intro-demand
-    (and (check $g (pair $u $v)) (is-type $g (sigma $x $a $b)) (has-type $g $u $a)) (subst-demand $b $x $u)
+    check $g (pair $u $v)
+    is-type $g (sigma $x $a $b)
+    has-type $g $u $a
+  subst-demand $b $x $u
 dtt.sigma-intro:
+  rule
   and
-    rule dtt.sigma-intro
-    (and (check $g (pair $u $v)) (is-type $g (sigma $x $a $b)) (has-type $g $u $a) (subst $b $x $u $bu) (has-type $g $v $bu)) (has-type $g (pair $u $v) (sigma $x $a $b))
+    check $g (pair $u $v)
+    is-type $g (sigma $x $a $b)
+    has-type $g $u $a
+    subst $b $x $u $bu
+    has-type $g $v $bu
+  has-type $g (pair $u $v) (sigma $x $a $b)
 dtt.sigma-fst:
+  rule
   and
-    rule dtt.sigma-fst
-    (and (check $g (fst $p)) (has-type $g $p (sigma $x $a $b))) (has-type $g (fst $p) $a)
+    check $g (fst $p)
+    has-type $g $p (sigma $x $a $b)
+  has-type $g (fst $p) $a
 dtt.sigma-snd-demand:
+  rule
   and
-    rule dtt.sigma-snd-demand
-    (and (check $g (snd $p)) (has-type $g $p (sigma $x $a $b))) (subst-demand $b $x (fst $p))
+    check $g (snd $p)
+    has-type $g $p (sigma $x $a $b)
+  subst-demand $b $x (fst $p)
 dtt.sigma-snd:
+  rule
   and
-    rule dtt.sigma-snd
-    (and (check $g (snd $p)) (has-type $g $p (sigma $x $a $b)) (subst $b $x (fst $p) $r)) (has-type $g (snd $p) $r)
+    check $g (snd $p)
+    has-type $g $p (sigma $x $a $b)
+    subst $b $x (fst $p) $r
+  has-type $g (snd $p) $r
 dtt.id-form:
+  rule
   and
-    rule dtt.id-form
-    (and (check-type $g (id $a $u $v)) (has-type $g $u $a) (has-type $g $v $a)) (is-type $g (id $a $u $v))
+    check-type $g (id $a $u $v)
+    has-type $g $u $a
+    has-type $g $v $a
+  is-type $g (id $a $u $v)
 dtt.id-intro:
+  rule
   and
-    rule dtt.id-intro
-    (and (check $g (refl $u)) (has-type $g $u $a)) (has-type $g (refl $u) (id $a $u $u))
+    check $g (refl $u)
+    has-type $g $u $a
+  has-type $g (refl $u) (id $a $u $u)
 dtt.id-elim:
+  rule
   and
-    rule dtt.id-elim
-    (and (check $g (transport $p $t)) (has-type $g $p (id $a $u $v)) (has-type $g $t ($fam $u))) (has-type $g (transport $p $t) ($fam $v))
-dtt.type-in-type:
-  and
-    statement dtt.type-in-type
-    formula (has-type empty Type Type)
-    note girard-paradox-makes-this-inconsistent-without-universe-levels
+    check $g (transport $p $t)
+    has-type $g $p (id $a $u $v)
+    has-type $g $t ($fam $u)
+  has-type $g (transport $p $t) ($fam $v)
+dtt.type-in-type: statement dtt.type-in-type
+  formula (has-type empty Type Type)
+  note girard-paradox-makes-this-inconsistent-without-universe-levels

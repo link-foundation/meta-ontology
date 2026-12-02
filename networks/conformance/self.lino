@@ -1,6 +1,7 @@
 case the-ontology-proves-its-own-theorems
   include kernel.bootstrap
   include kernel.foundation
+  include rules.typing
   include semantics.operational
   include foundations.closed-world
   include foundations.kleene
@@ -16,9 +17,9 @@ case the-ontology-proves-its-own-theorems
   expect (entails-reason (used $x) (defined $x)) derived
   expect (entails ($x: $t $x) ($t: $u $t)) proven
   expect (entails ($x: $t $x) (grounded $x)) proven
-  expect (entails (and ($k: role $k) ($r: $k $r)) (core: $r $w)) proven
+  expect (entails (and ($k: role $k) ($r: $k $r)) (core ($r $w))) proven
   expect (instances (and ($k: role $k) ($r: $k $r))) 23
-  expect (entails ($q: query $q) (and ($q: returns $r) ($r: $u $r))) proven
+  expect (entails ($q: query $q) (and ($q (returns $r)) ($r: $u $r))) proven
   expect (instances ($q: query $q)) 35
   expect (entails (and ($i: $s $t) (not ($i: $s $t))) (contradiction $i)) proven
   expect (instances (and ($i: $s $t) (not ($i: $s $t)))) 0
@@ -26,14 +27,8 @@ case a-theorem-is-data-and-not-a-rule
   include kernel.bootstrap
   given claims
     theorem: type theorem
-    every-type-is-a-term:
-      and
-        theorem every-type-is-a-term
-        ($x: $t $x) ($t: $u $t)
-    every-term-is-its-own-type:
-      and
-        theorem every-term-is-its-own-type
-        ($x: $t $x) ($x: $x $x)
+    every-type-is-a-term: theorem ($x: $t $x) ($t: $u $t)
+    every-term-is-its-own-type: theorem ($x: $t $x) ($x: $x $x)
   expect (statements theorem) 2
   expect (statements rule) 0
   expect (derived) 0
@@ -116,10 +111,7 @@ case a-closed-world-refutes-what-the-default-leaves-open
   expect (entails-reason ($x: $t $x) ($x: $x $x)) not-derivable-within-axioms
 case an-endless-closure-leaves-a-statement-about-everything-open
   given naturals
-    successor:
-      and
-        rule successor
-        (nat $n) (nat (s $n))
+    successor: rule (nat $n) (nat (s $n))
     (nat zero)
   expect (truncated) 1
   expect (entails (nat $n) (nat (s $n))) unknown
@@ -131,9 +123,9 @@ case an-endless-closure-leaves-a-statement-about-everything-open
 case what-a-theory-states-is-decided-even-when-what-follows-is-not
   include theories.zfc
   expect (truncated) 1
-  expect (entails ($a: axiom $a) ($a: formula $f)) unknown
-  expect (entails-reason ($a: axiom $a) ($a: formula $f)) resource-bound
-  expect (stated (entails ($a: axiom $a) ($a: formula $f))) proven
+  expect (entails ($a: axiom $a) ($a (formula $f))) unknown
+  expect (entails-reason ($a: axiom $a) ($a (formula $f))) resource-bound
+  expect (stated (entails ($a: axiom $a) ($a (formula $f)))) proven
   expect (stated (stop)) fixed-point
   expect (stated (truncated)) 0
 case a-theorem-of-an-imported-theory-is-proven-over-its-closure
@@ -141,14 +133,19 @@ case a-theorem-of-an-imported-theory-is-proven-over-its-closure
   include theories.owl2
   include rules.lists
   given zoo
-    Animal: rdf.type owl.Class
-    Dog: rdfs.subClassOf Animal
-    Cat: rdfs.subClassOf Animal
-    rex: rdf.type Dog
-    tom: rdf.type Cat
+    Animal
+      rdf.type owl.Class
+    Dog
+      rdfs.subClassOf Animal
+    Cat
+      rdfs.subClassOf Animal
+    rex
+      rdf.type Dog
+    tom
+      rdf.type Cat
   expect (stop) fixed-point
   expect (truncated) 0
-  expect (entails (and ($c: rdfs.subClassOf $d) ($x: rdf.type $c)) ($x: rdf.type $d)) proven
-  expect (entails ($x: rdf.type Dog) ($x: rdf.type Animal)) proven
-  expect (entails ($x: rdf.type Animal) ($x: rdf.type Dog)) unknown
-  expect (entails ($x: owl.sameAs $y) ($y: owl.sameAs $x)) proven
+  expect (entails (and ($c (rdfs.subClassOf $d)) ($x (rdf.type $c))) ($x (rdf.type $d))) proven
+  expect (entails ($x (rdf.type Dog)) ($x (rdf.type Animal))) proven
+  expect (entails ($x (rdf.type Animal)) ($x (rdf.type Dog))) unknown
+  expect (entails ($x (owl.sameAs $y)) ($y (owl.sameAs $x))) proven

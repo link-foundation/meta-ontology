@@ -14,14 +14,17 @@ case afa-accepts-what-zfc-rejects
 case afa-strong-extensionality-is-bisimulation
   include rules.membership
   given atoms
-    q1: member q1
-    q2: member q2
-    a: member b
-    b: member a
-    stream:
-      and
-        member one
-        member stream
+    q1
+      member q1
+    q2
+      member q2
+    a
+      member b
+    b
+      member a
+    stream
+      member one
+      member stream
   expect (equivalent q1 q2) proven
   expect (equivalent q1 a) proven
   expect (equivalent q1 stream) refuted
@@ -30,15 +33,11 @@ case afa-strong-extensionality-is-bisimulation
 case afa-decorations-of-cyclic-graphs
   include theories.afa
   given graphs
-    g:
-      and
-        graph g
-        edge (n n)
-        edge (n m)
-    h:
-      and
-        graph h
-        edge (k k)
+    g: graph g
+      edge (n n)
+      edge (n m)
+    h: graph h
+      edge (k k)
   expect (prove (in (decorate g n) (decorate g n))) proven
   expect (prove (in (decorate g m) (decorate g n))) proven
   expect (prove (quine-atom (decorate h k))) proven

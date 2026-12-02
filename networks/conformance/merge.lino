@@ -2,38 +2,40 @@ case merge-isolates-conflicting-foundations-with-provenance
   include policies.merge
   include theories.zfc
   include theories.afa
-  expect (merge-conflicts theories.zfc theories.afa) 4
+  expect (merge-conflicts theories.zfc theories.afa) 1
   expect (merge-contains theories.zfc theories.afa (zfc.extensionality: axiom zfc.extensionality)) true
   expect (merge-contains theories.zfc theories.afa (zfc.regularity: axiom zfc.regularity)) false
   expect (merge-contains theories.zfc theories.afa (theories.zfc.zfc.regularity: axiom theories.zfc.zfc.regularity)) true
   expect (merge-contains theories.zfc theories.afa (theories.afa.afa.anti-foundation: axiom theories.afa.afa.anti-foundation)) true
-  expect (merge-contains theories.zfc theories.afa (provenance: (zfc.extensionality: axiom zfc.extensionality) theories.zfc)) true
-  expect (merge-contains theories.zfc theories.afa (provenance: (afa.quine-atom: rule afa.quine-atom) theories.afa)) true
-  expect (merge-contains theories.zfc theories.afa (isolated: theories.zfc.zfc.regularity theories.zfc)) true
-  expect (merge-contains theories.zfc theories.afa (conflict: theories.afa.afa.anti-foundation theories.zfc.zfc.regularity)) true
+  expect (merge-contains theories.zfc theories.afa ((zfc.extensionality: axiom zfc.extensionality) (provenance theories.zfc))) true
+  expect (merge-contains theories.zfc theories.afa ((afa.Set: class afa.Set) (provenance theories.afa))) true
+  expect (merge-contains theories.zfc theories.afa (theories.zfc.zfc.regularity (isolated theories.zfc))) true
+  expect (merge-contains theories.zfc theories.afa (theories.afa.afa.anti-foundation (conflict theories.zfc.zfc.regularity))) true
 case merge-is-deterministic-and-order-independent-in-conflicts
   include policies.merge
   given policy
-    functional: capital capital
+    functional
+      capital
   given a
-    capital: france paris
+    france
+      capital paris
     set: type set
   given b
-    capital:
-      and
-        france lyon
-        spain madrid
+    france
+      capital lyon
+    spain
+      capital madrid
     set: type set
   expect (merge-conflicts a b) 1
   expect (merge-conflicts b a) 1
   expect (merge-contains a b (set: type set)) true
-  expect (merge-contains a b (capital: spain madrid)) true
-  expect (merge-contains a b (a.capital: france paris)) true
-  expect (merge-contains a b (b.capital: france lyon)) true
-  expect (merge-contains b a (b.capital: france lyon)) true
-  expect (merge-contains a b (capital: france paris)) false
-  expect (merge-contains a b (provenance: (set: type set) a)) true
-  expect (merge-contains a b (provenance: (set: type set) b)) true
+  expect (merge-contains a b (spain (capital madrid))) true
+  expect (merge-contains a b (france (a.capital paris))) true
+  expect (merge-contains a b (france (b.capital lyon))) true
+  expect (merge-contains b a (france (b.capital lyon))) true
+  expect (merge-contains a b (france (capital paris))) false
+  expect (merge-contains a b ((set: type set) (provenance a))) true
+  expect (merge-contains a b ((set: type set) (provenance b))) true
 case merge-without-policy-keeps-everything
   given x
     p: axiom p

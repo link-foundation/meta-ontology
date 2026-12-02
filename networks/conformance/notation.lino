@@ -1,68 +1,135 @@
-case every-spelling-of-and-reads-as-the-same-links
-  given block
+case a-definition-is-one-link-in-every-layout
+  given inline
+    owl.DataRange: rdfs.Class owl.DataRange
+  given indented
+    owl.DataRange:
+      rdfs.Class owl.DataRange
+  given two-lines
+    owl.DataRange:
+      rdfs.Class
+      owl.DataRange
+  given parenthesised
+    (owl.DataRange: rdfs.Class owl.DataRange)
+  expect (count inline) 1
+  expect (same-shape inline indented named) true
+  expect (same-shape inline two-lines named) true
+  expect (same-shape inline parenthesised named) true
+  expect (is-a owl.DataRange rdfs.Class) true
+  expect (reads 'owl.DataRange') 0
+  expect (reads 'owl.DataRange:') invalid
+case a-description-is-a-link-of-its-own
+  given under-the-definition
+    owl.DataRange: rdfs.Class owl.DataRange
+      rdfs.subClassOf rdfs.Datatype
+      rdfs.label data range
+  given under-the-name
+    owl.DataRange: rdfs.Class owl.DataRange
+    owl.DataRange
+      rdfs.subClassOf rdfs.Datatype
+      rdfs.label data range
+  given flat
+    owl.DataRange: rdfs.Class owl.DataRange
+    owl.DataRange (rdfs.subClassOf rdfs.Datatype)
+    owl.DataRange (rdfs.label data range)
+  expect (count under-the-definition) 3
+  expect (same-shape under-the-definition under-the-name named) true
+  expect (same-shape under-the-definition flat named) true
+  expect (contains (owl.DataRange: rdfs.Class owl.DataRange)) true
+  expect (contains (owl.DataRange (rdfs.subClassOf rdfs.Datatype))) true
+  expect (contains (owl.DataRange: rdfs.subClassOf rdfs.Datatype)) false
+  expect (reads-as 'owl.DataRange: rdfs.Class owl.DataRange
+  rdfs.subClassOf rdfs.Datatype
+  rdfs.label data range' under-the-name) true
+case a-description-is-not-a-second-definition
+  given described
+    owl.DataRange: rdfs.Class owl.DataRange
+      rdfs.subClassOf rdfs.Datatype
+  given conjoined
     owl.DataRange:
       and
         rdfs.Class owl.DataRange
         rdfs.subClassOf rdfs.Datatype
+  expect (same-shape described conjoined named) false
+  expect (redefinitions 'owl.DataRange: rdfs.Class owl.DataRange
+owl.DataRange: rdfs.subClassOf rdfs.Datatype') 1
+  expect (redefinitions 'owl.DataRange: rdfs.Class owl.DataRange
+  rdfs.subClassOf rdfs.Datatype') 0
+  expect (redefinitions 'owl.DataRange: rdfs.Class owl.DataRange
+owl.DataRange
+  rdfs.subClassOf rdfs.Datatype') 0
+case a-description-may-be-described
+  given k
+    alice: person alice
+      knows bob
+        since 2020
+        source registry
+  expect (count k) 4
+  expect (contains (alice (knows bob))) true
+  expect (contains ((alice (knows bob)) (since 2020))) true
+  expect (contains ((alice (knows bob)) (source registry))) true
+  expect (contains (alice (since 2020))) false
+case multiple-inheritance-is-one-definition-and-its-additional-parents
+  include rules.typing
+  given k
+    child: parent-a child
+      parent-b child
+      parent-c child
+    parent-a: type parent-a
+    parent-b: type parent-b
+    parent-c: type parent-c
+  expect (count k) 6
+  expect (supertypes child) parent-a parent-b parent-c type
+  expect (contains (child: parent-a child)) true
+  expect (contains (child (parent-b child))) true
+  expect (contains (child: parent-b child)) false
+  expect (is-a child parent-b) true
+  expect (prove (child: parent-b child)) proven
+  expect (redefinitions 'child: parent-a child
+  parent-b child
+  parent-c child') 0
+case a-definition-may-carry-its-content
+  given inline
+    r: rule (and ($x: man $x) ($x: greek $x)) ($x: mortal $x)
+    socrates: man socrates
+      greek socrates
+  given block
+    r:
+      rule
+      and
+        $x: man $x
+        $x: greek $x
+      $x: mortal $x
+    socrates: man socrates
+      greek socrates
+  expect (same-shape inline block named) true
+  expect (contains (r: rule ((and ($x: man $x) ($x: greek $x)) ($x: mortal $x)))) true
+  expect (conforms socrates greek) true
+  expect (prove (socrates: mortal socrates)) unknown
+case a-conjunction-in-a-definition-is-one-link-per-member
+  given block
+    square:
+      and
+        rectangle square
+        rhombus square
   given duplet
-    owl.DataRange: and ((rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype))
+    square: and ((rectangle square) (rhombus square))
   given prefix
-    owl.DataRange: and (rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype)
+    square: and (rectangle square) (rhombus square)
   given triplet
-    owl.DataRange: (rdfs.Class owl.DataRange) and (rdfs.subClassOf rdfs.Datatype)
+    square: (rectangle square) and (rhombus square)
   expect (count block) 2
   expect (count triplet) 2
   expect (same-shape block duplet named) true
   expect (same-shape block prefix named) true
   expect (same-shape block triplet named) true
-  expect (contains (owl.DataRange: rdfs.Class owl.DataRange)) true
-  expect (contains (owl.DataRange: rdfs.subClassOf rdfs.Datatype)) true
-  expect (is-a owl.DataRange rdfs.Class) true
-  expect (reads-as 'owl.DataRange: rdfs.Class owl.DataRange
-owl.DataRange: rdfs.subClassOf rdfs.Datatype' block) true
-  expect (redefinitions 'owl.DataRange: rdfs.Class owl.DataRange
-owl.DataRange: rdfs.subClassOf rdfs.Datatype') 1
-  expect (redefinitions 'owl.DataRange: (rdfs.Class owl.DataRange) and (rdfs.subClassOf rdfs.Datatype)') 0
-case multiple-inheritance-is-one-definition
-  given k
-    child:
-      and
-        parent-a child
-        parent-b child
-        parent-c child
-    parent-a: type parent-a
-    parent-b: type parent-b
-    parent-c: type parent-c
-  expect (count) 6
-  expect (supertypes child) parent-a parent-b parent-c type
-  expect (reads-as 'child: (parent-a child) and (parent-b child) and (parent-c child)
-parent-a: type parent-a
-parent-b: type parent-b
-parent-c: type parent-c' k) true
-case members-keep-their-own-shape
-  given block
-    r:
-      and
-        rule r
-        ($x: man $x) ($x: mortal $x)
-    socrates: man socrates
-    n:
-      and
-        a b
-        and
-          c d
-          e f
-    q:
-      and
-        type q
-        ((quoted link))
-  given flat
-    n: (a b) and (c d) and (e f)
-  expect (prove (socrates: mortal socrates)) proven
-  expect (contains (n: c d)) true
-  expect (contains (n: e f)) true
-  expect (contains (q: (quoted link) (quoted link))) true
-  expect (count flat) 3
+  expect (contains (square: rectangle square)) true
+  expect (contains (square: rhombus square)) true
+  expect (is-a square rhombus) true
+  expect (reads-as 'square: rectangle square
+square: rhombus square' block) true
+  expect (redefinitions 'square: rectangle square
+square: rhombus square') 1
+  expect (redefinitions 'square: (rectangle square) and (rhombus square)') 0
 case or-keeps-the-alternatives-in-one-link
   given block
     x:
@@ -144,6 +211,19 @@ case malformed-groups-are-explicit-errors
   expect (reads 'x: (a x) and (b x)') 2
   expect (reads 'x: (a x) and (b x) or (c x)') invalid
   expect (reads 'x: (a x) and b') invalid
+  expect (reads 'x: a or b') invalid
+  expect (reads 'x: a and b') invalid
+  expect (reads 'x: a (or b)') 1
+  expect (reads 'x
+  and
+    a x
+    b x') invalid
+  expect (reads 'x
+  or
+    a x
+    b x') invalid
+  expect (reads 'x
+  and b') 1
   expect (reads 'x:
   and
     a x') invalid
@@ -155,29 +235,11 @@ case the-keywords-are-plain-names-everywhere-else
     and: type and
     or: type or
     (and p q)
-    conj: (and $p $q)
-    r:
-      and
-        rule r
-        (and (p $x) (q $x)) (r $x)
+    conj: pattern (and $p $q)
+    r: rule (and (p $x) (q $x)) (r $x)
     (p 1)
     (q 1)
   expect (is-a and type) true
   expect (contains (and p q)) true
+  expect (conforms (and p q) conj) true
   expect (prove (r 1)) proven
-case a-nested-parent-is-an-anonymous-link-about-the-definition
-  include rules.typing
-  given nested
-    owl.DataRange: rdfs.Class owl.DataRange
-      rdfs.Datatype owl.DataRange
-  given block
-    owl.DataRange:
-      and
-        rdfs.Class owl.DataRange
-        rdfs.Datatype owl.DataRange
-  expect (count nested) 2
-  expect (contains ((owl.DataRange: rdfs.Class owl.DataRange) (rdfs.Datatype owl.DataRange))) true
-  expect (same-shape nested block named) false
-  expect (prove (owl.DataRange: rdfs.Datatype owl.DataRange)) proven
-  expect (reads 'owl.DataRange: rdfs.Class owl.DataRange
-rdfs.Datatype owl.DataRange') 2

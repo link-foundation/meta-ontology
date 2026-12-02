@@ -35,6 +35,8 @@ fn show(node: &LiNo<String>, out: &mut String) {
 fn main() {
     let cases: &[(&str, &str)] = &[
         ("a definition on one line", "link: source target\n"),
+        ("a definition with nothing after the colon", "link:\n"),
+        ("a definition with nothing in its parentheses", "(link:)\n"),
         (
             "a definition with its body indented",
             "link:\n  source target\n",
@@ -85,6 +87,14 @@ fn main() {
         (
             "two descriptions on one line",
             "link (colour red) (size small)\n",
+        ),
+        (
+            "a group under a bare name, its colon forgotten",
+            "link\n  and\n    a link\n    b link\n",
+        ),
+        (
+            "the keyword in parentheses under a bare name",
+            "link\n  (and)\n",
         ),
         ("a union type on one line", "shape: circle or square\n"),
         (

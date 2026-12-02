@@ -1,31 +1,35 @@
 alignments: context alignments
-owl.Thing:
-  and
-    owl.equivalentClass schema.Thing
-    owl.equivalentClass sumo.Entity
-    owl.equivalentClass wd.Q35120
-    owl.equivalentClass dul.Entity
-    owl.equivalentClass obo.BFO_0000001
-sumo.subclass: rdfs.subPropertyOf rdfs.subClassOf
-sumo.instance: rdfs.subPropertyOf rdf.type
-sumo.subrelation: rdfs.subPropertyOf rdfs.subPropertyOf
-wdt.P279: rdfs.subPropertyOf rdfs.subClassOf
-wdt.P31: rdfs.subPropertyOf rdf.type
-wdt.P1647: rdfs.subPropertyOf rdfs.subPropertyOf
-framenet.Inheritance: rdfs.subPropertyOf rdfs.subClassOf
-alignments.sub-property:
-  and
-    rule alignments.sub-property
-    (and ($p: rdfs.subPropertyOf $q) ($s: $p $o)) ($s: $q $o)
+owl.Thing
+  owl.equivalentClass schema.Thing
+  owl.equivalentClass sumo.Entity
+  owl.equivalentClass wd.Q35120
+  owl.equivalentClass dul.Entity
+  owl.equivalentClass obo.BFO_0000001
+sumo.subclass
+  rdfs.subPropertyOf rdfs.subClassOf
+sumo.instance
+  rdfs.subPropertyOf rdf.type
+sumo.subrelation
+  rdfs.subPropertyOf rdfs.subPropertyOf
+wdt.P279
+  rdfs.subPropertyOf rdfs.subClassOf
+wdt.P31
+  rdfs.subPropertyOf rdf.type
+wdt.P1647
+  rdfs.subPropertyOf rdfs.subPropertyOf
+framenet.Inheritance
+  rdfs.subPropertyOf rdfs.subClassOf
+alignments.sub-property: rule (and ($p (rdfs.subPropertyOf $q)) ($s ($p $o))) ($s ($q $o))
 alignments.equivalent-class:
+  rule
+  $c (owl.equivalentClass $d)
   and
-    rule alignments.equivalent-class
-    ($c: owl.equivalentClass $d) (and ($c: rdfs.subClassOf $d) ($d: rdfs.subClassOf $c))
+    $c (rdfs.subClassOf $d)
+    $d (rdfs.subClassOf $c)
 alignments.sub-class:
+  rule
   and
-    rule alignments.sub-class
-    (and ($c: rdfs.subClassOf $d) ($d: rdfs.subClassOf $e)) ($c: rdfs.subClassOf $e)
-alignments.instance:
-  and
-    rule alignments.instance
-    (and ($x: rdf.type $c) ($c: rdfs.subClassOf $d)) ($x: rdf.type $d)
+    $c (rdfs.subClassOf $d)
+    $d (rdfs.subClassOf $e)
+  $c (rdfs.subClassOf $e)
+alignments.instance: rule (and ($x (rdf.type $c)) ($c (rdfs.subClassOf $d))) ($x (rdf.type $d))

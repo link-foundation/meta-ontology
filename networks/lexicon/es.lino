@@ -99,7 +99,7 @@ es.member: miembro member
 es.member-of-is-in: miembro-de-es-en member-of-is-in
 es.member-rest: miembro-del-resto member-rest
 es.membership: pertenencia membership
-es.nested-parent-is-typing: padre-anidado-es-tipado nested-parent-is-typing
+es.described-parent-is-typing: padre-descrito-es-tipado described-parent-is-typing
 es.or-first-refuted: o-primero-refutado or-first-refuted
 es.or-last-refuted: o-último-refutado or-last-refuted
 es.or-rest-refuted: o-resto-refutado or-rest-refuted
@@ -179,6 +179,8 @@ es.no-instance: sin-instancia no-instance
 es.no-new-fact: sin-hecho-nuevo no-new-fact
 es.notation: notación notation
 es.notation.conjunction: notación.conjunción notation.conjunction
+es.notation.definition: notación.definición notation.definition
+es.notation.description: notación.descripción notation.description
 es.notation.disjunction: notación.disyunción notation.disjunction
 es.notation.duplet: notación.dupleto notation.duplet
 es.notation.indented: notación.indentada notation.indented
@@ -190,7 +192,7 @@ es.output: salida output
 es.part: parte part
 es.partition: partición partition
 es.premise: premisa premise
-es.premise.anonymous: premisa.anónima premise.anonymous
+es.premise.description: premisa.descripción premise.description
 es.premise.conjunction: premisa.conjunción premise.conjunction
 es.premise.negative: premisa.negativa premise.negative
 es.premise.typing: premisa.tipado premise.typing
@@ -242,7 +244,7 @@ es.refines: refina refines
 es.relation: relación relation
 es.restricts: restringe restricts
 es.returns: devuelve returns
-es.rule.marker: regla.marcador rule.marker
+es.property: propiedad property
 es.rule.shape: regla.forma rule.shape
 es.runs: ejecuta runs
 es.semantics: semántica semantics
@@ -385,11 +387,9 @@ es.afa.Set: afa.Conjunto afa.Set
 es.afa.anti-foundation: afa.antifundación afa.anti-foundation
 es.afa.decoration-edge: afa.decoración-arista afa.decoration-edge
 es.afa.decoration-self: afa.decoración-propia afa.decoration-self
-es.afa.keeps: afa.conserva afa.keeps
 es.afa.member-is-set: afa.miembro-es-conjunto afa.member-is-set
 es.afa.not-regularity: afa.no-regularidad afa.not-regularity
 es.afa.quine-atom: afa.átomo-de-quine afa.quine-atom
-es.afa.replaces: afa.reemplaza afa.replaces
 es.afa.set-is-set: afa.conjunto-es-conjunto afa.set-is-set
 es.afa.stream: afa.flujo afa.stream
 es.afa.stream-head: afa.cabeza-del-flujo afa.stream-head

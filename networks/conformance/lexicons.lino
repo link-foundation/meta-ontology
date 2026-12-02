@@ -100,8 +100,8 @@ case identifiers-of-published-standards-keep-their-spelling
   include alignments.upper
   include lexicon.ru
   include lexicon.es
-  expect (render ru (rdfs.Class: rdf.type rdfs.Class)) (rdfs.Class: rdf.type rdfs.Class)
-  expect (render es (owl.Thing: owl.equivalentClass schema.Thing)) (owl.Thing: owl.equivalentClass schema.Thing)
+  expect (render ru (rdfs.Class (rdf.type rdfs.Class))) (rdfs.Class (rdf.type rdfs.Class))
+  expect (render es (owl.Thing (owl.equivalentClass schema.Thing))) (owl.Thing (owl.equivalentClass schema.Thing))
   expect (render ru (rdfs9: rule rdfs9)) (rdfs9: правило rdfs9)
   expect (render es (rdfs9: rule rdfs9)) (rdfs9: regla rdfs9)
   expect (lossless ru theories.rdf) true

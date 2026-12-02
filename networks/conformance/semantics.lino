@@ -4,17 +4,16 @@ case operational-semantics-is-data
   expect (is-a kernel.store kernel) true
   expect (is-a belnap.both belnap) true
   expect (is-a reason.resource-bound reason) true
-  expect (contains (kernel.evaluate: output belnap)) true
-  expect (contains (belnap.both: has support.against)) true
-  expect (contains (belnap.both: named evidence-both)) true
-  expect (contains (support.against: derives (not goal))) true
-  expect (contains (query.stated: ignores rule)) true
-  expect (contains (notation.conjunction: default notation.indented)) true
-  expect (contains (bounds.max-depth: default 16)) true
-  expect (contains (reason.resource-bound: after stop.bound)) true
+  expect (contains (kernel.evaluate (output belnap))) true
+  expect (contains (belnap.both (has support.against))) true
+  expect (contains (belnap.both (named evidence-both))) true
+  expect (contains (support.against (derives (not goal)))) true
+  expect (contains (query.stated (ignores rule))) true
+  expect (contains (notation.conjunction (default notation.indented))) true
+  expect (contains (bounds.max-depth (default 16))) true
+  expect (contains (reason.resource-bound (after stop.bound))) true
   expect (supertypes query.prove) query type
-  expect (conforms (r: rule r) rule.marker) true
-  expect (conforms (r: (p) (q)) rule.shape) true
+  expect (conforms (r: rule (p $x) (q $x)) rule.shape) true
   expect (conforms ($x: $x $x) variable) true
   expect (conforms (and p q) premise.conjunction) true
   expect (conforms (not p) premise.negative) true
@@ -46,8 +45,9 @@ case lists-nest-to-the-left
     y: (f (g h)) y
   expect (same-shape flat nested) true
   expect (same-shape flat right) false
-  expect (contains (nesting.left: (a b c) (a b c))) false
-case nesting-example-is-reflexive
+  expect (contains (nesting.left (reads ((a b) c)))) false
+case the-nesting-of-a-list-is-data-with-an-example
   include semantics.operational
-  expect (contains (nesting.left: (a b c) (a b c))) true
-  expect (contains (nesting.head: ((a b) c) a)) true
+  expect (contains (nesting.left (reads ((a b) c)))) true
+  expect (contains (nesting.left (yields ((a b) c)))) true
+  expect (contains (nesting.head (yields a))) true

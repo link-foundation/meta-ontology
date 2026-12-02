@@ -1,29 +1,24 @@
 alternatives: context alternatives
-or-first-refuted:
-  and
-    rule or-first-refuted
-    (and ($x: or (($s1 $t1) ($s2 $t2))) (not ($x: $s1 $t1))) ($x: $s2 $t2)
-or-rest-refuted:
-  and
-    rule or-rest-refuted
-    (and ($x: or (($s1 $t1) ($s2 $t2))) (not ($x: $s2 $t2))) ($x: $s1 $t1)
+or-first-refuted: rule (and ($x: or (($s1 $t1) ($s2 $t2))) (not ($x: $s1 $t1))) ($x: $s2 $t2)
+or-rest-refuted: rule (and ($x: or (($s1 $t1) ($s2 $t2))) (not ($x: $s2 $t2))) ($x: $s1 $t1)
 or-second-refuted:
+  rule
   and
-    rule or-second-refuted
-    (and ($x: or (($s1 $t1) (or (($s2 $t2) $rest)))) (not ($x: $s2 $t2))) ($x: or (($s1 $t1) $rest))
+    $x: or (($s1 $t1) (or (($s2 $t2) $rest)))
+    not ($x: $s2 $t2)
+  $x: or (($s1 $t1) $rest)
 or-last-refuted:
+  rule
   and
-    rule or-last-refuted
-    (and ($x: or (($s1 $t1) (or ($m ($s3 $t3))))) (not ($x: $s3 $t3))) ($x: or (($s1 $t1) $m))
-or-tail:
-  and
-    rule or-tail
-    ($x: or ($m (or $rest))) (or-tail $x $rest)
-or-tail-of-tail:
-  and
-    rule or-tail-of-tail
-    (or-tail $x ($m (or $rest))) (or-tail $x $rest)
+    $x: or (($s1 $t1) (or ($m ($s3 $t3))))
+    not ($x: $s3 $t3)
+  $x: or (($s1 $t1) $m)
+or-tail: rule ($x: or ($m (or $rest))) (or-tail $x $rest)
+or-tail-of-tail: rule (or-tail $x ($m (or $rest))) (or-tail $x $rest)
 or-tail-refuted:
+  rule
   and
-    rule or-tail-refuted
-    (and (or-tail $x (($s1 $t1) ($s2 $t2))) (not ($x: $s1 $t1)) (not ($x: $s2 $t2))) (not ($x: or (($s1 $t1) ($s2 $t2))))
+    or-tail $x (($s1 $t1) ($s2 $t2))
+    not ($x: $s1 $t1)
+    not ($x: $s2 $t2)
+  not ($x: or (($s1 $t1) ($s2 $t2)))

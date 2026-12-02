@@ -1,5 +1,3 @@
-paraconsistent:
-  and
-    foundation paraconsistent
-    extends core
-    verdict-both proven
+paraconsistent: foundation paraconsistent
+  extends core
+  verdict-both proven

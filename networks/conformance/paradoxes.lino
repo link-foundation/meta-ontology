@@ -1,27 +1,15 @@
 case liar-is-ungrounded-then-quarantined
   given liar
-    liar-a:
-      and
-        rule liar-a
-        (liar: true liar) (not (liar: true liar))
-    liar-b:
-      and
-        rule liar-b
-        (not (liar: true liar)) (liar: true liar)
+    liar-a: rule (liar: true liar) (not (liar: true liar))
+    liar-b: rule (not (liar: true liar)) (liar: true liar)
     sky: blue sky
   expect (value (liar: true liar)) neither
   expect (value (sky: blue sky)) true
   expect (reason (liar: true liar)) not-derivable-within-axioms
 case liar-asserted-becomes-both-without-explosion
   given liar
-    liar-a:
-      and
-        rule liar-a
-        (liar: true liar) (not (liar: true liar))
-    liar-b:
-      and
-        rule liar-b
-        (not (liar: true liar)) (liar: true liar)
+    liar-a: rule (liar: true liar) (not (liar: true liar))
+    liar-b: rule (not (liar: true liar)) (liar: true liar)
     liar: true liar
     sky: blue sky
   expect (value (liar: true liar)) both
@@ -31,22 +19,10 @@ case liar-asserted-becomes-both-without-explosion
 case russell-set-is-relative-to-its-context
   include rules.membership
   given russell
-    russell-in:
-      and
-        rule russell-in
-        (not (in $x $x)) (in $x R)
-    russell-out:
-      and
-        rule russell-out
-        (in $x R) (not (in $x $x))
-    russell-self:
-      and
-        rule russell-self
-        (in $x $x) (not (in $x R))
-    russell-self-out:
-      and
-        rule russell-self-out
-        (not (in $x R)) (in $x $x)
+    russell-in: rule (not (in $x $x)) (in $x R)
+    russell-out: rule (in $x R) (not (in $x $x))
+    russell-self: rule (in $x $x) (not (in $x R))
+    russell-self-out: rule (not (in $x R)) (in $x $x)
     (not (in a a))
     (not (in R R))
   expect (value (in a R)) true
@@ -58,20 +34,14 @@ case goedel-and-turing-are-explicit
   bounds 30 64 16
   given g
     (tape zero)
-    step:
-      and
-        rule step
-        (tape $n) (tape (s $n))
+    step: rule (tape $n) (tape (s $n))
   expect (reason (zfc.continuum-hypothesis: axiom zfc.continuum-hypothesis)) resource-bound
   expect (stop) bound
 case depth-cut-is-reported
   bounds 10000 64 4
   given g
     (nat zero)
-    succ:
-      and
-        rule succ
-        (nat $n) (nat (s $n))
+    succ: rule (nat $n) (nat (s $n))
   expect (prove (nat (s (s zero)))) proven
   expect (prove (nat (s (s (s (s (s (s zero)))))))) unknown
   expect (reason (nat (s (s (s (s (s (s zero)))))))) resource-bound

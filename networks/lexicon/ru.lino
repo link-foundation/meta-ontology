@@ -99,7 +99,7 @@ ru.member: элемент member
 ru.member-of-is-in: элемент-значит-в member-of-is-in
 ru.member-rest: элемент-остатка member-rest
 ru.membership: принадлежность membership
-ru.nested-parent-is-typing: вложенный-родитель-есть-типизация nested-parent-is-typing
+ru.described-parent-is-typing: описанный-родитель-есть-типизация described-parent-is-typing
 ru.or-first-refuted: или-первое-опровергнуто or-first-refuted
 ru.or-last-refuted: или-последнее-опровергнуто or-last-refuted
 ru.or-rest-refuted: или-остаток-опровергнут or-rest-refuted
@@ -179,6 +179,8 @@ ru.no-instance: нет-экземпляра no-instance
 ru.no-new-fact: нет-нового-факта no-new-fact
 ru.notation: запись notation
 ru.notation.conjunction: запись.конъюнкция notation.conjunction
+ru.notation.definition: запись.определение notation.definition
+ru.notation.description: запись.описание notation.description
 ru.notation.disjunction: запись.дизъюнкция notation.disjunction
 ru.notation.duplet: запись.дуплет notation.duplet
 ru.notation.indented: запись.с-отступами notation.indented
@@ -190,7 +192,7 @@ ru.output: выход output
 ru.part: часть part
 ru.partition: разбиение partition
 ru.premise: посылка premise
-ru.premise.anonymous: посылка.анонимная premise.anonymous
+ru.premise.description: посылка.описание premise.description
 ru.premise.conjunction: посылка.конъюнкция premise.conjunction
 ru.premise.negative: посылка.отрицательная premise.negative
 ru.premise.typing: посылка.типизация premise.typing
@@ -242,7 +244,7 @@ ru.refines: уточняет refines
 ru.relation: отношение relation
 ru.restricts: ограничивает restricts
 ru.returns: возвращает returns
-ru.rule.marker: правило.маркер rule.marker
+ru.property: свойство property
 ru.rule.shape: правило.форма rule.shape
 ru.runs: выполняет runs
 ru.semantics: семантика semantics
@@ -385,11 +387,9 @@ ru.afa.Set: афа.Множество afa.Set
 ru.afa.anti-foundation: афа.антифундирование afa.anti-foundation
 ru.afa.decoration-edge: афа.декорация-ребро afa.decoration-edge
 ru.afa.decoration-self: афа.декорация-себя afa.decoration-self
-ru.afa.keeps: афа.сохраняет afa.keeps
 ru.afa.member-is-set: афа.элемент-есть-множество afa.member-is-set
 ru.afa.not-regularity: афа.не-регулярность afa.not-regularity
 ru.afa.quine-atom: афа.атом-куайна afa.quine-atom
-ru.afa.replaces: афа.заменяет afa.replaces
 ru.afa.set-is-set: афа.множество-есть-множество afa.set-is-set
 ru.afa.stream: афа.поток afa.stream
 ru.afa.stream-head: афа.голова-потока afa.stream-head

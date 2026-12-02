@@ -19,8 +19,8 @@ case the-core-is-defined-as-links
   expect (is-a evidence-both role.value) true
   expect (is-a verdict-none role.verdict) true
   expect (supertypes role.verdict) role type
-  expect (contains (core: negation not)) true
-  expect (contains (core: verdict-both unknown)) true
+  expect (contains (core (negation not))) true
+  expect (contains (core (verdict-both unknown))) true
 case a-foundation-redefines-what-counts-as-a-proof
   include foundations.closed-world
   given facts
@@ -73,10 +73,7 @@ case a-foundation-bounds-the-work-of-a-proof
   include foundations.small
   given machine
     (tape zero)
-    step:
-      and
-        rule step
-        (tape $n) (tape (s $n))
+    step: rule (tape $n) (tape (s $n))
   foundation small
   expect (word max-facts) 64
   expect (word max-depth) 4
@@ -88,16 +85,12 @@ case a-foundation-bounds-the-work-of-a-proof
   expect (reason (halts machine)) resource-bound
 case a-case-declares-its-own-foundation
   given mine
-    strict:
-      and
-        foundation strict
-        extends closed-world
-        max-rounds 2
-    closed-world:
-      and
-        foundation closed-world
-        extends core
-        verdict-none refuted
+    strict: foundation strict
+      extends closed-world
+      max-rounds 2
+    closed-world: foundation closed-world
+      extends core
+      verdict-none refuted
     p: true p
   foundation strict
   expect (foundation) strict
@@ -105,10 +98,8 @@ case a-case-declares-its-own-foundation
   expect (prove (absent: true absent)) refuted
 case the-default-itself-is-redefinable
   given mine
-    core:
-      and
-        foundation core
-        negation never
+    core: foundation core
+      negation never
     p: true p
     (never (p: true p))
   foundation core

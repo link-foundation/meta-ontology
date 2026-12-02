@@ -11,7 +11,7 @@ case bootstrap-is-self-defining
   expect (is-a class type) true
   expect (equivalent link type) proven
   expect (equivalent link type named) refuted
-  expect (conforms (en.type: type type) label) true
+  expect (conforms (en.type (type type)) label) true
   expect (conforms (type: type type) duplet) true
 case words-are-labels-not-identity
   include kernel.bootstrap
@@ -27,10 +27,8 @@ case words-are-labels-not-identity
   expect (missing es kernel.bootstrap) 0
 case multiple-inheritance-is-native
   given k
-    child:
-      and
-        parent-a child
-        parent-b child
+    child: parent-a child
+      parent-b child
     parent-a: root parent-a
     parent-b: root parent-b
     root: root root

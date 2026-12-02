@@ -35,7 +35,7 @@ case zfc-finite-sets-are-constructed-by-rules
   expect (prove (in a evens)) proven
   expect (prove (in b evens)) unknown
   expect (prove (subset just-a ab)) unknown
-  expect (prove (ab: member a)) proven
+  expect (prove (ab (member a))) proven
   expect (prove (in zfc.empty zfc.omega)) proven
   expect (prove (in (succ (succ zfc.empty)) zfc.omega)) proven
   expect (prove (in zfc.empty (succ (succ zfc.empty)))) proven
@@ -60,10 +60,7 @@ case zfc-undecidable-statements-return-unknown
   bounds 40 64 16
   given machine
     (tape zero)
-    step:
-      and
-        rule step
-        (tape $n) (tape (s $n))
+    step: rule (tape $n) (tape (s $n))
   expect (reason (tape (s (s zero)))) derived
   expect (reason (halts machine)) resource-bound
   expect (stop) bound
