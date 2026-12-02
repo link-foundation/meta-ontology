@@ -1,0 +1,37 @@
+grammar.arithmetic: context grammar.arithmetic
+  start arithmetic.expression
+# Arithmetic for the rules of `parser.lino`: a formal language parsed by
+# the same rules as a natural one. Every numeral is a number, through the
+# shape of its token, so the grammar does not list them. Multiplication
+# binds tighter than addition because a term is a product of factors and
+# an expression a sum of terms; both group to the left; a parenthesised
+# expression is a factor. So `2 + 3 * 4` has one parse, the one in which
+# `3 * 4` is a term.
+numeral
+  category arithmetic.number
+x
+  category arithmetic.variable
+y
+  category arithmetic.variable
+'+'
+  category arithmetic.additive
+'-'
+  category arithmetic.additive
+'*'
+  category arithmetic.multiplicative
+'/'
+  category arithmetic.multiplicative
+'('
+  category arithmetic.open
+')'
+  category arithmetic.close
+arithmetic.factor
+  expands arithmetic.number
+  expands arithmetic.variable
+  expands arithmetic.open arithmetic.expression arithmetic.close
+arithmetic.term
+  expands arithmetic.factor
+  expands arithmetic.term arithmetic.multiplicative arithmetic.factor
+arithmetic.expression
+  expands arithmetic.term
+  expands arithmetic.expression arithmetic.additive arithmetic.term

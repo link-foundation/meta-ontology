@@ -1,7 +1,7 @@
 //! The self-hosted conformance corpus under `networks/conformance/` must
 //! pass against the networks under `networks/`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -251,6 +251,31 @@ fn the_core_proves_its_own_theorems() {
         .any(|l| l == "(used gadget) but (defined gadget) is not derivable"));
 }
 
+/// The names a network writes as they are, in no language of a lexicon:
+/// the words and signs a grammar gives a category (`cat`, `кошка`, `+`:
+/// a text is read into them, so a lexicon renames the grammar, not the
+/// words it reads), and the prefixes of a table with their IRIs.
+fn written_as_they_are(part: &Network) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for fact in part.facts() {
+        let Term::Pair(word, object) = &fact.duplet.target else {
+            continue;
+        };
+        let subject = fact.duplet.source.as_name();
+        match word.as_name() {
+            Some("namespace") => {
+                out.extend(subject.map(str::to_owned));
+                out.extend(object.as_name().map(str::to_owned));
+            }
+            Some("category") if fact.context.starts_with("grammar.") => {
+                out.extend(subject.map(str::to_owned));
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 /// A name that a published standard owns: a term of one of the namespaces
 /// the networks import, or the name the W3C gives one of its entailment
 /// rules. Such a name is an identifier and has no word in any language.
@@ -280,6 +305,7 @@ fn belongs_to_a_published_standard(name: &str) -> bool {
 fn the_lexicons_name_the_whole_ontology_in_two_more_languages() {
     let net = base();
     let mut named = 0;
+    let mut unnamed = String::new();
     for language in ["ru", "es"] {
         let lexicon = net.lexicon(language);
         assert_eq!(lexicon.ambiguous_words(), Vec::<String>::new());
@@ -300,18 +326,20 @@ fn the_lexicons_name_the_whole_ontology_in_two_more_languages() {
                 report.structural_hash,
                 "{context}"
             );
+            let as_written = written_as_they_are(&part);
             let own: Vec<&String> = report
                 .missing
                 .iter()
                 .filter(|name| !belongs_to_a_published_standard(name))
+                .filter(|name| !as_written.contains(name.as_str()))
                 .collect();
-            assert!(
-                own.is_empty(),
-                "{language} {context} has no word for {own:?}"
-            );
+            if !own.is_empty() {
+                let _ = writeln!(unnamed, "{language} {context} has no word for {own:?}");
+            }
             named += report.renamed;
         }
     }
+    assert!(unnamed.is_empty(), "{unnamed}");
     assert!(named > 1000, "{named}");
 }
 

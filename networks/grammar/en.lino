@@ -1,0 +1,79 @@
+grammar.en: context grammar.en
+  start english.sentence
+# A small grammar of English for the rules of `parser.lino`: the words and
+# their categories, and what each category expands to. Every name of a
+# category is in the namespace `english.` (as Russian's are in `russian.`:
+# `en.` and `ru.` are the kernel's English names and a lexicon's), so
+# grammars of several languages can be loaded together and with every
+# other network. Extending the grammar is adding links; replacing it is
+# loading another network instead of this one.
+#
+# A prepositional phrase can describe a noun phrase or a verb phrase, so
+# `john saw the man with a telescope .` has two parses: one in which the
+# man has the telescope, one in which john saw with it.
+the
+  category english.determiner
+a
+  category english.determiner
+an
+  category english.determiner
+cat
+  category english.noun
+dog
+  category english.noun
+man
+  category english.noun
+mat
+  category english.noun
+park
+  category english.noun
+telescope
+  category english.noun
+john
+  category english.proper-noun
+mary
+  category english.proper-noun
+black
+  category english.adjective
+big
+  category english.adjective
+small
+  category english.adjective
+sleeps
+  category english.intransitive-verb
+runs
+  category english.intransitive-verb
+saw
+  category english.transitive-verb
+sees
+  category english.transitive-verb
+likes
+  category english.transitive-verb
+in
+  category english.preposition
+on
+  category english.preposition
+with
+  category english.preposition
+'.'
+  category english.full-stop
+'?'
+  category english.question-mark
+english.nominal
+  expands english.noun
+  expands english.adjective english.nominal
+english.noun-phrase
+  expands english.proper-noun
+  expands english.determiner english.nominal
+  expands english.noun-phrase english.prepositional-phrase
+english.prepositional-phrase
+  expands english.preposition english.noun-phrase
+english.verb-phrase
+  expands english.intransitive-verb
+  expands english.transitive-verb english.noun-phrase
+  expands english.verb-phrase english.prepositional-phrase
+english.clause
+  expands english.noun-phrase english.verb-phrase
+english.sentence
+  expands english.clause english.full-stop
+  expands english.clause english.question-mark

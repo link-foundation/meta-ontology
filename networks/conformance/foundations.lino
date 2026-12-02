@@ -83,6 +83,15 @@ case a-foundation-bounds-the-work-of-a-proof
   expect (reason (tape (s (s zero)))) derived
   expect (prove (halts machine)) unknown
   expect (reason (halts machine)) resource-bound
+case a-word-of-the-same-name-does-not-rebind-a-foundation
+  include foundations.small
+  given words
+    (small (category adjective))
+    (small (max-facts 8))
+  foundation small
+  expect (foundation) small
+  expect (word max-facts) 64
+  expect (word max-depth) 4
 case a-case-declares-its-own-foundation
   given mine
     strict: foundation strict

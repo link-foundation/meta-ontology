@@ -286,18 +286,26 @@ impl Foundation {
     /// What the registries say of the foundation `name`: whether it is
     /// defined (`name: foundation name`), and the `(role word)` bindings
     /// that describe it, in registry order.
+    ///
+    /// A binding is a description of `name` in a context that defines it:
+    /// what other networks say of the same name (a word `small` of a
+    /// grammar or of an imported text, say) does not change the
+    /// foundation. To redefine a foundation in another network, define it
+    /// there too and describe it there.
     fn declarations(
         registries: &[&Network],
         name: &str,
     ) -> Result<(bool, Vec<(Term, Term)>), KernelError> {
         let id = Term::name(name);
         let marker = Term::name(MARKER);
-        let declared = registries.iter().any(|r| {
-            r.with_id(&id)
-                .any(|f| f.duplet.source == marker && f.duplet.target == id)
-        });
+        let contexts: Vec<&str> = registries
+            .iter()
+            .flat_map(|r| r.with_id(&id))
+            .filter(|f| f.duplet.source == marker && f.duplet.target == id)
+            .map(|f| &*f.context)
+            .collect();
         let mut out: Vec<(Term, Term)> = Vec::new();
-        if !declared {
+        if contexts.is_empty() {
             return Ok((false, out));
         }
         for registry in registries {
@@ -313,7 +321,7 @@ impl Foundation {
                 )));
             }
             for f in registry.with_source(&id) {
-                if !f.duplet.is_anonymous() {
+                if !f.duplet.is_anonymous() || !contexts.contains(&&*f.context) {
                     continue;
                 }
                 let Term::Pair(role, word) = &f.duplet.target else {

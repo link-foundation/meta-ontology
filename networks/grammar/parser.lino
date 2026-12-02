@@ -1,0 +1,27 @@
+parser: context parser
+# A chart parser written as rules: the grammar and the words are data.
+#
+# A text is read (`kernel import --format text`) into positions with the
+# tokens between them: `p (token w q)` says that the word `w` is written
+# from position `p` to position `q`, and a line of the text `l` is
+# described by `begins p` and `ends q`. A grammar says which category a
+# word has (`w (category c)`), which category a shape of token has
+# (`numeral (category number)`), and what a category expands to:
+# `c (expands a)`, `c (expands a b)` or `c (expands a b d)`.
+#
+# The rules derive `p (span c q t)`: from `p` to `q` the text is a `c`, and
+# `t` is the tree it was read as, `(c child...)`. A grammar names the
+# category a whole line must be (`g (start c)`, on its context: a sentence
+# for a language, an expression for arithmetic); a line spanned whole by a
+# category a grammar starts with is parsed: `l (parse t)`. Each derived
+# link names the rule and the links it was derived from, so the proof of a
+# parse is its derivation, and an ambiguous line has one parse per reading.
+parser.shape-category: rule (and ($w (shape $k)) ($k (category $c))) ($w (category $c))
+parser.lexical: rule (and ($i (token $w $j)) ($w (category $c))) ($i (span $c $j ($c $w)))
+parser.unary: rule (and ($i (span $a $j $x)) ($c (expands $a))) ($i (span $c $j ($c $x)))
+parser.binary: rule (and ($i (span $a $j $x)) ($j (span $b $k $y)) ($c (expands $a $b))) ($i (span $c $k ($c $x $y)))
+parser.ternary: rule (and ($i (span $a $j $x)) ($j (span $b $k $y)) ($k (span $d $l $z)) ($c (expands $a $b $d))) ($i (span $c $l ($c $x $y $z)))
+parser.whole: rule (and ($s (begins $i)) ($s (ends $j)) ($g (start $c)) ($i (span $c $j $t))) ($s (parse $t))
+# That every line of a text parses is a statement about the network:
+# `kernel entails '($s (begins $i)) ($s (parse $t))' -n parser en text.txt`
+# proves it, or lists the lines that do not parse.
