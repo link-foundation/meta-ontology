@@ -238,7 +238,7 @@ test('the loader marks foreign ontology files for import', () => {
   );
 });
 
-test('the kernel host reads the nine foreign formats', () => {
+test('the kernel host reads the nine foreign formats and plain text', () => {
   const formats = kernel.run({ command: 'formats' });
   assert.deepEqual(formats.formats, [
     'ntriples',
@@ -250,6 +250,7 @@ test('the kernel host reads the nine foreign formats', () => {
     'wikidata',
     'conceptnet',
     'framenet',
+    'text',
   ]);
   const hashes = new Set();
   for (const file of ['schema.ttl', 'schema.nt', 'schema.nq', 'schema.rdf', 'schema.jsonld']) {
@@ -263,6 +264,42 @@ test('the kernel host reads the nine foreign formats', () => {
   }
   // One vocabulary in five serialisations is one network.
   assert.equal(hashes.size, 1);
+});
+
+test('the kernel host converts a network into RDF and reads it back', () => {
+  const [document] = loadSpecs([`schema=${path.join(fixtures, 'schema.ttl')}`]);
+  assert.deepEqual(kernel.run({ command: 'formats' }).exports, ['ntriples', 'nquads', 'turtle', 'jsonld']);
+  const original = kernel.run({ command: 'hash', mode: 'named', network: [document] }).hash;
+  for (const [format, file] of [
+    ['ntriples', 'schema.nt'],
+    ['nquads', 'schema.nq'],
+    ['turtle', 'schema.ttl'],
+    ['jsonld', 'schema.jsonld'],
+  ]) {
+    const exported = kernel.run({ command: 'export', format, context: 'schema', network: [document] });
+    assert.equal(exported.ok, true, format);
+    assert.equal(exported.triples, 16, format);
+    // The import declares the namespaces it uses (`rdf`, `rdfs`, `xsd`, `schema`): links written whole.
+    assert.equal(exported.links, 4, format);
+    const back = kernel.run({ command: 'hash', mode: 'named', network: [{ name: 'schema', file, text: exported.text }] });
+    assert.equal(back.hash, original, format);
+  }
+  const refused = kernel.run({ command: 'export', format: 'kif', network: '(a (b c))\n' });
+  assert.equal(refused.ok, false);
+});
+
+test('the kernel host parses text with a grammar written as rules', () => {
+  const grammar = loadSpecs([
+    `parser=${path.join(root, 'networks', 'grammar', 'parser.lino')}`,
+    `en=${path.join(root, 'networks', 'grammar', 'en.lino')}`,
+  ]);
+  const [text] = loadSpecs([`text=${path.join(fixtures, 'text.txt')}`]);
+  assert.equal(text.file, 'text.txt');
+  const every = kernel.run({ command: 'entails', network: [...grammar, text], statement: '($s (begins $i)) ($s (parse $t))' });
+  assert.equal(every.verdict, 'proven', JSON.stringify(every));
+  const derived = kernel.run({ command: 'derive', network: [...grammar, text] });
+  // Who has the telescope: two parses of the first line, one of the second.
+  assert.equal(derived.lino.match(/parse \(english\.sentence/gu).length, 3);
 });
 
 test('a malformed foreign document is refused with the line it fails at', () => {

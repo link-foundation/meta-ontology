@@ -18,6 +18,10 @@ links-notation = "0.32"
 serde_json = "1"
 sha2 = "0.10"
 
+[dev-dependencies]
+# The tests of the shared import module (`spill`) write to a scratch directory.
+tempfile = "3"
+
 [lints.rust]
 # The three exported ABI entry points are the only place unsafe is allowed
 # (`no_mangle` counts as unsafe); the kernel itself is compiled from the same

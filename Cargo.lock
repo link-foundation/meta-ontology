@@ -1105,6 +1105,7 @@ dependencies = [
  "links-notation 0.32.0",
  "serde_json",
  "sha2",
+ "tempfile",
 ]
 
 [[package]]
