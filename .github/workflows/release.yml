@@ -310,7 +310,7 @@ jobs:
         run: cargo build --bin meta-ontology
 
       - name: JS kernel tests
-        run: node --test js/test/
+        run: node --test js/test/*.test.mjs
 
       - name: Conformance corpus through WASM
         run: node js/conformance.mjs
