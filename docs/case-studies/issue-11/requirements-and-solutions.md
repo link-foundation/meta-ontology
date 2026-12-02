@@ -1,13 +1,20 @@
 # Requirements → Solutions (issue #11)
 
-Every requirement stated or implied in issue #11, with the prior art that was
-considered, the solution implemented in this pull request, and where it is
-verified. Identifiers K1–K22 are also used in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md)
-(as R18–R25 groups) and in [`ROADMAP.md`](../../../ROADMAP.md) milestone M6.
+Every requirement stated or implied in issue #11 and in the review of pull
+request #12, with the prior art that was considered, the solution implemented
+in this pull request, and where it is verified. Identifiers K1–K27 are also
+used in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md) (as groups R18–R29) and
+in [`ROADMAP.md`](../../../ROADMAP.md) milestone M6.
+
+K1–K22 come from the issue text. K23–K27 come from the review comment on the
+pull request, which asked for redefinable foundations, proofs about the
+ontology itself, import and merge of the published ontologies, one definition
+per name in the notation, and one consistent vision across the repository.
 
 Paths are relative to the repository root. "Suite" means a file under
 `networks/conformance/` executed by `meta-ontology kernel conformance` and by
-`node js/conformance.mjs`.
+`node js/conformance.mjs`. Design details are in
+[`architecture.md`](architecture.md).
 
 ## A. Vision and architectural invariants
 
@@ -17,46 +24,69 @@ Paths are relative to the repository root. "Suite" means a file under
   storage/indexing, associative pattern matching, cycle-safe
   bisimulation/canonical normalisation and context-relative evaluation.
 - **Prior art.** LCF/de Bruijn small trusted kernels (Isabelle, HOL, Lean 4
-  kernel); `relative-meta-logic` has a "typed kernel" but loads foundations
-  from Rust tables; `meta-language` has a bisimulation-based grammar merge.
+  kernel); `relative-meta-logic` has a "typed kernel" and a `(foundation ...)`
+  registry; `meta-language` has a bisimulation-based grammar merge.
   See `research/online-research.md` §5.
 - **Solution.** `src/kernel/mod.rs` declares exactly four capabilities:
-  `network` (storage), `pattern` + `rules` (matching, rule interpretation),
-  `bisimulation` (partition refinement and hashing), `prover` (evaluation).
-  `merge`, `rewrite`, `conformance` and `api` are *libraries over the kernel*
-  that contain no theory knowledge: the merge module reads its policy from
-  data, the rewriter reads lexicons from data, the conformance runner only
-  dispatches queries. No string such as `owl`, `zfc`, `Class` or `subClassOf`
-  appears in `src/kernel/`; the only reserved names are `rule`, `and`, `not`,
-  `pattern`, `lexicon`, `exclusive`, `functional`, `provenance`, `isolated`,
-  `conflict` and the `$` variable prefix, all of which are declared in
-  `networks/kernel/bootstrap.lino` or `networks/semantics/operational.lino`.
+  storage (`term`, `network`, read and written by `notation`), matching
+  (`pattern`, driven by `rules`), bisimulation and hashing (`bisimulation`),
+  evaluation (`prover`). `foundation`, `merge`, `rewrite`, `conformance` and
+  `api` are *libraries over the kernel* that contain no theory knowledge: the
+  foundation is read from links, the merge module reads its policy from data,
+  the rewriter reads lexicons from data, the conformance runner only
+  dispatches queries. The importers of foreign formats are a separate module,
+  `src/import`, outside the kernel: they can only produce links.
+  No word is hardcoded either. The words the kernel reacts to (`and`, `or`,
+  `not`, `rule`, `pattern`, `lexicon`, the merge words, the names of the truth
+  values and of the verdicts, the three bounds) are the 23 *roles* of the
+  foundation in force (K23), and a foundation written as links rebinds any of
+  them. The only fixed lexical convention is the `$` prefix of a variable.
 - **Verification.** `grep -rn "owl\|zfc\|rdfs" src/kernel/` returns only
-  documentation comments; `tests/integration/kernel.rs` runs the corpus with
-  the kernel alone.
+  documentation comments and unit tests; `tests/integration/kernel.rs` runs
+  the corpus with the kernel alone; suite `foundations.lino` case
+  `a-foundation-renames-the-notation` reads the same definitions with `&`,
+  `|` and `~` in place of `and`, `or` and `not`.
 
 ### K2 — Everything else as `.lino` data
 
 - **Requirement.** Set theories, type theories, OWL/RDF, merge/conflict
   policies, inference rules and lexicons are mutable `.lino` graphs.
-- **Solution.** `networks/theories/{rdf,owl2,zfc,afa,dtt}.lino`,
-  `networks/rules/{typing,membership,lists}.lino`,
-  `networks/policies/merge.lino`, `networks/lexicon/{ru,es}.lino`,
-  `networks/semantics/operational.lino`. Rules use the data idiom
-  `r: rule r` / `r: (premises) (conclusions)`.
+- **Solution.** Thirty-six files under `networks/`:
+  `theories/{rdf,owl2,zfc,afa,dtt}.lino`,
+  `rules/{typing,membership,lists,alternatives}.lino`,
+  `policies/merge.lino`, `lexicon/{ru,es}.lino`,
+  `kernel/{bootstrap,foundation}.lino`,
+  `foundations/{closed-world,kleene,paraconsistent,small,symbolic}.lino`,
+  `semantics/operational.lino`, `theorems/self.lino`,
+  `alignments/upper.lino` and the fourteen suites of `conformance/`.
+  A rule is one definition whose members are its marker and its
+  `(premises) (conclusions)` pair:
+
+  ```lino
+  alignments.instance:
+    and
+      rule alignments.instance
+      (and ($x: rdf.type $c) ($c: rdfs.subClassOf $d)) ($x: rdf.type $d)
+  ```
+
 - **Verification.** Changing a theory changes conformance results without
-  recompiling: e.g. removing `exclusive: zfc.regularity afa.anti-foundation`
-  from the policy makes the `merge` suite fail (`merge-conflicts` expectation).
+  recompiling: e.g. removing `zfc.regularity afa.anti-foundation` from the
+  `exclusive` block of the policy makes the `merge` suite fail
+  (`merge-conflicts` expectation). `tests/integration/kernel.rs`
+  `every_network_file_parses_and_is_non_empty` and
+  `every_network_file_reads_back_from_its_own_serialisation`.
 
 ### K3 — English-seeded, language-independent core
 
 - **Requirement.** English symbolic names as the default seed; every human
   word is an attachable label link, never identity.
 - **Solution.** `networks/kernel/bootstrap.lino` declares the seed vocabulary
-  and an English lexicon `en: lexicon en` with entries `en.type: type type`
-  (word `type` labels concept `type`), making English one base among others.
-  `label: pattern label` / `label: ($label: $word $concept)` is the
-  associative type of every lexicon entry.
+  (`link`, `type`, `concept`, `term`, `object`, `class`, `merge`, `rule`,
+  `lexicon`, `pattern`, `context`, `provenance`) and an English lexicon
+  `en: lexicon en` with entries `en.type: type type` (word `type` labels
+  concept `type`), making English one base among others. The pattern type
+  `label`, whose shape is `($label: $word $concept)`, is the associative type
+  of every lexicon entry.
 - **Verification.** Suite `bootstrap.lino`, case
   `words-are-labels-not-identity`; `(conforms (en.type: type type) label) true`.
 
@@ -71,10 +101,25 @@ Paths are relative to the repository root. "Suite" means a file under
   (`ru.type: тип type`), `render` renames consistently, `check` renders back
   and compares the duplet sets, reporting the structural and named hashes;
   `lossless` means round-trip identity and no two concepts sharing a word,
-  `complete` means no name without an entry.
+  `complete` means no name without an entry. The foundation is rendered with
+  the network, so the rewritten text is read with the rewritten words (`и`
+  for `and`, `доказано` for `proven`), and a proof made after the rewriting
+  is the rewriting of the proof.
+  `networks/lexicon/ru.lino` and `es.lino` carry 482 entries each: every name
+  of every network of the repository that is not the identifier of a
+  published standard (`rdfs.subClassOf`, `owl.Thing`, the W3C rule names).
   CLI `kernel render --base ru -l networks/lexicon`; API `render`.
-- **Verification.** Suite `bootstrap.lino` renders into `ru` and `es`
-  (English plus two other bases); `tests/integration/kernel_cli.rs`
+- **Verification.** Suite `lexicons.lino` (seven cases): one word per name in
+  each language, no word shared by two names, identifiers of standards keep
+  their spelling, and `proofs-in-set-theory-survive-rewriting`,
+  `proofs-in-type-theory-survive-rewriting`,
+  `values-of-a-contradiction-survive-rewriting` prove the same goals with the
+  same verdicts on both sides of the rewriting.
+  `tests/integration/kernel.rs`
+  `the_lexicons_name_the_whole_ontology_in_two_more_languages` renders every
+  context of `networks/` into both languages and requires a lossless round
+  trip with the structural hash unchanged;
+  `tests/integration/kernel_cli.rs`
   `render_rewrites_into_another_language_base_losslessly`;
   `js/test/kernel.test.mjs` "rendering into another language base is
   lossless"; `rewrite.rs` unit tests cover ambiguity and missing words.
@@ -88,8 +133,8 @@ Paths are relative to the repository root. "Suite" means a file under
   `((a b) c)`), so a triple is one pair of pairs. `id: v` is `(id: v v)`
   (a point), never a unary node.
 - **Verification.** `term.rs` and `network.rs` unit tests;
-  `networks/semantics/operational.lino` records `nesting.left: (a b c) ((a b) c)`
-  and suite `semantics.lino` checks it.
+  `networks/semantics/operational.lino` records the left nesting and suite
+  `semantics.lino` checks it (`lists-nest-to-the-left`).
 
 ### K6 — Self-definition and unrestricted circular definitions
 
@@ -99,7 +144,8 @@ Paths are relative to the repository root. "Suite" means a file under
   terminate.
 - **Verification.** Suite `bootstrap.lino` cases `bootstrap-is-self-defining`
   and `circular-definitions-terminate`; `pattern.rs`
-  `multiple_inheritance_and_cyclic_closure`.
+  `multiple_inheritance_and_cyclic_closure`. That the core defines every word
+  it uses is itself proven as a theorem (K24).
 
 ### K7 — Complete formal encodings: RDF/RDFS, OWL 2, ZFC, AFA, dependent type theory
 
@@ -124,32 +170,41 @@ Paths are relative to the repository root. "Suite" means a file under
 ### K8 — Native multiple inheritance
 
 - **Solution.** `Network::types_of` returns one type per `x: t x` fact;
-  `supertypes` is the cycle-safe closure.
+  `supertypes` is the cycle-safe closure. The parents are the members of one
+  definition and none of them is "the" type (K26).
 - **Verification.** Suite `bootstrap.lino` case
-  `multiple-inheritance-is-native`; suite `owl2.lino` subclass cases.
+  `multiple-inheritance-is-native`; suite `notation.lino` case
+  `multiple-inheritance-is-one-definition`; suite `owl2.lino` subclass cases.
 
 ### K9 — Deterministic, provenance-preserving merge with context isolation
 
 - **Prior art.** PROMPT, SKOS mapping properties, PROV-O, RDF datasets
   (`research/online-research.md` §11).
 - **Solution.** `src/kernel/merge.rs`: inputs are `(context, network)` pairs
-  merged in order; policy `exclusive: a b` and `functional: p` read from
-  data; a conflicting fact is kept under its context-prefixed name
-  (`theories.zfc.zfc.regularity`) with `isolated:` and `conflict:` records;
-  every output fact gets `provenance: (fact) context`. Output ordering is
-  deterministic (input order, then fact order).
-- **Verification.** Suite `merge.lino`; CLI test
-  `merge_isolates_conflicts_with_provenance`; JS test "merge isolates
-  conflicting foundations with provenance"; the parity request merges ZFC and
-  AFA identically in both runtimes.
+  merged in order; a `Policy` is read from data (`networks/policies/merge.lino`:
+  an `exclusive` block of pairs that cannot hold together, and
+  `functional` properties). When two inputs conflict, *both* sides are kept,
+  each under its context-prefixed name (`a.capital`, `b.capital`), with
+  `isolated` and `conflict` records; every output fact gets
+  `provenance: (fact) context`, once per input that stated it. Output ordering
+  is deterministic (input order, then fact order). An input may be a foreign
+  ontology file: it is imported first (K25).
+- **Verification.** Suite `merge.lino` (three cases, including order
+  independence of the conflicts); suite `alignments.lino` case
+  `merged-ontologies-keep-where-every-link-came-from`; CLI test
+  `merge_isolates_conflicts_with_provenance`; `tests/integration/import.rs`
+  `foreign_ontologies_merge_into_one_network_with_provenance`; JS test "merge
+  isolates conflicting foundations with provenance"; the parity requests merge
+  ZFC and AFA identically in both runtimes.
 
 ### K10 — Associative pattern type system
 
 - **Prior art.** Williams' Associative Model of Data; Links Theory
   (`research/online-research.md` §10).
-- **Solution.** `t: pattern t` plus shape facts `t: ($x: $y $x)`;
-  `Network::conforms` matches a term against the shapes of `t` (or of any
-  subtype reaching `pattern`), falling back to declared typing.
+- **Solution.** A pattern type is a definition whose members are
+  `pattern t` and its shapes (`($x: $y $x)`); `Network::conforms` matches a
+  term against the shapes of `t` (or of any subtype reaching `pattern`),
+  falling back to declared typing.
 - **Verification.** Suite `bootstrap.lino` (`label`, `duplet`), suite
   `semantics.lino` (premise shapes), `pattern.rs` `pattern_types_match_by_shape`.
 
@@ -170,8 +225,8 @@ Paths are relative to the repository root. "Suite" means a file under
 ### K12 — Circularity and infinite descent
 
 - **Solution.** AFA semantics are data (`afa.lino`); the engine tables facts
-  (a fact is derived once), and term growth is cut by `max_depth` with an
-  explicit `truncated` count.
+  (a fact is derived once), and term growth is cut by the `max-depth` bound
+  with an explicit `truncated` count.
 - **Verification.** Suite `afa.lino`; suite `paradoxes.lino` case
   `depth-cut-is-reported`; `rules.rs` `unbounded_growth_stops_at_bound`.
 
@@ -179,12 +234,15 @@ Paths are relative to the repository root. "Suite" means a file under
 
 - **Prior art.** Belnap FOUR, Fitting bilattices, Kripke/Visser fixed points
   (`research/online-research.md` §4).
-- **Solution.** `src/kernel/prover.rs`: evidence for and against give
-  `true`/`false`/`both`/`neither`; `evaluate_in` restricts to contexts.
-  The liar yields `neither` (ungrounded) or `both` when asserted, and never
-  pollutes unrelated facts.
+- **Solution.** `src/kernel/prover.rs`: evidence for and against a goal gives
+  one of four cases, and the foundation names each of them. Under the default
+  they are `true`/`false`/`both`/`neither`; `evaluate_in` restricts to
+  contexts. The liar yields `neither` (ungrounded) or `both` when asserted,
+  and never pollutes unrelated facts. Other foundations name the same four
+  cases differently (K23).
 - **Verification.** Suite `paradoxes.lino` cases `liar-*` and
-  `russell-set-is-relative-to-its-context`; `prover.rs`
+  `russell-set-is-relative-to-its-context`; suite `owl2.lino` case
+  `owl2-inconsistency-is-quarantined-not-exploded`; `prover.rs`
   `liar_is_quarantined_not_exploded`.
 
 ### K14 — Gödel / Turing undecidability
@@ -192,10 +250,14 @@ Paths are relative to the repository root. "Suite" means a file under
 - **Solution.** `prove` returns `unknown` with reason
   `not-derivable-within-axioms` at a fixed point and `resource-bound` when a
   bound stops the run; bounds are explicit (`--max-facts`, `--max-rounds`,
-  `--max-depth`), so the kernel never hangs.
+  `--max-depth`, or the bounds of the foundation), so the kernel never hangs.
+  A run cut by a bound answers `unknown` under every foundation, including a
+  closed-world one: a foundation cannot turn "I stopped" into "it is false".
 - **Verification.** Suite `paradoxes.lino` case
   `goedel-and-turing-are-explicit`; suite `zfc.lino` case
-  `zfc-undecidable-statements-return-unknown`; CLI test
+  `zfc-undecidable-statements-return-unknown`; suite `foundations.lino` case
+  `a-foundation-bounds-the-work-of-a-proof`; suite `self.lino` case
+  `an-endless-closure-leaves-a-statement-about-everything-open`; CLI test
   `prove_prints_trace_and_distinguishes_unknown`; JS test "paradoxes and
   undecidable goals return explicit values".
 
@@ -205,10 +267,13 @@ Paths are relative to the repository root. "Suite" means a file under
 
 - **Solution.** `Term::Name(String)` is the only identifier; `Fact.serial` is
   an internal ordinal used only for semi-naive deltas and never serialised.
-  Namespaces are dotted names (`owl.Class`, `theories.zfc.zfc.regularity`).
+  Namespaces are dotted names (`owl.Class`, `wd.Q42`, `sumo.Entity`); an
+  imported IRI becomes `prefix.local` and the prefix is itself a link
+  (`rdfs: namespace <IRI>`).
 - **Verification.** `kernel normalize` output contains no numbers that were
   not in the input; the `named` hash mode is stable across file order
-  (`to_sorted_lino`).
+  (`to_sorted_lino`); `tests/integration/import.rs`
+  `names_come_from_the_iri_unless_the_caller_says_otherwise`.
 
 ### K16 — Bisimulation-invariant structural identity with optional content hash
 
@@ -217,37 +282,51 @@ Paths are relative to the repository root. "Suite" means a file under
   regardless of names (structural mode) or of storage order (both modes).
 - **Verification.** Suite `bootstrap.lino` pins the hash of a 3-cycle;
   the same constant is asserted by `tests/integration/kernel_cli.rs` and
-  `js/test/kernel.test.mjs`, which is the Rust/JS parity anchor.
+  `js/test/kernel.test.mjs`, which is the Rust/JS parity anchor. Five
+  serialisations of one vocabulary hash alike
+  (`five_serialisations_of_one_vocabulary_hash_alike`).
 
 ### K17 — Self-hosted operational semantics
 
 - **Solution.** `networks/semantics/operational.lino` describes the kernel's
   four capabilities, inputs/outputs, variable prefix, left nesting, rule and
-  premise shapes, derivation steps, bounds and verdict vocabulary as duplets,
-  and suite `semantics.lino` checks the kernel against that description.
-- **Verification.** Suite `semantics.lino`.
+  premise shapes, derivation steps, bounds, the evidence table, the verdict
+  vocabulary and each of the 35 queries of the conformance runner as duplets;
+  suite `semantics.lino` checks the kernel against that description.
+- **Verification.** Suite `semantics.lino`; `tests/integration/kernel.rs`
+  `the_semantics_network_lists_every_conformance_query` fails when the
+  network and the runner disagree about the list of queries; the theorems
+  `every-kernel-operation-is-specified` and `every-query-returns-an-answer`
+  (K24) are proven over it.
 
 ### K18 — Language-agnostic conformance corpus verifiable by any runtime
 
-- **Solution.** `networks/conformance/*.lino` with `case:`/`given:`/`include:`
-  /`bounds:`/`expect:`; query vocabulary `contains`, `count`, `is-a`,
-  `supertypes`, `conforms`, `equivalent`, `same-shape`, `hash`, `render`,
-  `lossless`, `missing`, `prove`, `reason`, `value`, `value-in`, `derived`,
-  `stop`, `truncated`, `merge-contains`, `merge-conflicts`. Executed by Rust
-  (`tests/integration/kernel.rs`, `kernel conformance`) and by Node
-  (`js/conformance.mjs`) through the identical JSON request.
-- **Verification.** CI job "Kernel Parity (Rust/WASM/JS)".
+- **Solution.** `networks/conformance/*.lino`: fourteen suites, 73 cases,
+  523 checks, written with the directives `case`, `given`, `include`,
+  `bounds`, `foundation` and `expect`, and answering 35 query kinds (the list
+  is data, K17). Executed by Rust (`tests/integration/kernel.rs`,
+  `kernel conformance`) and by Node (`js/conformance.mjs`) through the
+  identical JSON request.
+- **Verification.** CI job "Kernel Parity (Rust/WASM/JS)"; JS test "the whole
+  conformance corpus passes in JS".
 
 ### K19 — Rust + JS/WASM library and CLI with full parity
 
-- **Solution.** `wasm/` compiles `src/kernel` to `wasm32-unknown-unknown`
-  (zero imports, no binding generator) exposing `kernel_run_json`;
-  `js/kernel.mjs` loads it; `js/parity.mjs` sends 25 requests covering every
-  command (including every conformance suite) to both `meta-ontology kernel api`
-  and the WASM build and requires identical responses. `KERNEL_VERSION` is a
-  constant shared by all hosts; the host crate version is reported separately.
-- **Verification.** `node js/parity.mjs` → `25 requests, 0 differences`;
-  CI job.
+- **Solution.** `wasm/` compiles `src/kernel` and `src/import` to
+  `wasm32-unknown-unknown` (zero imports, no binding generator) exposing
+  `kernel_run_json`; `js/kernel.mjs` loads it; `js/parity.mjs` sends 75
+  requests covering every command (including every conformance suite and the
+  nine foreign formats) to both `meta-ontology kernel api` and the WASM build
+  and requires identical responses. `KERNEL_VERSION` is a constant shared by
+  all hosts; the host crate version is reported separately.
+  `js/` is the npm package `meta-ontology-kernel`: `js/bundle.mjs` puts the
+  WASM module and the networks into it, and `js/pack-check.mjs` installs the
+  packed tarball into an empty project and runs the kernel from there.
+- **Verification.** `node js/parity.mjs` → `75 requests, 0 differences`;
+  `node js/pack-check.mjs`; both run in the CI job.
+- **Not done here.** Uploading the package to the npm registry needs the
+  registry credentials of the organisation; the package is built and checked,
+  not published.
 
 ## D. Ecosystem audit
 
@@ -269,14 +348,178 @@ Paths are relative to the repository root. "Suite" means a file under
   evidence, the gap categories, the migration path and the link back to
   issue #11 and the audit; the audit table lists their URLs. `platform-rs` is
   archived and receives no issue (documented in the audit).
+- **Correction.** The issue filed in `links-notation` repeated three limits
+  measured on version 0.13 that no longer hold on 0.32. They were measured
+  again (`experiments/lino_parser_limits.rs`) and a correcting comment was
+  posted on the issue; its text is
+  [`filed-issues/links-notation-correction.md`](filed-issues/links-notation-correction.md).
 
-## E. Process requirements from the issue text
+## E. Requirements from the review of pull request #12
+
+### K23 — Dynamic, redefinable foundations with the simple core as default
+
+- **Requirement.** "I also want our foundations to be dynamic, redefinable,
+  as in relative-meta-logic#184. Yet we set default as simple core like we
+  defined at issue #11."
+- **Prior art.** The `(foundation ...)` registry of `relative-meta-logic`
+  pull request 184: named foundations, statuses `host-seed`, `links-defined`
+  and `user-overridden`, `(with-foundation ...)`, an unknown name is an error.
+- **Solution.** `src/kernel/foundation.rs`: a foundation binds 23 roles
+  (the two notation words, nine other words, the context of derived links,
+  three bounds, four names of truth values, four verdicts). The host seed is
+  the simple core of issue #11; `networks/kernel/foundation.lino` states the
+  same core as links, and the kernel can start from either. A foundation is a
+  definition (`closed-world: and / foundation closed-world / extends core /
+  evidence-none false / verdict-none refuted`); it inherits what it does not
+  rebind, is selected per request (`foundation` argument, `--foundation`) or
+  declared by the network it governs, and the default `core` can itself be
+  redefined. An unknown foundation is an error, never a silent fallback.
+  Five more foundations ship as data: `closed-world`, `kleene`,
+  `paraconsistent`, `small` and `symbolic`.
+- **Verification.** Suite `foundations.lino` (ten cases, among them
+  `the-default-foundation-is-the-simple-core`, `the-core-is-defined-as-links`,
+  `a-foundation-redefines-what-counts-as-a-proof`,
+  `the-default-itself-is-redefinable`); `tests/integration/kernel.rs`
+  `the_core_foundation_as_links_is_the_host_seed`; CLI test
+  `foundation_reports_the_default_and_a_redefinition`; JS test "the
+  foundation is data: the default is the simple core and a request redefines
+  it"; `foundation.rs` unit tests.
+
+### K24 — Proofs of statements about the ontology itself
+
+- **Requirement.** "We need to have working examples of mathematically
+  proving any statement about the ontology itself, the ontology itself must
+  be fully self-definable."
+- **Solution.** `Network::entails` proves a universal statement
+  `(premises) (conclusions)` over the closure of a network: for every way the
+  premises match, the conclusions must hold (variables that occur only in the
+  conclusions are existential). The answer is `proven`, `refuted` with the
+  counterexample, or `unknown` with the instance that could not be derived;
+  an unfinished closure never proves a statement about everything.
+  `networks/theorems/self.lino` states eleven theorems about the ontology in
+  the ontology's own notation (`everything-used-is-defined`,
+  `every-type-is-a-term`, `every-term-is-grounded`,
+  `every-role-is-bound-by-the-core`, `every-kernel-operation-is-specified`,
+  `every-query-returns-an-answer`, `nothing-is-both-stated-and-denied` and
+  four more), with the six rules that define the words the theorems use.
+  A theorem is data, not a rule: it is never used to derive anything, only
+  checked.
+  CLI `kernel entails` (one statement, or every statement marked with a
+  word); API `entails`; runnable example `examples/kernel_self_proofs.rs`.
+- **Verification.** Suite `self.lino` (eleven cases): all eleven theorems are
+  proven over the kernel, its semantics, its foundations and the theorems
+  themselves; adding one undefined word turns `everything-used-is-defined`
+  into `unknown` and names the word; a contradiction is the counterexample to
+  consistency; a closed-world foundation refutes what the default leaves
+  open. `tests/integration/kernel.rs` `the_core_proves_its_own_theorems`; CLI
+  tests `entails_proves_the_theorems_the_ontology_states_about_itself` and
+  `entails_refutes_by_counterexample_and_reads_what_is_written`; JS test "the
+  ontology proves the theorems it states about itself".
+- **Scope, stated exactly.** The statements are those the rule language can
+  express: universally quantified implications between link patterns, over a
+  bounded closure. That covers self-definition, groundedness, coverage and
+  consistency of the networks. It is not a proof of the Rust code, and a
+  statement whose closure does not finish is answered `unknown`, not proven.
+
+### K25 — Import the published ontologies and merge them into one network
+
+- **Requirement.** "Double check we are actually able to import all other
+  popular ontologies, merge them into a single one"; the issue names OWL,
+  Schema.org, SUMO, Wikidata and domain schemas, and `REQUIREMENTS.md` R1
+  names ten.
+- **Solution.** `src/import` reads nine formats into links, outside the
+  kernel: N-Triples, N-Quads, Turtle, RDF/XML, JSON-LD, SUO-KIF, Wikidata
+  entity JSON, ConceptNet assertion tables and FrameNet frame XML. One
+  statement becomes one duplet (`s: p o`); a name is `prefix.local` with the
+  same prefix for the same namespace whichever document it came from, so
+  ontologies meet on shared names when merged. Nothing is fetched. Every
+  command that takes a network takes a foreign file
+  (`kernel merge schema.ttl sumo=Merge.kif wd=Q42.json`).
+  `networks/alignments/upper.lino` joins the upper levels as data: the top
+  classes of Schema.org, SUMO, Wikidata, DOLCE and BFO are equivalent to
+  `owl.Thing`, the subclass/instance/subproperty relations of SUMO, Wikidata
+  and FrameNet are subproperties of the RDFS ones, and four rules carry the
+  consequences.
+- **Verification.** `tests/integration/import.rs` (ten tests over committed
+  fixtures of every format); suite `alignments.lino` (three cases);
+  JS tests "the kernel host reads the nine foreign formats" and "ontologies
+  that were written apart merge and prove together".
+  Measured on the published files themselves
+  ([`popular-ontologies.md`](popular-ontologies.md),
+  [`raw-data/popular-ontologies-report.md`](raw-data/popular-ontologies-report.md),
+  script `experiments/popular-ontologies/run.sh`): the published files of 22
+  sources, 7,052,673 statements read into 7,016,954 links; 1,247 documents
+  merged into one network of 706,634 facts with 356,965 provenance links,
+  twice with the same bytes; `wd.Q42: rdf.type sumo.Entity` proven across
+  Wikidata, DBpedia, the alignments and SUMO with a nine-step trace.
+- **Limits, stated exactly.** BabelNet is not imported: its data requires
+  registration and is licensed for non-commercial use only. WordNet, OpenCyc
+  and the Gene Ontology were each imported whole, but merging all three with
+  the rest in one process exceeded the memory of the machine used (about
+  3 GB); the merge that was measured leaves those three out. ConceptNet was
+  measured on a slice of its assertion table and Wikidata on a sample of
+  entities, since their full dumps are tens of gigabytes.
+
+### K26 — One definition per name; the most readable notation by default
+
+- **Requirement.** "What I clearly don't like is direct redefinition of the
+  link/term on a next line, that reads as an error." Several statements of
+  one name are one definition with `and`; alternatives use `or`; all the
+  equivalent spellings must work, and the most readable one with the fewest
+  parentheses is the default.
+- **Solution.** `src/kernel/notation.rs`. The default is the indented block,
+  with no parentheses:
+
+  ```lino
+  owl.DataRange:
+    and
+      rdfs.Class owl.DataRange
+      rdfs.subClassOf rdfs.Datatype
+  ```
+
+  The infix (triplet) form, the prefix form and the duplet form read as the
+  same links. `and` is taken apart when the text is read, so no network
+  changes its hash; `or` is stored as one link and settled by the rules of
+  `networks/rules/alternatives.lino`. Malformed groups are errors with a
+  message. Every network of the repository was rewritten to the default form
+  (`experiments/convert_to_single_definitions.py`), the writer produces it,
+  `kernel lint` reports a name defined twice, and `kernel normalize` rewrites
+  any accepted spelling into the default one. The other idea of the review,
+  one main type with the further parents nested as anonymous links, was
+  implemented, measured and kept for what it says (a statement *about* a
+  definition); [`notation.md`](notation.md) gives the four reasons it is not
+  the default.
+- **Verification.** Suite `notation.lino` (nine cases);
+  `tests/integration/kernel.rs` `no_network_file_defines_a_name_twice`
+  (CI fails if a redefinition comes back); CLI tests
+  `lint_reports_a_name_defined_twice_and_accepts_the_networks` and
+  `every_spelling_of_a_conjunction_normalises_to_the_indented_one`; JS test
+  "a name is defined once and every spelling of a conjunction reads alike";
+  `experiments/lino_and_spellings.rs`.
+
+### K27 — One consistent vision; nothing deferred
+
+- **Requirement.** "Check all our previous requirements and vision, and make
+  sure we fully updated it with issue #11"; "nothing should be deferred."
+- **Solution.** `REQUIREMENTS.md`, `ROADMAP.md`, `README.md` and `docs/plan/`
+  state the vision of issue #11 as the foundation the earlier milestones
+  build on: the concept dictionary of issue #1 (`data/`) is the vocabulary,
+  the kernel (`src/kernel`, `networks/`) is what gives it meaning.
+  The three follow-ups the first version of this work had left open are
+  closed: the lexicons name the whole ontology (K4), the kernel no longer
+  strips blank lines or forbids comments because the parser accepts them
+  (K22, K26), and the JS host is an installable package checked in CI (K19).
+- **Verification.** `meta-ontology check-words README.md` (CI job "Ontology
+  Word Coverage"); the counts quoted in the documents are the ones the tests
+  assert.
+
+## F. Process requirements from the issue text
 
 | Requirement | Where |
 |-------------|-------|
-| Collect data to `docs/case-studies/issue-11` | this folder |
+| Collect data to `docs/case-studies/issue-11` | this folder; `raw-data/` |
 | Deep case study with online research | `research/online-research.md` |
 | List every requirement, propose solutions and plans | this file; `docs/plan/08-trust-kernel.md` |
 | Check existing components and libraries | `research/online-research.md` §13 (pinned versions) and the "prior art" lines above |
-| Prefer fewer parentheses, indented nested style in `.lino` | all files under `networks/` |
-| Copy only the best ideas from other repositories | `(Type: Type Type)` self-loops from `ui`/RML, bisimulation merge idea from `meta-language`, foundation registry idea from RML; numeric ids and host tables were deliberately not copied |
+| Prefer fewer parentheses, indented nested style in `.lino` | all files under `networks/`; K26 |
+| Copy only the best ideas from other repositories | `(Type: Type Type)` self-loops from `ui`/RML, bisimulation merge idea from `meta-language`, the foundation registry of RML (K23); numeric ids and host tables were deliberately not copied |

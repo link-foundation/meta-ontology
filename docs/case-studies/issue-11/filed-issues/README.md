@@ -16,3 +16,12 @@ Bodies as filed on 2026-12-02 (one file per repository). None uses a closing key
 | link-assistant/hive-mind | https://github.com/link-assistant/hive-mind/issues/4226 | [hive-mind.md](./hive-mind.md) |
 | link-assistant/agent | https://github.com/link-assistant/agent/issues/347 | [agent.md](./agent.md) |
 | link-assistant/law | https://github.com/link-assistant/law/issues/4 | [law.md](./law.md) |
+
+## Corrections
+
+The body filed in `links-notation` quoted three parser limits met on the
+0.13 crate. Measured on 0.32 they no longer hold, so a correcting comment was
+posted on the same issue on 2026-12-02:
+<https://github.com/link-foundation/links-notation/issues/455#issuecomment-7345216498>.
+Its text is [links-notation-correction.md](./links-notation-correction.md);
+[links-notation.md](./links-notation.md) is kept as filed.

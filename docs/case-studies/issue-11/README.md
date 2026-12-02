@@ -17,27 +17,43 @@ Issue #11 asks for two things at once:
    [`../ecosystem-foundation-audit.md`](../ecosystem-foundation-audit.md),
    with concrete, cross-linked issues filed in every affected repository.
 
-The result is `src/kernel/` (ten modules, about 3,600 lines, no new runtime
-dependencies beyond `sha2`), `networks/` (twenty-four `.lino` files holding the
-bootstrap, the theories, the rules, the merge policy, the lexicons, the
-self-hosted operational semantics and the conformance corpus), `wasm/` (the
-same kernel sources compiled to `wasm32-unknown-unknown` behind a
-three-function ABI), `js/` (a dependency-free Node runner that executes the
-corpus and checks Rust/JS parity request by request), and the `meta-ontology
-kernel ...` CLI subcommands.
+The review of pull request #12 added five more: the foundations themselves
+must be redefinable, with the simple core as the default; the ontology must
+prove statements about itself; the published ontologies must actually import
+and merge; a name must not be redefined on a following line; and the earlier
+requirements and vision of the repository must be brought in line with the
+issue.
+
+The result is:
+
+- `src/kernel/` — twelve modules, about 6,500 lines, no new runtime
+  dependency beyond `sha2`;
+- `src/import/` — readers of nine foreign formats, outside the kernel;
+- `networks/` — thirty-six `.lino` files: the bootstrap and the default
+  foundation, five more foundations, five theories, the rules, the merge
+  policy, the alignment of the imported ontologies, two lexicons, the
+  self-hosted operational semantics, the theorems the ontology proves about
+  itself, and the conformance corpus;
+- `wasm/` — the same sources compiled to `wasm32-unknown-unknown` behind a
+  three-function ABI;
+- `js/` — the npm package `meta-ontology-kernel`: a dependency-free Node host
+  that executes the corpus and checks Rust/JS parity request by request;
+- the `meta-ontology kernel ...` CLI subcommands.
 
 ## Folder contents
 
 | Path | Content |
 |------|---------|
-| [`requirements-and-solutions.md`](./requirements-and-solutions.md) | Every requirement extracted from the issue (K1–K22), prior art, the chosen solution, and the test or conformance case that verifies it |
-| [`architecture.md`](./architecture.md) | Specification of the kernel: data model, parsing conventions, indexes, pattern matching, rules, bisimulation and hashing, evaluation, merge, rewriting, conformance format, JSON API, CLI, WASM ABI |
+| [`requirements-and-solutions.md`](./requirements-and-solutions.md) | Every requirement extracted from the issue (K1–K22) and from the review of the pull request (K23–K27), prior art, the chosen solution, and the test or conformance case that verifies it |
+| [`architecture.md`](./architecture.md) | Specification of the kernel: data model, notation, indexes, pattern matching, rules, bisimulation and hashing, foundations, evaluation and entailment, merge, rewriting, importers, conformance format, JSON API, CLI, WASM ABI |
+| [`notation.md`](./notation.md) | How a definition is written: one definition per name, the `and` block and the spellings that read as the same links, `or`, the nested-parent alternative and why it is not the default, what the parser accepts |
+| [`popular-ontologies.md`](./popular-ontologies.md) | What was done for each of the ten ontologies of R1, the measurements on the published files, and where it stopped |
 | [`research/online-research.md`](./research/online-research.md) | Online research: AFA and hypersets, partition refinement, coinductive logic programming, Belnap/bilattice fixed points, de Bruijn criterion, RDF canonicalisation, OWL 2 RL, ZFC, Martin-Löf type theory, associative model of data, ontology merging, BCP 47 labelling, pinned Rust/JS components |
 | [`research/ecosystem-link-foundation.md`](./research/ecosystem-link-foundation.md) | Audit of `relative-meta-logic`, `meta-language`, `links-notation`, `links-client`, `ui` |
 | [`research/ecosystem-linksplatform.md`](./research/ecosystem-linksplatform.md) | Audit of `Data.Doublets`, `doublets-rs`, `platform-rs`, `Documentation` |
 | [`research/ecosystem-link-assistant.md`](./research/ecosystem-link-assistant.md) | Audit of `formal-ai`, `hive-mind`, `agent`, `law` |
-| [`raw-data/`](./raw-data/) | Issue and pull request JSON as fetched from the GitHub API |
-| [`filed-issues/`](./filed-issues/) | The twelve cross-repository issues filed from the ecosystem audit, one body per repository, with their URLs |
+| [`raw-data/`](./raw-data/) | Issue and pull request JSON as fetched from the GitHub API; [`popular-ontologies-report.md`](./raw-data/popular-ontologies-report.md), the report written by `experiments/popular-ontologies/run.sh` |
+| [`filed-issues/`](./filed-issues/) | The twelve cross-repository issues filed from the ecosystem audit, one body per repository, with their URLs; the correction later posted on the `links-notation` issue |
 
 ## Timeline
 
@@ -68,6 +84,30 @@ kernel ...` CLI subcommands.
 6. **Audit report and issues.** The three research files were consolidated
    into `docs/case-studies/ecosystem-foundation-audit.md`, and issues were
    filed in the affected repositories (see the table in the audit).
+7. **Review of the pull request.** The review asked for five things, and
+   each became a step of its own:
+   - *Redefinable foundations.* Every word and bound the kernel reacted to
+     was moved out of the host code into a foundation that is itself links
+     (`src/kernel/foundation.rs`, `networks/kernel/foundation.lino`,
+     `networks/foundations/`), after the `(foundation ...)` registry of
+     `relative-meta-logic` pull request 184.
+   - *One definition per name.* The notation got the `and` block and its
+     equivalent spellings, `or`, `kernel lint` and `kernel normalize`; all
+     networks were rewritten with a script and a test keeps a redefinition
+     from coming back.
+   - *Proofs about the ontology itself.* `entails` proves universal
+     statements over a closure; `networks/theorems/self.lino` states eleven
+     of them and the corpus proves them.
+   - *Published ontologies.* Nine importers were written outside the kernel,
+     an alignment network joins the upper levels, and the files the
+     publishers serve were downloaded, imported, merged and reasoned over
+     (`experiments/popular-ontologies/`).
+   - *One vision.* The lexicons were extended from the bootstrap to every
+     name of every network; the JS host became a package that CI packs,
+     installs and runs; `REQUIREMENTS.md`, `ROADMAP.md`, `README.md` and
+     `docs/plan/` were rewritten around the kernel; three claims about the
+     parser that had gone stale were measured again and corrected, here and
+     upstream.
 
 ## Key decisions
 
@@ -76,21 +116,42 @@ kernel ...` CLI subcommands.
   relation is a link of links and no unary node ever exists. Patterns such as
   `(and $p $q)` are matched by the same unifier as duplets.
 - **Typing is a self-loop.** `x: t x` is the single typing idiom
-  (`concept: type concept`); multiple inheritance is two such facts with the
-  same id. The kernel does not know what `type` means; `networks/rules/typing.lino`
-  says how `rdf.type` and `rdfs.subClassOf` map onto it.
-- **Rules are duplets.** `r: rule r` marks a rule and `r: (premises) (conclusions)`
-  gives its shape. The engine is semi-naive forward chaining with explicit
-  bounds (facts, rounds, term depth) so it always terminates and reports
-  *why* it stopped.
+  (`concept: type concept`). The kernel does not know what `type` means;
+  `networks/rules/typing.lino` says how `rdf.type` and `rdfs.subClassOf` map
+  onto it.
+- **A name is defined once.** A name that holds several statements lists
+  them under `and` in one indented definition; multiple inheritance is such
+  a definition with one member per parent, and none of the parents is "the"
+  type. `and` leaves no trace in the network, so the spelling does not change
+  a hash. `or` is stored as one link, because an alternative asserts neither
+  member. Writing the same name on two lines still reads, and `kernel lint`
+  reports it ([`notation.md`](./notation.md)).
+- **Rules are definitions.** A rule is the definition whose members are its
+  marker `rule r` and its `(premises) (conclusions)` pair. The engine is
+  semi-naive forward chaining with explicit bounds (facts, rounds, term
+  depth), so it always terminates and reports *why* it stopped.
+- **The foundation is data.** The words of the notation, the marker words,
+  the bounds, the names of the truth values and the verdicts are 23 roles of
+  a foundation. The default binds them as issue #11 describes; a foundation
+  written as links rebinds any of them, and the default itself can be
+  redefined. An unknown foundation is an error.
 - **Truth is four-valued and context-relative.** Evidence for and against a
-  goal are read off separately, giving Belnap's `true`, `false`, `both`,
-  `neither`; restricting the evaluation to contexts gives `relative-meta-logic`
-  style relative truth without any kernel knowledge of the theories.
+  goal are read off separately; under the default foundation the four cases
+  are Belnap's `true`, `false`, `both`, `neither`. Restricting the evaluation
+  to contexts gives `relative-meta-logic` style relative truth without any
+  kernel knowledge of the theories. A run cut by a bound answers `unknown`
+  under every foundation.
+- **A theorem is checked, never used.** A statement about every link of a
+  network is proven over the closure, refuted by a counterexample, or left
+  `unknown` with the instance that could not be derived.
 - **Identity is structural, names are labels.** Partition refinement to the
   coarsest bisimulation yields canonical colours that double as a content
   hash. Lexicons (`ru.type: тип type`) rename consistently; a rendering is
   lossless when it round-trips and does not merge two names.
+- **Foreign formats stay outside the kernel.** An importer can only produce
+  links; one statement becomes one duplet, and an IRI becomes the same name
+  whichever document mentions it, so ontologies meet on shared names. What
+  joins the rest is an alignment network, which is data.
 - **One JSON entry point.** CLI, WASM and JS all call `run_json`; the Rust/JS
   parity check is therefore a byte-for-byte comparison of responses.
 - **Fewer parentheses.** All shipped `.lino` uses the `id: source target`
@@ -100,14 +161,20 @@ kernel ...` CLI subcommands.
 
 | Check | Where | Result at the last run |
 |-------|-------|------------------------|
-| Rust unit tests (`src/kernel/*`) | `cargo test --all-features` | 44 passed |
-| Kernel integration (`tests/integration/kernel.rs`) | every `networks/**/*.lino` parses; whole conformance corpus passes | passed |
-| CLI integration (`tests/integration/kernel_cli.rs`) | `version`, `hash`, `prove`, `value`, `merge`, `render`, `conformance`, `api` | 8 passed |
-| Conformance corpus | `meta-ontology kernel conformance networks/conformance -n networks` | 9 suites, all checks passed |
-| JS tests | `node --test js/test/*.test.mjs` | 7 passed |
-| JS conformance | `node js/conformance.mjs` | same 9 suites, all passed |
-| Rust/JS parity | `node js/parity.mjs` | 25 requests, 0 differences |
-| WASM module | zero imports, exports `memory`, `kernel_alloc`, `kernel_run_json`, `kernel_free_result` | 406 KB release build |
+| Rust library tests (`src/kernel/*`, `src/import/*` and the rest of the crate) | `cargo test --all-features` | 149 passed |
+| Kernel integration (`tests/integration/kernel.rs`) | every `networks/**/*.lino` parses, reads back from its own serialisation and defines no name twice; the whole corpus passes; the core proves its theorems; the lexicons cover every network | 8 passed |
+| CLI integration (`tests/integration/kernel_cli.rs`) | `version`, `hash`, `prove`, `entails`, `value`, `merge`, `lint`, `normalize`, `foundation`, `render`, `conformance`, `api` | 13 passed |
+| Import integration (`tests/integration/import.rs`) | the nine formats over committed fixtures, five serialisations of one vocabulary, merge with provenance | 10 passed |
+| Conformance corpus | `meta-ontology kernel conformance networks/conformance -n networks` | 14 suites, 73 cases, 523 checks, all passed |
+| JS tests | `node --test js/test/*.test.mjs` | 14 passed |
+| JS conformance | `node js/conformance.mjs` | the same 14 suites, all passed |
+| Rust/JS parity | `node js/parity.mjs` | 75 requests, 0 differences |
+| Packed npm tarball | `node js/pack-check.mjs` | installs into an empty project and runs the kernel from there |
+| WASM module | zero imports, exports `memory`, `kernel_alloc`, `kernel_run_json`, `kernel_free_result` | 852 KB release build |
+| Published ontologies | `experiments/popular-ontologies/run.sh` | 7,052,673 statements imported; 1,247 documents merged into 706,634 facts, repeatably; four cross-ontology goals proven and one left `unknown` |
+
+The last row is a measurement on downloaded files and is not part of CI; the
+others run on every push.
 
 ## Known limitations and assumptions
 
@@ -116,10 +183,27 @@ kernel ...` CLI subcommands.
   ZFC/AFA axioms are formulas-as-data with membership rules, and dependent
   type theory is a demand-driven bidirectional checker for Π/λ/application,
   Nat and Bool. Every claim about them is pinned by a conformance case.
-- `links-notation` 0.13 has no comment syntax and rejects blank lines between
-  statements and colons inside references; the kernel strips blank lines, and
-  the data uses `owl.Class` rather than `owl:Class`. Both parser limitations
-  are reported upstream (see the audit).
-- Lossless rendering requires the lexicon to cover every non-variable name;
-  the shipped Russian and Spanish lexicons cover the bootstrap vocabulary.
-  Coverage of theory vocabularies is a data task, not a kernel change.
+- **Proofs about the ontology** are proofs of universally quantified
+  implications between link patterns over a bounded closure. They are not
+  proofs of the Rust code, and a statement whose closure does not finish is
+  answered `unknown`.
+- **Not every published ontology was merged whole.** BabelNet was not
+  imported (registration and a non-commercial licence). English WordNet,
+  OpenCyc and the Gene Ontology each import whole but were not merged with
+  the rest: the merge holds its inputs in memory and the machine used has
+  about 3 GB. ConceptNet was read as a slice and Wikidata as a sample of
+  entities. Details and numbers are in
+  [`popular-ontologies.md`](./popular-ontologies.md).
+- **The npm package is not on the registry.** It is built, packed, installed
+  and run in CI; uploading it needs the registry credentials of the
+  organisation.
+- The data writes `owl.Class` rather than `owl:Class`. The parser accepts
+  both; the dotted form is the namespace convention of the networks. The
+  limits of `links-notation` that remain (compound ids, a tab read as no
+  indentation, a parenthesised group continued on the next line) are listed
+  in [`notation.md`](./notation.md) and reported upstream.
+- Lossless rendering requires the lexicon to cover every name. The Russian
+  and Spanish lexicons cover every name of every network except the
+  identifiers of published standards (`rdfs.subClassOf`, `owl.Thing`), which
+  keep their spelling in every language. A network that adds names needs
+  lexicon entries for them; `render` reports the names that have none.

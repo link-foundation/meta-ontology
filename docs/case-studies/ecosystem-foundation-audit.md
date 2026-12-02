@@ -34,7 +34,7 @@ repository is already compatible and only needs small additions.
 |--------------|------------|------|----------|-------|
 | link-foundation | relative-meta-logic | (b) high, (d) high, (e) medium, (a) low, (f) low | medium-high | [relative-meta-logic#197](https://github.com/link-foundation/relative-meta-logic/issues/197) |
 | link-foundation | meta-language | (c) high, (d) high, (e) high, (b) low, (f) low | high | [meta-language#256](https://github.com/link-foundation/meta-language/issues/256) |
-| link-foundation | links-notation | (b) medium, (e) low-medium, (d) low, (f) low; parser defects | low | [links-notation#455](https://github.com/link-foundation/links-notation/issues/455) |
+| link-foundation | links-notation | (b) medium, (e) low-medium, (d) low, (f) low; parser behaviours | low | [links-notation#455](https://github.com/link-foundation/links-notation/issues/455) |
 | link-foundation | links-client | (a)(b)(c)(d)(f) high, (e) medium | high | [links-client#28](https://github.com/link-foundation/links-client/issues/28) |
 | link-foundation | ui | (c) high, (a)(d)(e) medium, (b)(f) low | medium | [ui#299](https://github.com/link-foundation/ui/issues/299) |
 | linksplatform | Data.Doublets | (a)(c)(d)(e)(f) | high | [Data.Doublets#593](https://github.com/linksplatform/Data.Doublets/issues/593) |
@@ -82,8 +82,16 @@ closures or with worklists carrying visited sets.
   structure addressing; give `description`/`reads` label status; treat
   `(s: s is s)` as a coinductive link. Keep `(with-foundation ...)` as the
   context mechanism, which the core's `value-in`/`contexts` already mirrors.
-- **Reused here.** The foundation registry idea became
-  `networks/policies/merge.lino` plus context-relative evaluation.
+- **Reused here.** The `(foundation ...)` registry (made dynamic and
+  redefinable in [relative-meta-logic#184](https://github.com/link-foundation/relative-meta-logic/pull/184))
+  became `src/kernel/foundation.rs` and `networks/kernel/foundation.lino`:
+  a foundation is declared as links, `extends` another one, repeated
+  declarations merge, every binding reports whether it is `host-seed`,
+  `links-defined` or `user-overridden`, and an unknown foundation is an
+  error rather than a fallback. The default is the simple `core` of
+  issue #11. `(with-foundation ...)` corresponds to the `foundation`
+  argument every kernel command takes, and relative truth to
+  `value-in` / `contexts`.
 
 ### meta-language
 
@@ -109,12 +117,19 @@ closures or with worklists carrying visited sets.
   references, so `(Type: Type Type)` has no edge back to its id (b, model
   limitation). The grammar documents lag the package version (e). The
   formatter has no visited set if fed a cyclic in-memory graph (f, low).
-  Parser defects met while building the core: blank lines between
-  statements are an error; a colon inside a reference is an error; there is
-  no comment syntax; compound ids are not accepted.
+  Parser behaviours, measured on the Rust crate 0.32
+  (`experiments/lino_parser_limits.rs`, twenty-nine documents): compound ids
+  (`(a b): c d`) are not accepted; a tab is not read as indentation, so a
+  tab-indented definition silently parses as separate top-level links; a
+  parenthesised group continued on the next line reads as
+  `(a: ((b) ((b) (c))))`; `//` is not a comment. Three behaviours recorded
+  for 0.13 in the first version of this audit (blank lines rejected, no
+  comment syntax, no colon inside a reference) no longer hold: blank lines
+  and inner colons are accepted and `#` starts a comment. The filed issue
+  carries the correction.
 - **Migration.** Add an optional resolver layer producing a graph, define the
   duplet normal form for n-ary values, sync `grammar.lino`, and fix or
-  document the parser defects. Ids must stay strings.
+  document the parser behaviours above. Ids must stay strings.
 
 ### links-client
 
