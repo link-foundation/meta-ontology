@@ -2,7 +2,8 @@
 //!
 //! The kernel hardcodes exactly four capabilities and nothing else:
 //!
-//! 1. duplet storage and indexing ([`network`]);
+//! 1. duplet storage and indexing ([`network`], read from text and written
+//!    back by [`notation`]);
 //! 2. associative pattern matching ([`pattern`], driven by rules that are
 //!    themselves data, [`rules`]);
 //! 3. cycle-safe bisimulation and canonical normalisation
@@ -21,6 +22,7 @@ pub mod conformance;
 pub mod foundation;
 pub mod merge;
 pub mod network;
+pub mod notation;
 pub mod pattern;
 pub mod prover;
 pub mod rewrite;

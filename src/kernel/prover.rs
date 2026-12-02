@@ -594,7 +594,7 @@ mod tests {
         // `$b` is not bound by the premise: both conclusions must hold of
         // one and the same `$b`.
         let n = net(
-            "kind: type kind\npart: type part\nbody: type body\nwheel: part wheel\ncar: kind car\ncar: has wheel\nboat: kind boat\nboat: has sail\nsail: body sail\n",
+            "kind: type kind\npart: type part\nbody: type body\nwheel: part wheel\ncar:\n  and\n    kind car\n    has wheel\nboat:\n  and\n    kind boat\n    has sail\nsail: body sail\n",
         );
         let bounds = n.bounds();
         let (p, c) = statement("($x: kind $x) (and ($x: has $b) ($b: part $b))", &n);
@@ -607,7 +607,7 @@ mod tests {
         );
         // A denial elsewhere never turns an existential into a contradiction.
         let denied = net(
-            "kind: type kind\npart: type part\nwheel: part wheel\ncar: kind car\ncar: has wheel\n(not (car: has sail))\n",
+            "kind: type kind\npart: type part\nwheel: part wheel\ncar:\n  and\n    kind car\n    has wheel\n(not (car: has sail))\n",
         );
         let (p, c) = statement("($x: kind $x) (and ($x: has $b) ($b: part $b))", &denied);
         let joined = denied.entails(&p, &c, denied.bounds());

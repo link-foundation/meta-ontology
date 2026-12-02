@@ -234,21 +234,12 @@ impl Duplet {
     }
 }
 
-/// Quote a name for Links Notation when it contains characters that would
-/// otherwise break the reference syntax.
+/// Write a name the way Links Notation reads it back as exactly this text:
+/// bare when that is safe, quoted (a quote inside is doubled) when it holds
+/// whitespace, a parenthesis, a colon, a quote or a leading `#`, and as a
+/// versioned literal when it is empty or holds a control character.
 fn write_name(f: &mut fmt::Formatter<'_>, name: &str) -> fmt::Result {
-    let needs_quotes = name.is_empty()
-        || name
-            .chars()
-            .any(|c| c.is_whitespace() || matches!(c, '(' | ')' | ':' | '\'' | '"'));
-    if !needs_quotes {
-        return f.write_str(name);
-    }
-    if name.contains('\'') {
-        write!(f, "\"{}\"", name.replace('"', "\\\""))
-    } else {
-        write!(f, "'{name}'")
-    }
+    f.write_str(&links_notation::quote_reference(name))
 }
 
 impl fmt::Display for Term {

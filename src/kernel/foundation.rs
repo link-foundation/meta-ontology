@@ -453,17 +453,26 @@ impl Foundation {
         &self.bindings
     }
 
-    /// The word bound to `role`.
-    ///
-    /// # Panics
-    ///
-    /// Panics when `role` is not one of [`ROLES`].
+    /// The word bound to `role`, or `None` when `role` is not one of
+    /// [`ROLES`]. This is the lookup for a role name that comes from data.
     #[must_use]
-    pub fn word(&self, role: &str) -> &str {
+    pub fn try_word(&self, role: &str) -> Option<&str> {
         self.bindings
             .iter()
             .find(|b| b.role == role)
-            .map_or_else(|| panic!("unknown foundation role `{role}`"), |b| &b.value)
+            .map(|b| b.value.as_str())
+    }
+
+    /// The word bound to `role`, for a role named by a constant of [`role`].
+    ///
+    /// # Panics
+    ///
+    /// Panics when `role` is not one of [`ROLES`]; use [`Self::try_word`]
+    /// for a role name that is not known to be one.
+    #[must_use]
+    pub fn word(&self, role: &str) -> &str {
+        self.try_word(role)
+            .unwrap_or_else(|| panic!("unknown foundation role `{role}`"))
     }
 
     /// The word bound to `role` as a term.
@@ -627,6 +636,8 @@ mod tests {
         assert_eq!(core.name(), "core");
         assert_eq!(core.word(role::CONJUNCTION), "and");
         assert_eq!(core.word(role::NEGATION), "not");
+        assert_eq!(core.try_word(role::NEGATION), Some("not"));
+        assert_eq!(core.try_word("no-such-role"), None);
         assert_eq!(core.bounds(), [10_000, 64, 16]);
         assert_eq!(
             core.verdicts(),

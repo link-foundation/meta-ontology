@@ -165,6 +165,23 @@ impl Selection {
     }
 }
 
+/// The foundation a request selects when its text declares none.
+///
+/// That is the one its `foundation` field names, as its `foundations` field
+/// declares it (`core` otherwise). A host that writes text for the kernel to
+/// read (an importer, say) writes it with the words of this foundation.
+///
+/// # Errors
+///
+/// When `foundations` cannot be read, or does not declare the foundation
+/// that is named.
+pub fn reader(req: &Map<String, Value>) -> Result<Arc<Foundation>, KernelError> {
+    let selection = Selection::of(req)?;
+    let mut nothing = Network::with_foundation(Arc::clone(&selection.reader));
+    selection.settle(&mut nothing)?;
+    Ok(nothing.foundation_handle())
+}
+
 fn foundation_json(f: &Foundation, registries: &[&Network]) -> Value {
     json!({
         "name": f.name(),
