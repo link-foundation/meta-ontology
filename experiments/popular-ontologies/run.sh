@@ -9,9 +9,11 @@
 #   prepare  unpack the FrameNet release into its own new directory
 #   import   read every downloaded file into Links Notation, one at a time
 #   formats  compare the five serialisations Schema.org publishes
-#   merge    merge everything but the three largest dumps into one network
+#   merge    merge everything but the three largest dumps into one network,
+#            in memory and again on disk (`--spill`), and compare the two
 #   prove    prove statements across the merged ontologies
-#   whole    merge again with the large dumps added, one more each time
+#   whole    merge again on disk with the large dumps added, one more each
+#            time, up to every source in one network
 #   report   write <work-dir>/REPORT.md from what the stages recorded
 #
 # Every command runs under an address-space limit (LIMIT_KB, 2.5 GB by
@@ -235,7 +237,7 @@ merge_inputs() {
 
 record_merge() { # record_merge <name> <out> <err>
   local facts
-  facts=$(sed -n 's/^merged \([0-9]*\) facts, \([0-9]*\) conflicts, \([0-9]*\) isolated$/\1\t\2\t\3/p' "$3")
+  facts=$(sed -n 's/^merged \([0-9]*\) facts, \([0-9]*\) conflicts, \([0-9]*\) isolated\( (.*)\)\{0,1\}$/\1\t\2\t\3/p' "$3")
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$limit_kb" "$m_rc" \
     "$(grep -c '^imported ' "$3" || true)" "${facts:--\t-\t-}" "$m_ms" "$m_kb" "$(size "$2")" \
     "$([ "$m_rc" -ne 0 ] && echo - || sha "$2")" | sed 's/\\t/\t/g' >>"$results/merge.tsv"
@@ -263,6 +265,18 @@ stage_merge() {
     printf 'provenance_links\t%s\n' \
       "$(awk '/^ +provenance [^ ()]+$/ || /^\(\(.*\)\) \(provenance [^ ()]+\)$/ { n++ }
               END { print n + 0 }' "$out")"
+    # The same merge on disk: the same lines, grouped bucket by bucket.
+    measure "$work/merged-on-disk.lino" "$work/logs/merge-on-disk.err" "$kernel" kernel merge \
+      "${inputs[@]}" --spill "$work/spill"
+    record_merge everything-but-the-large-dumps-on-disk "$work/merged-on-disk.lino" \
+      "$work/logs/merge-on-disk.err"
+    if [ "$m_rc" -eq 0 ] && cmp -s <(LC_ALL=C sort "$out") <(LC_ALL=C sort "$work/merged-on-disk.lino"); then
+      printf 'same_lines_on_disk\tyes\n'
+    else
+      printf 'same_lines_on_disk\tNO (exit %s)\n' "$m_rc"
+    fi
+    printf 'peak_kb_on_disk\t%s\n' "$m_kb"
+    rm -f "$work/merged-on-disk.lino"
   } >"$results/merged.tsv"
   cat "$results/merged.tsv"
 }
@@ -300,23 +314,36 @@ stage_prove() {
 }
 
 # Everything in one network: the merge again with the large dumps added,
-# the smallest first and one more each time, under a limit of its own. A
-# merge that does not fit is recorded as failing and ends the stage; what
-# was merged before it stands. The text of a merge is hashed and removed.
+# the smallest first and one more each time, under a limit of its own. It
+# is held on disk (`--spill`, BUCKETS buckets): one input in memory at a
+# time, then one bucket of the merged links. A merge that does not fit is
+# recorded as failing and ends the stage; what was merged before it stands.
+# The text of a merge is checked by `kernel lint` (one definition per
+# name), whose time and peak memory are recorded, and removed.
 stage_whole() {
-  local limit_kb=$whole_limit_kb source file name='' added=() inputs
+  local limit_kb=$whole_limit_kb source file name='' added=() inputs lines
   local out=$work/whole.lino err=$work/logs/whole.err
   mkdir -p "$work/logs"
   mapfile -t inputs < <(merge_inputs)
   [ -s "$results/merge.tsv" ] || printf '%s\n' "$merge_header" >"$results/merge.tsv"
+  printf 'merge\tlines\tone_definition_per_name\tlint_ms\tlint_peak_mb\n' >"$results/whole.tsv"
   for source in $large; do
     for file in $(files_of "$source"); do
       [ ! -s "$downloads/$source/$file" ] || added+=("$source=$downloads/$source/$file")
     done
     name=$name+$source
-    measure "$out" "$err" "$kernel" kernel merge "${inputs[@]}" "${added[@]}"
-    record_merge "everything$name" "$out" "$err"
+    measure "$out" "$err" "$kernel" kernel merge "${inputs[@]}" "${added[@]}" \
+      --spill "$work/spill" --buckets "${BUCKETS:-256}"
+    record_merge "everything$name-on-disk" "$out" "$err"
     echo "whole    $name: exit $m_rc after ${m_ms} ms at $((m_kb / 1024)) MB: $(grep -m1 '^merged \|failed' "$err")"
+    if [ "$m_rc" -eq 0 ]; then
+      lines=$(grep -c '' "$out")
+      measure /dev/null "$work/logs/whole$name.lint" "$kernel" kernel lint "$out"
+      printf 'everything%s\t%s\t%s\t%s\t%s\n' "$name" "$lines" \
+        "$([ "$m_rc" -eq 0 ] && echo yes || echo NO)" "$m_ms" "$((m_kb / 1024))" >>"$results/whole.tsv"
+      echo "lint     $name: $(tail -1 "$work/logs/whole$name.lint"), ${m_ms} ms at $((m_kb / 1024)) MB"
+      m_rc=0
+    fi
     rm -f "$out"
     [ "$m_rc" -eq 0 ] || break
   done
@@ -372,13 +399,18 @@ stage_report() {
     echo
     echo "\`kernel merge\` over the downloaded files themselves with the alignment network of"
     echo "this repository: first every source but the three dumps of more than a million links,"
-    echo "then with those dumps added, one more each time (\`+go\`, \`+go+wordnet\`,"
-    echo "\`+go+wordnet+opencyc\`). The second table is about the first merge, the one the"
-    echo "proofs run over."
+    echo "in memory and then on disk (\`--spill\`); then on disk with those dumps added, one more"
+    echo "each time (\`+go\`, \`+go+wordnet\`, \`+go+wordnet+opencyc\`). The second table is about"
+    echo "the first merge, the one the proofs run over: \`same_lines_on_disk\` says whether the"
+    echo "merge on disk wrote the same lines. The third is about the merges with the dumps: the"
+    echo "lines of the merged text, whether \`kernel lint\` finds every name defined once, and"
+    echo "the time and peak memory of that lint, which reads one statement at a time."
     echo
     [ ! -s "$results/merge.tsv" ] || table "$results/merge.tsv"
     echo
     [ ! -s "$results/merged.tsv" ] || table <(printf 'of the merged network\tvalue\n'; cat "$results/merged.tsv")
+    echo
+    [ ! -s "$results/whole.tsv" ] || table "$results/whole.tsv"
     echo
     echo "## Proofs across the merged ontologies"
     echo
