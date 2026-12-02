@@ -141,8 +141,19 @@ pub enum KernelCmd {
         #[arg(long, value_name = "PATH")]
         policy: Option<PathBuf>,
         /// Print the JSON API response instead of the merged `.lino`.
-        #[arg(long)]
+        #[arg(long, conflicts_with = "spill")]
         json: bool,
+        /// Hold the merge in this directory instead of in memory: one input
+        /// is read at a time, and the merged links are written out bucket
+        /// by bucket. The links are those of the merge in memory, in
+        /// another order. The work files go to a directory of their own
+        /// inside DIR, removed at the end, so DIR is left as it was.
+        #[arg(long, value_name = "DIR")]
+        spill: Option<PathBuf>,
+        /// Number of buckets of `--spill`: more buckets, less memory for
+        /// each (default 256). Everything about one name is in one bucket.
+        #[arg(long, value_name = "N", requires = "spill")]
+        buckets: Option<usize>,
         #[command(flatten)]
         foundation: FoundationArgs,
         #[command(flatten)]

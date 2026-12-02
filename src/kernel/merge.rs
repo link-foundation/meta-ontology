@@ -35,7 +35,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use super::foundation::{role, Foundation};
-use super::network::{property_of, Fact, Network};
+use super::network::{property_of, Network};
 use super::term::{Duplet, Term};
 use super::KernelError;
 
@@ -127,6 +127,20 @@ impl Policy {
         Ok(Self::from_network(net))
     }
 
+    /// True when `d` can take part in a conflict under this policy: a
+    /// description by a functional property, or the definition of a name of
+    /// an exclusive pair. Only these facts are needed to plan a merge.
+    #[must_use]
+    pub fn concerns(&self, d: &Duplet) -> bool {
+        if let Some(Term::Name(p)) = property_of(d) {
+            return self.functional.iter().any(|f| **f == **p);
+        }
+        match &d.id {
+            Term::Name(n) => self.exclusive.iter().any(|(a, b)| **a == **n || **b == **n),
+            _ => false,
+        }
+    }
+
     /// Pairs of conflicting facts, as indexes into `facts` (larger index
     /// first) with the kind of the conflict, in the order the facts were
     /// given. Facts of one context never conflict with each other.
@@ -134,7 +148,7 @@ impl Policy {
     /// An exclusive pair conflicts between the definitions of its two
     /// names; a functional property between two descriptions of one link
     /// that give it different values.
-    fn conflicts(&self, facts: &[(&Fact, &str)]) -> BTreeMap<(usize, usize), &'static str> {
+    fn conflicts(&self, facts: &[(&Duplet, &str)]) -> BTreeMap<(usize, usize), &'static str> {
         let functional: BTreeSet<&str> = self.functional.iter().map(String::as_str).collect();
         let exclusive: BTreeSet<&str> = self
             .exclusive
@@ -143,15 +157,12 @@ impl Policy {
             .collect();
         let mut defined: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
         let mut described: BTreeMap<(&str, &Term), Vec<usize>> = BTreeMap::new();
-        for (k, (f, _)) in facts.iter().enumerate() {
-            if let Some(Term::Name(p)) = property_of(&f.duplet) {
+        for (k, (d, _)) in facts.iter().enumerate() {
+            if let Some(Term::Name(p)) = property_of(d) {
                 if functional.contains(&**p) {
-                    described
-                        .entry((&**p, &f.duplet.source))
-                        .or_default()
-                        .push(k);
+                    described.entry((&**p, &d.source)).or_default().push(k);
                 }
-            } else if let Term::Name(n) = &f.duplet.id {
+            } else if let Term::Name(n) = &d.id {
                 if exclusive.contains(&**n) {
                     defined.entry(&**n).or_default().push(k);
                 }
@@ -161,9 +172,7 @@ impl Policy {
         for group in described.values() {
             for (n, &i) in group.iter().enumerate() {
                 for &j in &group[..n] {
-                    if facts[i].1 != facts[j].1
-                        && facts[i].0.duplet.target != facts[j].0.duplet.target
-                    {
+                    if facts[i].1 != facts[j].1 && facts[i].0.target != facts[j].0.target {
                         found.insert((i, j), role::FUNCTIONAL);
                     }
                 }
@@ -218,13 +227,13 @@ fn isolated_name(d: &Duplet, context: &str) -> Term {
 /// link has to say it the new way too: the description of a description,
 /// `((bob (age 5)) (since 2020))`, would otherwise stay on a link the
 /// merged network no longer has.
-#[derive(Default)]
-struct Isolation<'a> {
-    names: BTreeSet<&'a str>,
-    described: BTreeSet<&'a Term>,
+#[derive(Clone, Debug, Default)]
+struct Isolation {
+    names: BTreeSet<String>,
+    described: BTreeSet<Term>,
 }
 
-impl Isolation<'_> {
+impl Isolation {
     fn term(&self, t: &Term, context: &str) -> Term {
         match t {
             Term::Name(n) if self.names.contains(&**n) => Term::name(format!("{context}.{n}")),
@@ -254,6 +263,116 @@ impl Isolation<'_> {
     }
 }
 
+/// What a merge decides before it writes a fact: the conflicts, and what
+/// each context isolates because of them.
+///
+/// A plan needs only the facts a policy [concerns](Policy::concerns), in
+/// the order of the merge, so a merge too large for memory can plan from
+/// them and then [apply](Plan::apply) the plan to one input at a time.
+#[derive(Clone, Debug, Default)]
+pub struct Plan {
+    /// The conflicts, in the order of the facts.
+    pub conflicts: Vec<Conflict>,
+    isolation: BTreeMap<String, Isolation>,
+}
+
+impl Plan {
+    /// Plan the merge of `facts` (each with the name of its input, in the
+    /// order of the merge) under `policy`. Facts the policy does not
+    /// concern may be left out: they never conflict.
+    #[must_use]
+    pub fn new(policy: &Policy, facts: &[(&Duplet, &str)]) -> Self {
+        let mut plan = Self::default();
+        // A conflicting description is isolated by its property; a
+        // conflicting definition isolates its name in the whole context it
+        // was defined in.
+        for ((i, j), kind) in policy.conflicts(facts) {
+            for k in [i, j] {
+                let (d, ctx) = facts[k];
+                let changes = plan.isolation.entry(ctx.to_owned()).or_default();
+                match d.id.as_name() {
+                    Some(n) if kind == role::EXCLUSIVE => {
+                        changes.names.insert(n.to_owned());
+                    }
+                    _ => {
+                        changes.described.insert(d.id.clone());
+                    }
+                }
+            }
+            plan.conflicts.push(Conflict {
+                kind: kind.to_owned(),
+                left: (facts[i].0.clone(), facts[i].1.to_owned()),
+                right: (facts[j].0.clone(), facts[j].1.to_owned()),
+            });
+        }
+        plan
+    }
+
+    /// The fact `d` of the input `context` as the merge writes it, and the
+    /// isolated name it records, if any.
+    #[must_use]
+    pub fn apply(&self, d: &Duplet, context: &str) -> (Duplet, Option<Term>) {
+        let Some(changes) = self.isolation.get(context) else {
+            return (d.clone(), None);
+        };
+        let duplet = changes.duplet(d, context);
+        let renamed =
+            d.id.as_name()
+                .or_else(|| subject_name(d))
+                .filter(|n| changes.names.contains(*n));
+        let name = renamed.map_or_else(
+            || {
+                changes
+                    .described
+                    .contains(&d.id)
+                    .then(|| isolated_name(d, context))
+            },
+            |n| Some(Term::name(format!("{context}.{n}"))),
+        );
+        (duplet, name)
+    }
+
+    /// The records a merge adds under `foundation`: the provenance of every
+    /// written fact (given in order), then every isolated name, then every
+    /// conflict. Each record is a description, `((fact) (provenance
+    /// context))`, `(name (isolated context))`, `(left (conflict right))`.
+    pub fn records<'a>(
+        &'a self,
+        foundation: &'a Foundation,
+        isolated_names: &'a [(Term, String)],
+    ) -> impl Iterator<Item = Duplet> + 'a {
+        let names = isolated_names
+            .iter()
+            .map(|(name, ctx)| record(foundation, name.clone(), role::ISOLATED, ctx));
+        let conflicts = self.conflicts.iter().map(|c| {
+            Term::pair(
+                isolated_name(&c.left.0, &c.left.1),
+                Term::pair(
+                    foundation.term(role::CONFLICT),
+                    isolated_name(&c.right.0, &c.right.1),
+                ),
+            )
+            .to_duplet()
+        });
+        names.chain(conflicts)
+    }
+}
+
+/// The record `(subject (word context))` of the role `word`.
+fn record(foundation: &Foundation, subject: Term, word: &str, context: &str) -> Duplet {
+    Term::pair(
+        subject,
+        Term::pair(foundation.term(word), Term::name(context)),
+    )
+    .to_duplet()
+}
+
+/// The record that the written fact `d` came from the input `context`.
+#[must_use]
+pub fn provenance(foundation: &Foundation, d: &Duplet, context: &str) -> Duplet {
+    record(foundation, d.to_term(), role::PROVENANCE, context)
+}
+
 /// Merge `inputs` (in order) under `policy`. Deterministic: same inputs,
 /// same order, same output. The merged network keeps the foundation of the
 /// first input (the default one when there is no input).
@@ -262,93 +381,45 @@ pub fn merge(inputs: &[(String, Network)], policy: &Policy) -> Merged {
     let foundation = inputs
         .first()
         .map_or_else(Foundation::core, |(_, net)| net.foundation_handle());
-    let facts: Vec<(&Fact, &str)> = inputs
-        .iter()
-        .flat_map(|(name, net)| net.facts().iter().map(move |f| (f, name.as_str())))
-        .collect();
-    let mut conflicts = Vec::new();
-    // A conflicting description is isolated by its property; a conflicting
-    // definition isolates its name in the whole context it was defined in.
-    let mut properties: Vec<bool> = vec![false; facts.len()];
-    let mut isolation: BTreeMap<&str, Isolation> = BTreeMap::new();
-    for ((i, j), kind) in policy.conflicts(&facts) {
-        for k in [i, j] {
-            let (f, ctx) = facts[k];
-            let changes = isolation.entry(ctx).or_default();
-            match f.duplet.id.as_name() {
-                Some(n) if kind == role::EXCLUSIVE => {
-                    changes.names.insert(n);
-                }
-                _ => {
-                    properties[k] = true;
-                    changes.described.insert(&f.duplet.id);
-                }
-            }
-        }
-        conflicts.push(Conflict {
-            kind: kind.to_owned(),
-            left: (facts[i].0.duplet.clone(), facts[i].1.to_owned()),
-            right: (facts[j].0.duplet.clone(), facts[j].1.to_owned()),
-        });
-    }
+    let facts = || {
+        inputs
+            .iter()
+            .flat_map(|(name, net)| net.facts().iter().map(move |f| (&f.duplet, name.as_str())))
+    };
+    let concerned: Vec<(&Duplet, &str)> = facts().filter(|(d, _)| policy.concerns(d)).collect();
+    let plan = Plan::new(policy, &concerned);
     let records = foundation.word(role::PROVENANCE).to_owned();
     let mut network = Network::with_foundation(foundation.clone());
     let mut isolated = Vec::new();
     let mut isolated_names: Vec<(Term, String)> = Vec::new();
-    let mut provenance: Vec<(Duplet, String)> = Vec::new();
+    let mut provenance_of: Vec<(Duplet, &str)> = Vec::new();
     let merged_name = inputs
         .iter()
         .map(|(n, _)| n.as_str())
         .collect::<Vec<_>>()
         .join("+");
-    for (k, (fact, ctx)) in facts.iter().enumerate() {
-        let d = &fact.duplet;
-        let changes = isolation.get(ctx);
-        let duplet = changes.map_or_else(|| d.clone(), |c| c.duplet(d, ctx));
-        let renamed =
-            d.id.as_name()
-                .or_else(|| subject_name(d))
-                .filter(|n| changes.is_some_and(|c| c.names.contains(n)));
-        let name = renamed.map_or_else(
-            || properties[k].then(|| isolated_name(d, ctx)),
-            |n| Some(Term::name(format!("{ctx}.{n}"))),
-        );
+    for (d, ctx) in facts() {
+        let (duplet, name) = plan.apply(d, ctx);
         if let Some(name) = name {
             if !isolated_names.iter().any(|(t, c)| *t == name && c == ctx) {
-                isolated_names.push((name, (*ctx).to_owned()));
+                isolated_names.push((name, ctx.to_owned()));
             }
         }
         if duplet != *d {
-            isolated.push((duplet.clone(), (*ctx).to_owned()));
+            isolated.push((duplet.clone(), ctx.to_owned()));
         }
         network.insert(duplet.clone(), &merged_name);
-        provenance.push((duplet, (*ctx).to_owned()));
+        provenance_of.push((duplet, ctx));
     }
-    let describe = |subject: Term, word: &str, value: Term| {
-        Term::pair(subject, Term::pair(foundation.term(word), value)).to_duplet()
-    };
-    for (d, ctx) in provenance {
-        network.insert(
-            describe(d.to_term(), role::PROVENANCE, Term::name(ctx)),
-            &records,
-        );
+    for (d, ctx) in provenance_of {
+        network.insert(provenance(&foundation, &d, ctx), &records);
     }
-    for (name, ctx) in isolated_names {
-        network.insert(describe(name, role::ISOLATED, Term::name(ctx)), &records);
-    }
-    for c in &conflicts {
-        network.insert(
-            describe(
-                isolated_name(&c.left.0, &c.left.1),
-                role::CONFLICT,
-                isolated_name(&c.right.0, &c.right.1),
-            ),
-            &records,
-        );
+    for d in plan.records(&foundation, &isolated_names) {
+        network.insert(d, &records);
     }
     Merged {
         network,
-        conflicts,
+        conflicts: plan.conflicts,
         isolated,
     }
 }

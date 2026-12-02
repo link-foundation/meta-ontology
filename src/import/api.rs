@@ -204,6 +204,62 @@ fn run_import(req: &Map<String, Value>) -> Result<Value, String> {
 /// The fields a kernel command takes documents in.
 const DOCUMENT_FIELDS: [&str; 6] = ["inputs", "network", "a", "b", "base", "lexicon"];
 
+/// One foreign document read into Links Notation.
+pub struct ImportedDocument {
+    /// What the import says about itself, without its links.
+    pub summary: Value,
+    /// The `{name, text}` documents it became, in the words of the
+    /// request's foundation.
+    pub documents: Vec<(String, String)>,
+}
+
+/// Import `document` (a `{name, text}` object of `req`) when it is foreign,
+/// checking its prefixes against those `prefixes` already gave out.
+/// `None` when it is Links Notation already.
+///
+/// # Errors
+///
+/// When the document cannot be imported, or gives a prefix another input
+/// gave to another namespace.
+pub fn import_document(
+    req: &Map<String, Value>,
+    document: &Map<String, Value>,
+    prefixes: &mut BTreeMap<String, (String, String)>,
+) -> Result<Option<ImportedDocument>, String> {
+    let (Some(name), Some(text)) = (
+        document.get("name").and_then(Value::as_str),
+        document.get("text").and_then(Value::as_str),
+    ) else {
+        return Ok(None);
+    };
+    let Some(format) = format_of(document, text).map_err(|e| format!("input `{name}`: {e}"))?
+    else {
+        return Ok(None);
+    };
+    let options = options_of(req, document, name).map_err(|e| format!("input `{name}`: {e}"))?;
+    let foundation = kernel::api::reader(req).map_err(|e| e.to_string())?;
+    let imported = import(format, text, &options).map_err(|e| format!("input `{name}`: {e}"))?;
+    for (prefix, namespace) in &imported.prefixes {
+        let (known, by) = prefixes
+            .entry(prefix.clone())
+            .or_insert_with(|| (namespace.clone(), name.to_owned()));
+        if known != namespace {
+            return Err(format!(
+                "prefix `{prefix}` is `{known}` in input `{by}` and `{namespace}` in input `{name}`: \
+                 names of different things would run together; give one of them another prefix with `prefixes`"
+            ));
+        }
+    }
+    let summary = summary(name, format, &imported);
+    let mut documents = imported.documents_in(&foundation);
+    drop(imported);
+    if documents.is_empty() {
+        // An empty document is still an input of that name.
+        documents.push((name.to_owned(), String::new()));
+    }
+    Ok(Some(ImportedDocument { summary, documents }))
+}
+
 /// Import the foreign documents among `documents` (an array of
 /// `{name, text}` objects), summarising each in `imports`. `None` when
 /// none of them is foreign.
@@ -216,44 +272,16 @@ fn import_documents(
     let mut rewritten = Vec::new();
     let mut foreign = false;
     for document in documents {
-        let Value::Object(object) = document else {
+        let imported = match document {
+            Value::Object(object) => import_document(req, object, prefixes)?,
+            _ => None,
+        };
+        let Some(imported) = imported else {
             rewritten.push(document.clone());
             continue;
         };
-        let (Some(name), Some(text)) = (
-            object.get("name").and_then(Value::as_str),
-            object.get("text").and_then(Value::as_str),
-        ) else {
-            rewritten.push(document.clone());
-            continue;
-        };
-        let Some(format) = format_of(object, text).map_err(|e| format!("input `{name}`: {e}"))?
-        else {
-            rewritten.push(document.clone());
-            continue;
-        };
-        let options = options_of(req, object, name).map_err(|e| format!("input `{name}`: {e}"))?;
-        let foundation = kernel::api::reader(req).map_err(|e| e.to_string())?;
-        let imported =
-            import(format, text, &options).map_err(|e| format!("input `{name}`: {e}"))?;
-        for (prefix, namespace) in &imported.prefixes {
-            let (known, by) = prefixes
-                .entry(prefix.clone())
-                .or_insert_with(|| (namespace.clone(), name.to_owned()));
-            if known != namespace {
-                return Err(format!(
-                    "prefix `{prefix}` is `{known}` in input `{by}` and `{namespace}` in input `{name}`: \
-                     names of different things would run together; give one of them another prefix with `prefixes`"
-                ));
-            }
-        }
-        imports.push(summary(name, format, &imported));
-        let texts = imported.documents_in(&foundation);
-        if texts.is_empty() {
-            // An empty document is still an input of that name.
-            rewritten.push(json!({ "name": name, "text": "" }));
-        }
-        rewritten.extend(documents_json(texts));
+        imports.push(imported.summary);
+        rewritten.extend(documents_json(imported.documents));
         foreign = true;
     }
     Ok(foreign.then_some(Value::Array(rewritten)))

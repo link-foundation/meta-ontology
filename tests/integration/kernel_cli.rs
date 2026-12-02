@@ -179,6 +179,64 @@ fn merge_isolates_conflicts_with_provenance() {
 }
 
 #[test]
+fn merge_on_disk_writes_the_links_of_the_merge_in_memory() {
+    let policy = write_temp(
+        "policy.lino",
+        "exclusive\n  zfc.regularity afa.anti-foundation\n",
+    );
+    let inputs = [
+        "theories.zfc=networks/theories/zfc.lino",
+        "theories.afa=networks/theories/afa.lino",
+        "tests/fixtures/ontologies/schema.ttl",
+        "tests/fixtures/ontologies/sumo.kif",
+        "tests/fixtures/ontologies/Q42.json",
+    ];
+    let mut args = vec!["merge", "--policy", policy.to_str().unwrap()];
+    args.extend(inputs);
+    let in_memory = kernel(&args);
+    assert!(in_memory.status.success(), "{}", stderr(&in_memory));
+    let dir = tempfile::tempdir().expect("tempdir");
+    let spill = dir.path().join("spill");
+    args.extend(["--spill", spill.to_str().unwrap(), "--buckets", "3"]);
+    let on_disk = kernel(&args);
+    assert!(on_disk.status.success(), "{}", stderr(&on_disk));
+    assert!(stderr(&on_disk).contains("1 conflicts, 4 isolated (5 documents, 3 buckets)"));
+    // The same links, in another order: one hash, and one definition per name.
+    let hash = |text: &str| {
+        let file = write_temp("merged.lino", text);
+        let out = kernel(&["hash", "-n", file.to_str().unwrap()]);
+        assert!(out.status.success(), "{}", stderr(&out));
+        let lint = kernel(&["lint", file.to_str().unwrap()]);
+        assert!(lint.status.success(), "{}{}", stdout(&lint), stderr(&lint));
+        stdout(&out)
+    };
+    assert_eq!(hash(&stdout(&in_memory)), hash(&stdout(&on_disk)));
+    let sorted = |out: &Output| {
+        let mut lines: Vec<String> = stdout(out).lines().map(str::to_owned).collect();
+        lines.sort();
+        lines
+    };
+    assert_eq!(sorted(&in_memory), sorted(&on_disk));
+    assert_eq!(std::fs::read_dir(&spill).expect("spill dir").count(), 0);
+    // A bad input is an error, and leaves nothing behind either.
+    let bad = write_temp("bad.lino", "(\n");
+    let refused = kernel(&[
+        "merge",
+        "tests/fixtures/ontologies/schema.ttl",
+        bad.to_str().unwrap(),
+        "--spill",
+        spill.to_str().unwrap(),
+    ]);
+    assert_eq!(refused.status.code(), Some(1));
+    assert_eq!(std::fs::read_dir(&spill).expect("spill dir").count(), 0);
+    // The JSON response holds the merge in memory, so it is not asked for
+    // with a spill directory.
+    let both = kernel(&["merge", "--json", "--spill", spill.to_str().unwrap()]);
+    assert_eq!(both.status.code(), Some(2));
+    assert!(stderr(&both).contains("cannot be used with"));
+}
+
+#[test]
 fn render_rewrites_into_another_language_base_losslessly() {
     let out = kernel(&[
         "render",

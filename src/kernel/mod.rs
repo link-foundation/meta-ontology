@@ -36,7 +36,7 @@ pub mod term;
 pub use bisimulation::{Mode, Partition, Proof, Verdict};
 pub use conformance::{run_cases, run_document, Case, Report};
 pub use foundation::{Binding, Foundation};
-pub use merge::{merge, Conflict, Merged, Policy};
+pub use merge::{merge, Conflict, Merged, Plan, Policy};
 pub use network::{
     lint, parse_document, parse_duplet, parse_duplet_in, parse_term, redefinitions, Fact,
     KernelError, Network, Redefinition,

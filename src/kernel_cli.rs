@@ -16,7 +16,8 @@ use std::process::ExitCode;
 use serde_json::{json, Value};
 
 use meta_ontology::import::api::run_value;
-use meta_ontology::import::{framenet, Format};
+use meta_ontology::import::{framenet, spill, Format};
+use meta_ontology::kernel::api::conflict_json;
 
 mod args;
 
@@ -84,10 +85,19 @@ fn lino_files(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     Ok(())
 }
 
-/// Load `spec` (file, directory or `name=path`) into `{name, text}` entries.
-/// The entry of a foreign file also carries its `file` name, which is what
-/// asks for it to be imported.
-fn load_spec(spec: &str, out: &mut Vec<Value>) -> Result<(), String> {
+/// One file of a network spec: where it is and the context it is read in.
+struct SpecFile {
+    file: PathBuf,
+    context: String,
+    /// The namespace the files of a named directory share.
+    namespace: Option<String>,
+    /// Whether it was found in a directory (where XML that is not
+    /// `FrameNet` is skipped).
+    in_dir: bool,
+}
+
+/// The files of `spec` (file, directory or `name=path`) and their contexts.
+fn spec_files(spec: &str) -> Result<Vec<SpecFile>, String> {
     let (name, path) = match spec.split_once('=') {
         Some((n, p)) if !Path::new(spec).exists() => (Some(n), PathBuf::from(p)),
         _ => (None, PathBuf::from(spec)),
@@ -97,40 +107,63 @@ fn load_spec(spec: &str, out: &mut Vec<Value>) -> Result<(), String> {
     if files.is_empty() {
         return Err(format!("{}: no .lino files", path.display()));
     }
-    for file in files {
-        let text =
-            std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        if path.is_dir() && has_extension(&file, "xml") && !framenet::looks_like(&text) {
-            continue;
-        }
-        let context = match name {
-            Some(n) if !path.is_dir() => n.to_owned(),
-            _ if path.is_dir() => {
-                let rel = file.strip_prefix(&path).unwrap_or(&file).with_extension("");
-                let parts: Vec<String> = rel
-                    .components()
-                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                    .collect();
-                name.map_or_else(|| parts.join("."), |n| format!("{n}.{}", parts.join(".")))
+    let in_dir = path.is_dir();
+    Ok(files
+        .into_iter()
+        .map(|file| {
+            let context = match name {
+                Some(n) if !in_dir => n.to_owned(),
+                _ if in_dir => {
+                    let rel = file.strip_prefix(&path).unwrap_or(&file).with_extension("");
+                    let parts: Vec<String> = rel
+                        .components()
+                        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                        .collect();
+                    name.map_or_else(|| parts.join("."), |n| format!("{n}.{}", parts.join(".")))
+                }
+                _ => file
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+            };
+            SpecFile {
+                file,
+                context,
+                namespace: name.filter(|_| in_dir).map(str::to_owned),
+                in_dir,
             }
-            _ => file
-                .file_stem()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-        };
-        let file_name = file.file_name().map(|n| n.to_string_lossy().into_owned());
-        let foreign = file_name.filter(|n| Format::detect(n, &text).is_some());
-        // The text is moved, not copied: an ontology can be large.
-        let mut entry = json!({ "name": context });
-        entry["text"] = Value::String(text);
-        if let Some(file_name) = foreign {
-            entry["file"] = Value::String(file_name);
-            // The files of a named directory share one vocabulary.
-            if let Some(n) = name.filter(|_| path.is_dir()) {
-                entry["namespace"] = Value::String(n.to_owned());
-            }
+        })
+        .collect())
+}
+
+/// Read one file of a spec into a `{name, text}` entry. The entry of a
+/// foreign file also carries its `file` name, which is what asks for it to
+/// be imported. `None` for XML in a directory that is not `FrameNet`.
+fn spec_entry(spec: SpecFile) -> Result<Option<Value>, String> {
+    let file = &spec.file;
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    if spec.in_dir && has_extension(file, "xml") && !framenet::looks_like(&text) {
+        return Ok(None);
+    }
+    let file_name = file.file_name().map(|n| n.to_string_lossy().into_owned());
+    let foreign = file_name.filter(|n| Format::detect(n, &text).is_some());
+    // The text is moved, not copied: an ontology can be large.
+    let mut entry = json!({ "name": spec.context });
+    entry["text"] = Value::String(text);
+    if let Some(file_name) = foreign {
+        entry["file"] = Value::String(file_name);
+        // The files of a named directory share one vocabulary.
+        if let Some(n) = spec.namespace {
+            entry["namespace"] = Value::String(n);
         }
-        out.push(entry);
+    }
+    Ok(Some(entry))
+}
+
+/// Load `spec` (file, directory or `name=path`) into `{name, text}` entries.
+fn load_spec(spec: &str, out: &mut Vec<Value>) -> Result<(), String> {
+    for file in spec_files(spec)? {
+        out.extend(spec_entry(file)?);
     }
     Ok(())
 }
@@ -413,6 +446,81 @@ fn run_foundation(
     })
 }
 
+/// The policy text of `--policy`, read like a network.
+fn policy_text(policy: &Path) -> Result<String, String> {
+    let mut entries = Vec::new();
+    load_spec(&policy.display().to_string(), &mut entries)?;
+    Ok(entries.iter().map(|e| text(&e["text"])).collect())
+}
+
+fn report_conflicts(conflicts: &[Value]) {
+    for c in conflicts {
+        eprintln!(
+            "conflict {}: {} [{}] vs {} [{}]",
+            text(&c["kind"]),
+            text(&c["left"]),
+            text(&c["left_context"]),
+            text(&c["right"]),
+            text(&c["right_context"])
+        );
+    }
+}
+
+/// `kernel merge --spill DIR`: the merge of [`spill::merge_on_disk`],
+/// reading one input file at a time and writing to stdout.
+fn run_merge_on_disk(
+    inputs: &[String],
+    policy: Option<&Path>,
+    (foundation, naming): (&FoundationArgs, &NamingArgs),
+    dir: &Path,
+    buckets: usize,
+) -> ExitCode {
+    let mut req = json!({});
+    let settings = with_foundation(&mut req, foundation)
+        .and_then(|()| with_naming(&mut req, naming))
+        .and_then(|()| {
+            if let Some(path) = policy {
+                req["policy"] = Value::String(policy_text(path)?);
+            }
+            Ok(())
+        });
+    if let Err(e) = settings {
+        return fail(&e);
+    }
+    let mut files = Vec::new();
+    for spec in inputs {
+        match spec_files(spec) {
+            Ok(found) => files.extend(found),
+            Err(e) => return fail(&e),
+        }
+    }
+    let entries = files
+        .into_iter()
+        .filter_map(|file| spec_entry(file).transpose());
+    let mut stdout = std::io::BufWriter::new(std::io::stdout().lock());
+    let req = req.as_object().cloned().unwrap_or_default();
+    let summary = match spill::merge_on_disk(&req, entries, dir, buckets, &mut stdout) {
+        Ok(summary) => summary,
+        Err(e) => return fail(&e),
+    };
+    if let Err(e) = stdout.flush() {
+        return fail(&format!("writing the merge: {e}"));
+    }
+    for import in &summary.imports {
+        report_import(import, &text(&import["name"]));
+    }
+    eprintln!(
+        "merged {} facts, {} conflicts, {} isolated ({} documents, {buckets} buckets)",
+        summary.facts,
+        summary.conflicts.len(),
+        summary.isolated,
+        summary.documents
+    );
+    let conflicts: Vec<Value> = summary.conflicts.iter().map(conflict_json).collect();
+    report_conflicts(&conflicts);
+    ExitCode::SUCCESS
+}
+
 fn run_merge(
     inputs: &[String],
     policy: Option<&Path>,
@@ -430,12 +538,10 @@ fn run_merge(
         return fail(&e);
     }
     if let Some(path) = policy {
-        let mut entries = Vec::new();
-        if let Err(e) = load_spec(&path.display().to_string(), &mut entries) {
-            return fail(&e);
+        match policy_text(path) {
+            Ok(text) => req["policy"] = Value::String(text),
+            Err(e) => return fail(&e),
         }
-        let text: String = entries.iter().map(|e| text(&e["text"])).collect();
-        req["policy"] = Value::String(text);
     }
     finish(&run_value(&req), as_json, |r| {
         print!("{}", text(&r["lino"]));
@@ -445,16 +551,7 @@ fn run_merge(
             "merged {} facts, {conflicts} conflicts, {isolated} isolated",
             r["facts"]
         );
-        for c in r["conflicts"].as_array().into_iter().flatten() {
-            eprintln!(
-                "conflict {}: {} [{}] vs {} [{}]",
-                text(&c["kind"]),
-                text(&c["left"]),
-                text(&c["left_context"]),
-                text(&c["right"]),
-                text(&c["right_context"])
-            );
-        }
+        report_conflicts(r["conflicts"].as_array().map_or(&[], Vec::as_slice));
     })
 }
 
@@ -559,8 +656,24 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
             inputs,
             policy,
             json,
+            spill: Some(dir),
+            buckets,
             foundation,
             naming,
+        } if !json => run_merge_on_disk(
+            &inputs,
+            policy.as_deref(),
+            (&foundation, &naming),
+            &dir,
+            buckets.unwrap_or(spill::DEFAULT_BUCKETS),
+        ),
+        KernelCmd::Merge {
+            inputs,
+            policy,
+            json,
+            foundation,
+            naming,
+            ..
         } => run_merge(&inputs, policy.as_deref(), (&foundation, &naming), json),
         KernelCmd::Lint { paths, json } => run_lint(&paths, json),
         KernelCmd::Foundation {

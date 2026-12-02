@@ -65,6 +65,7 @@ pub mod kif;
 pub mod names;
 pub mod rdfxml;
 pub mod scan;
+pub mod spill;
 pub mod turtle;
 pub mod wikidata;
 pub mod xml;

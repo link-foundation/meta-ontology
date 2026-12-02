@@ -21,7 +21,7 @@ use super::bisimulation::Verdict;
 use super::bisimulation::{Mode, Partition};
 use super::conformance::run_document;
 use super::foundation::{Foundation, DEFAULT};
-use super::merge::{merge, Policy};
+use super::merge::{merge, Conflict, Policy};
 use super::network::{lint, parse_duplet_in, parse_term, KernelError, Network};
 use super::prover::LISTED;
 use super::rules::{patterns_text, statement_of, Bounds};
@@ -106,7 +106,7 @@ fn documents_arg(
 }
 
 /// The foundation a request selects, before any network is read.
-struct Selection {
+pub struct Selection {
     /// Name asked for (`core` when the request does not say).
     name: String,
     /// Documents of the `foundations` field, read under the host seed.
@@ -116,7 +116,13 @@ struct Selection {
 }
 
 impl Selection {
-    fn of(req: &Map<String, Value>) -> Result<Self, KernelError> {
+    /// The foundation `req` selects with its `foundation` and
+    /// `foundations` fields.
+    ///
+    /// # Errors
+    ///
+    /// When `foundations` cannot be read or does not declare the name.
+    pub fn of(req: &Map<String, Value>) -> Result<Self, KernelError> {
         let name = opt_str(req, "foundation").unwrap_or(DEFAULT).to_owned();
         let mut registry = Network::new();
         if req.contains_key("foundations") {
@@ -149,8 +155,13 @@ impl Selection {
         Ok(net)
     }
 
-    /// Read one named document.
-    fn document(&self, context: &str, text: &str) -> Result<Network, KernelError> {
+    /// Read one named document under the selected foundation (or the
+    /// one the document itself declares under that name).
+    ///
+    /// # Errors
+    ///
+    /// When the text is not a network.
+    pub fn document(&self, context: &str, text: &str) -> Result<Network, KernelError> {
         let mut net = Network::from_lino_in(context, text, Arc::clone(&self.reader))?;
         self.settle(&mut net)?;
         Ok(net)
@@ -163,6 +174,16 @@ impl Selection {
         }
         Ok(())
     }
+}
+
+/// A conflict of a merge as the `merge` response lists it.
+#[must_use]
+pub fn conflict_json(c: &Conflict) -> Value {
+    json!({
+        "kind": c.kind,
+        "left": c.left.0.to_string(), "left_context": c.left.1,
+        "right": c.right.0.to_string(), "right_context": c.right.1,
+    })
 }
 
 /// The foundation a request selects when its text declares none.
@@ -402,11 +423,7 @@ fn execute(req: &Map<String, Value>) -> Result<Value, KernelError> {
             json!({
                 "lino": merged.network.to_lino(),
                 "facts": merged.network.len(),
-                "conflicts": merged.conflicts.iter().map(|c| json!({
-                    "kind": c.kind,
-                    "left": c.left.0.to_string(), "left_context": c.left.1,
-                    "right": c.right.0.to_string(), "right_context": c.right.1,
-                })).collect::<Vec<_>>(),
+                "conflicts": merged.conflicts.iter().map(conflict_json).collect::<Vec<_>>(),
                 "isolated": merged.isolated.iter().map(|(d, c)| json!({ "fact": d.to_string(), "context": c })).collect::<Vec<_>>(),
             })
         }
