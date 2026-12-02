@@ -110,11 +110,69 @@ A deep case‑study analysis of this issue **MUST** live under
 `docs/case-studies/issue-1/`, including online research notes (NSM, popular
 ontologies, link‑foundation crates) and proposed solutions per requirement.
 
+## Trust kernel (issue #11)
+
+Requirements K1–K22 from
+[issue #11](https://github.com/link-foundation/meta-ontology/issues/11) are
+listed one by one in
+[`docs/case-studies/issue-11/requirements-and-solutions.md`](docs/case-studies/issue-11/requirements-and-solutions.md).
+They are grouped here.
+
+### R18 — Frozen microscopic kernel
+Host code (Rust and JS/WASM) **MUST** hardcode only duplet storage and
+indexing, associative pattern matching, cycle-safe bisimulation with
+canonical normalisation, and context-relative evaluation. Set theories, type
+theories, OWL/RDF, merge policies, inference rules and lexicons **MUST** be
+`.lino` data (`networks/`).
+
+### R19 — One duplet primitive, self-definition allowed
+`link`, `concept`, `type`, `term`, `object` and `class` **MUST** be instances
+of the single duplet primitive `(id: source target)`; n-ary structures
+**MUST** compose as links of links with no unary nodes; circular and
+self-referential definitions (`type: type type`) **MUST** be accepted and
+every traversal **MUST** terminate on them. Multiple inheritance **MUST** be
+native (several `x: t x` facts).
+
+### R20 — Theories as executable data
+Complete formal encodings of RDF/RDFS, OWL 2 (RL), ZFC, AFA and dependent
+type theory **MUST** ship as `.lino` with no prose fallback, loadable into one
+network, each pinned by a conformance suite.
+
+### R21 — Merge, patterns, prover
+The kernel **MUST** provide a deterministic provenance-preserving `merge` with
+context isolation driven by a data policy; an associative pattern type system;
+a cycle-safe equivalence prover (bisimulation); and a four-valued evaluator
+that returns explicit `unknown` / `resource-bound` verdicts instead of
+hanging.
+
+### R22 — Identity and language independence
+Identity **MUST** be name-first and namespace-scoped (no sequential numeric
+ids), with bisimulation-invariant structural identity and an optional
+content-addressed hash. English **MUST** be only the seed lexicon; any
+network **MUST** be losslessly renderable into another language base through
+lexicon data, verified by round trip.
+
+### R23 — Self-hosted semantics and conformance corpus
+The kernel's operational semantics **MUST** be described in `.lino`, and a
+runtime-agnostic conformance corpus **MUST** be executable by Rust and by
+JS/WASM with identical results (parity checked in CI).
+
+### R24 — Ecosystem audit
+`docs/case-studies/ecosystem-foundation-audit.md` **MUST** document the
+foundational restrictions found across the named repositories of
+`link-foundation`, `linksplatform` and `link-assistant`, and concrete
+cross-linked issues **MUST** be filed in every affected repository.
+
+### R25 — Case study
+A deep case study **MUST** live under `docs/case-studies/issue-11/`,
+including the research notes and the per-requirement solutions.
+
 ## Traceability
 
 Each requirement is referenced from at least one of:
 
-- the case study (`docs/case-studies/issue-1/requirements-and-solutions.md`),
+- the case studies (`docs/case-studies/issue-1/requirements-and-solutions.md`,
+  `docs/case-studies/issue-11/requirements-and-solutions.md`),
 - the roadmap (`ROADMAP.md`),
 - the implementation plan (`docs/plan/`),
 - the code (commit messages and tests).

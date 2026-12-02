@@ -14,6 +14,7 @@ slice.
 | [`05-microservice.md`](./05-microservice.md) | HTTP microservice | M3 |
 | [`06-web-app.md`](./06-web-app.md) | WASM + React app | M4 |
 | [`07-ci-coverage-check.md`](./07-ci-coverage-check.md) | CI word‑coverage check | M0 / M1 |
+| [`08-trust-kernel.md`](./08-trust-kernel.md) | Frozen duplet-link trust kernel, `.lino` theories, WASM/JS parity | M6 |
 
 ## How to use this plan
 

@@ -21,6 +21,10 @@ case: words-are-labels-not-identity
   expect: (render ru (type: type type)) (тип: тип тип)
   expect: (render es (concept: type concept)) (concepto: tipo concepto)
   expect: (render ru (class: type class)) (класс: тип класс)
+  expect: (lossless ru kernel.bootstrap) true
+  expect: (missing ru kernel.bootstrap) 0
+  expect: (lossless es kernel.bootstrap) true
+  expect: (missing es kernel.bootstrap) 0
 case: multiple-inheritance-is-native
   given: k
     child: parent-a child

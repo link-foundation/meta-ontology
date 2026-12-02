@@ -4,7 +4,8 @@ A staged plan for building **meta‑ontology** from MVP to a public‑domain lib
 + CLI + microservice + WASM/React web app, as specified by
 [issue #1](https://github.com/link-foundation/meta-ontology/issues/1).
 
-The numbered requirement IDs (`R1` … `R17`) refer to [REQUIREMENTS.md](REQUIREMENTS.md).
+The numbered requirement IDs (`R1` … `R25`) refer to [REQUIREMENTS.md](REQUIREMENTS.md).
+Milestone M6 comes from [issue #11](https://github.com/link-foundation/meta-ontology/issues/11).
 
 ## Milestone status legend
 
@@ -130,11 +131,36 @@ graph; the existing docs page still works.
   for which we have NSM exponents.
 - ❄ Continuous web deploy: deploy a preview app per pull request.
 
+## Milestone M6 — Frozen trust kernel (issue #11)
+
+Goal: an unrestricted, self-defining duplet-link core with theories as data,
+delivered in PR #12. Detailed checklist in
+[`docs/plan/08-trust-kernel.md`](docs/plan/08-trust-kernel.md).
+
+| ID | Item | Status |
+|---|---|---|
+| R18 | Frozen kernel: store, match, bisimulate, evaluate (`src/kernel/`) | ✅ |
+| R19 | Single duplet primitive, self-definition, multiple inheritance (`networks/kernel/bootstrap.lino`) | ✅ |
+| R20 | RDF/RDFS, OWL 2 RL, ZFC, AFA, DTT as `.lino` with conformance suites | ✅ |
+| R21 | Data-driven `merge` with provenance, pattern typing, bisimulation prover, Belnap evaluator | ✅ |
+| R22 | Name-first identity, canonical hashing, lossless rendering into `ru` and `es` | ✅ |
+| R23 | Self-hosted operational semantics, conformance corpus, Rust/WASM/JS parity in CI | ✅ |
+| R24 | Ecosystem audit and cross-repository issues | ✅ |
+| R25 | Case study `docs/case-studies/issue-11/` | ✅ |
+
+**Exit criteria for M6:** `meta-ontology kernel conformance networks/conformance -n networks`
+and `node js/conformance.mjs` pass the same corpus; `node js/parity.mjs`
+reports zero differences; the audit lists one filed issue per affected
+repository.
+
 ## Out of scope
 
 The following are *not* in the roadmap unless re‑opened:
 
-- Reasoning / inference (this is a meta‑ontology, not an OWL DL reasoner).
+- A complete OWL DL reasoner or proof assistant. M6 added bounded rule-based
+  inference (OWL 2 RL, set-theory membership rules, a demand-driven dependent
+  type checker) as `.lino` data over the frozen kernel; full description-logic
+  reasoning remains out of scope.
 - Editing the ontology through the web UI (read‑only).
 - Hosting a SPARQL endpoint (open question; track in a separate issue if
   needed).
@@ -153,4 +179,6 @@ M3 ── HTTP microservice (axum)
 M4 ── WASM + React web app on GitHub Pages
    │
 M5 ── hardening, governance, 1.0.0
+   │
+M6 ── frozen duplet-link trust kernel, theories as data, WASM/JS parity
 ```
