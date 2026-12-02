@@ -1,68 +1,70 @@
-(language es)
-(language_label Spanish)
-(coverage full)
-(exponent i es yo)
-(exponent you es tu)
-(exponent someone es alguien)
-(exponent something es algo)
-(exponent people es gente)
-(exponent body es cuerpo)
-(exponent kind es tipo)
-(exponent part es parte)
-(exponent this es esto)
-(exponent the_same es (lo mismo))
-(exponent other es otro)
-(exponent one es uno)
-(exponent two es dos)
-(exponent some es alguno)
-(exponent all es todo)
-(exponent much es mucho)
-(exponent little es poco)
-(exponent good es bueno)
-(exponent bad es malo)
-(exponent big es grande)
-(exponent small es pequeno)
-(exponent know es saber)
-(exponent think es pensar)
-(exponent want es querer)
-(exponent dont_want es (no querer))
-(exponent feel es sentir)
-(exponent see es ver)
-(exponent hear es oir)
-(exponent say es decir)
-(exponent words es palabras)
-(exponent true es verdadero)
-(exponent do es hacer)
-(exponent happen es pasar)
-(exponent move es mover)
-(exponent be_somewhere es (estar en algun lugar))
-(exponent there_is es (hay))
-(exponent be_someone es (ser alguien))
-(exponent is_mine es (es mio))
-(exponent live es vivir)
-(exponent die es morir)
-(exponent when es cuando)
-(exponent now es ahora)
-(exponent before es antes)
-(exponent after es despues)
-(exponent a_long_time es (mucho tiempo))
-(exponent a_short_time es (poco tiempo))
-(exponent for_some_time es (un tiempo))
-(exponent moment es momento)
-(exponent where es donde)
-(exponent here es aqui)
-(exponent above es arriba)
-(exponent below es abajo)
-(exponent far es lejos)
-(exponent near es cerca)
-(exponent side es lado)
-(exponent inside es dentro)
-(exponent touch es tocar)
-(exponent not es no)
-(exponent maybe es quiza)
-(exponent can es poder)
-(exponent because es porque)
-(exponent if es si)
-(exponent very es muy)
-(exponent more es mas)
-(exponent like es como)
+es:
+  and
+    lexicon es
+    label Spanish
+    coverage full
+es.i: yo i
+es.you: tú you
+es.someone: alguien someone
+es.something: algo something
+es.people: gente people
+es.body: cuerpo body
+es.kind: tipo kind
+es.part: parte part
+es.this: esto this
+es.the_same: 'lo mismo' the_same
+es.other: otro other
+es.one: uno one
+es.two: dos two
+es.some: alguno some
+es.all: todo all
+es.much: mucho much
+es.little: poco little
+es.good: bueno good
+es.bad: malo bad
+es.big: grande big
+es.small: pequeño small
+es.know: saber know
+es.think: pensar think
+es.want: querer want
+es.dont_want: 'no querer' dont_want
+es.feel: sentir feel
+es.see: ver see
+es.hear: oír hear
+es.say: decir say
+es.words: palabras words
+es.true: verdadero true
+es.do: hacer do
+es.happen: pasar happen
+es.move: mover move
+es.be_somewhere: 'estar en algún lugar' be_somewhere
+es.there_is: hay there_is
+es.be_someone: 'ser alguien' be_someone
+es.is_mine: 'es mío' is_mine
+es.live: vivir live
+es.die: morir die
+es.when: cuando when
+es.now: ahora now
+es.before: antes before
+es.after: después after
+es.a_long_time: 'mucho tiempo' a_long_time
+es.a_short_time: 'poco tiempo' a_short_time
+es.for_some_time: 'un tiempo' for_some_time
+es.moment: momento moment
+es.where: donde where
+es.here: aquí here
+es.above: arriba above
+es.below: abajo below
+es.far: lejos far
+es.near: cerca near
+es.side: lado side
+es.inside: dentro inside
+es.touch: tocar touch
+es.not: no not
+es.maybe: quizá maybe
+es.can: poder can
+es.because: porque because
+es.if: si if
+es.very: muy very
+es.more: más more
+es.like: como like

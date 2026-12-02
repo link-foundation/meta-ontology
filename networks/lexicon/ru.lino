@@ -72,7 +72,7 @@ ru.role.notation: роль.запись role.notation
 ru.role.value: роль.значение role.value
 ru.role.verdict: роль.вердикт role.verdict
 ru.role.word: роль.слово role.word
-ru.true: истина true
+ru.true: правда true
 ru.unknown: неизвестно unknown
 ru.verdict: вердикт verdict
 ru.verdict-against: вердикт-против verdict-against
@@ -87,7 +87,7 @@ ru.4: 4 4
 ru.closed-world: замкнутый-мир closed-world
 ru.kleene: клини kleene
 ru.paraconsistent: паранепротиворечивое paraconsistent
-ru.small: малое small
+ru.small: маленький small
 ru.symbolic: символьное symbolic
 ru.foundations: основания foundations
 # the rules
@@ -127,7 +127,7 @@ ru.belnap: белнап belnap
 ru.belnap.both: белнап.оба belnap.both
 ru.belnap.false: белнап.ложь belnap.false
 ru.belnap.neither: белнап.ни-то-ни-другое belnap.neither
-ru.belnap.true: белнап.истина belnap.true
+ru.belnap.true: белнап.правда belnap.true
 ru.binds: связывает binds
 ru.boolean: булево boolean
 ru.bound-reached: предел-достигнут bound-reached
@@ -426,7 +426,7 @@ ru.transport: перенос transport
 ru.zero: ноль zero
 ru.dtt.bool-false: тзт.бул-ложь dtt.bool-false
 ru.dtt.bool-form: тзт.бул-формирование dtt.bool-form
-ru.dtt.bool-true: тзт.бул-истина dtt.bool-true
+ru.dtt.bool-true: тзт.бул-правда dtt.bool-true
 ru.dtt.check: тзт.проверить dtt.check
 ru.dtt.check-app: тзт.проверить-применение dtt.check-app
 ru.dtt.check-fst: тзт.проверить-первый dtt.check-fst

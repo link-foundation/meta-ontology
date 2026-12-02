@@ -51,10 +51,10 @@ pub struct Definition {
     pub words: Vec<String>,
 }
 
-/// A cross‑ontology mapping — `thing ~ schema_Thing` and friends.
+/// A cross‑ontology mapping — `thing: mapping schema.Thing` and friends.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Mapping {
-    /// External name like `schema_Thing`, `wikidata_Q35120`.
+    /// External name as the importers write it: `schema.Thing`, `wd.Q35120`.
     pub external: String,
     /// Relation kind: `~` (equivalent), `<` (narrower), `>` (broader).
     pub kind: String,

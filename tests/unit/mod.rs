@@ -1,3 +1,4 @@
+mod dictionary;
 mod ingestion;
 mod ontology;
 mod openmetadata;

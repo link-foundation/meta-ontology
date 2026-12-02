@@ -261,3 +261,132 @@ fn the_lexicons_name_the_whole_ontology_in_two_more_languages() {
     }
     assert!(named > 1000, "{named}");
 }
+
+/// Every `.lino` file below `data/`, sorted.
+fn dictionary_files() -> Vec<std::path::PathBuf> {
+    let mut out: Vec<_> = walkdir::WalkDir::new("data")
+        .into_iter()
+        .map(|entry| entry.expect("entry").into_path())
+        .filter(|path| path.extension().is_some_and(|e| e == "lino"))
+        .collect();
+    out.sort();
+    out
+}
+
+/// The concept dictionary under `data/` is written in the notation of the
+/// networks: it states every name once, and the kernel reads it as it is.
+#[test]
+fn the_dictionary_is_a_network_the_kernel_reads() {
+    let files = dictionary_files();
+    assert!(files.len() >= 8, "{} files", files.len());
+    for file in &files {
+        let name = file.display().to_string();
+        let text = std::fs::read_to_string(file).expect("read dictionary");
+        let twice = lint(&name, &text).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert!(twice.is_empty(), "{name} defines a name twice: {twice:?}");
+    }
+    let mut net = Network::new();
+    net.load_dir(Path::new("data")).expect("data/ loads");
+    for stated in [
+        "thing: concept thing",
+        "thing: mapping owl.Thing",
+        "thing: defines concept",
+        "concept: defines thing",
+        "type: concept type",
+        "merge: concept merge",
+        "ru: lexicon ru",
+        "ru.i: я i",
+        "github: allowlist proper noun GitHub",
+    ] {
+        let duplet = parse_duplet(stated).expect("duplet");
+        assert!(net.contains(&duplet), "{stated}");
+    }
+    // The tables of exponents are lexicons of the kernel, one word a prime.
+    assert_eq!(net.lexicon_bases(), ["en", "es", "ru"]);
+    for base in ["en", "es", "ru"] {
+        assert_eq!(net.lexicon(base).len(), 65, "{base}");
+    }
+}
+
+/// The dictionary's words for the primes and the kernel's words for its own
+/// terms are one vocabulary: a concept both name has one word in each
+/// language. The one word that names two concepts is reported, not hidden:
+/// Spanish says `tipo` for the prime `kind` and for `type`.
+#[test]
+fn the_dictionary_and_the_kernel_use_one_word_for_one_concept() {
+    use std::collections::{BTreeMap, BTreeSet};
+    let mut net = Network::new();
+    net.load_dir(Path::new("networks/lexicon"))
+        .expect("lexicons load");
+    net.load_dir(Path::new("data/primes/exponents"))
+        .expect("exponents load");
+    let mut homonyms = BTreeMap::new();
+    for base in ["es", "ru"] {
+        let prefix = format!("{base}.");
+        let mut words: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        let mut concepts: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        for fact in net.facts() {
+            let (Term::Name(id), Term::Name(word), Term::Name(concept)) =
+                (&fact.duplet.id, &fact.duplet.source, &fact.duplet.target)
+            else {
+                continue;
+            };
+            if id.strip_prefix(&prefix) == Some(concept.as_str()) {
+                words.entry(concept).or_default().insert(word);
+                concepts.entry(word).or_default().insert(concept);
+            }
+        }
+        assert!(words.len() > 500, "{base}: {}", words.len());
+        for (concept, said) in &words {
+            assert_eq!(said.len(), 1, "{base}: `{concept}` is {said:?}");
+        }
+        for (word, named) in concepts {
+            if named.len() > 1 {
+                homonyms.insert((base, word.to_owned()), named);
+            }
+        }
+    }
+    let expected = BTreeMap::from([(("es", "tipo".to_owned()), BTreeSet::from(["kind", "type"]))]);
+    assert_eq!(homonyms, expected);
+}
+
+/// What the dictionary maps `thing` to are the top classes of the published
+/// ontologies, by the names the importers give them, so the alignment
+/// network proves them to be one class.
+#[test]
+fn the_mappings_of_the_dictionary_are_joined_by_the_alignments() {
+    let mut net = Network::new();
+    net.load_dir(Path::new("networks/alignments"))
+        .expect("alignments load");
+    net.load_dir(Path::new("data/concepts"))
+        .expect("concepts load");
+    let thing = Term::name("thing");
+    let mapped: Vec<String> = net
+        .with_id(&thing)
+        .filter(|fact| fact.duplet.source == Term::name("mapping"))
+        .filter_map(|fact| fact.duplet.target.as_name().map(str::to_owned))
+        .collect();
+    assert_eq!(
+        mapped,
+        ["schema.Thing", "owl.Thing", "wd.Q35120", "sumo.Entity"]
+    );
+    let closure = net.saturate(net.bounds());
+    for class in mapped.iter().filter(|class| *class != "owl.Thing") {
+        for goal in [
+            format!("{class}: rdfs.subClassOf owl.Thing"),
+            format!("owl.Thing: rdfs.subClassOf {class}"),
+        ] {
+            let proof = closure.prove(&parse_duplet(&goal).expect("duplet"));
+            assert_eq!(
+                proof.verdict.as_str(),
+                "proven",
+                "{goal}: {:?}",
+                proof.trace
+            );
+        }
+    }
+    // A mapping is not an alignment: nothing is proven about a class the
+    // alignments do not mention.
+    let goal = parse_duplet("skos.Concept: rdfs.subClassOf owl.Thing").expect("duplet");
+    assert_eq!(closure.prove(&goal).verdict.as_str(), "unknown");
+}

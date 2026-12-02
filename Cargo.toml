@@ -61,6 +61,10 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 
 [[example]]
+name = "dictionary_dump"
+path = "experiments/dictionary_dump.rs"
+
+[[example]]
 name = "lino_and_spellings"
 path = "experiments/lino_and_spellings.rs"
 

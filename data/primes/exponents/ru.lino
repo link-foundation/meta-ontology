@@ -1,68 +1,70 @@
-(language ru)
-(language_label Russian)
-(coverage full)
-(exponent i ru ya)
-(exponent you ru ty)
-(exponent someone ru kto-to)
-(exponent something ru chto-to)
-(exponent people ru lyudi)
-(exponent body ru telo)
-(exponent kind ru vid)
-(exponent part ru chast)
-(exponent this ru eto)
-(exponent the_same ru (to zhe samoe))
-(exponent other ru drugoe)
-(exponent one ru odin)
-(exponent two ru dva)
-(exponent some ru neskolko)
-(exponent all ru vse)
-(exponent much ru mnogo)
-(exponent little ru malo)
-(exponent good ru horoshiy)
-(exponent bad ru plohoy)
-(exponent big ru bolshoy)
-(exponent small ru malenkiy)
-(exponent know ru znat)
-(exponent think ru dumat)
-(exponent want ru hotet)
-(exponent dont_want ru (ne hotet))
-(exponent feel ru chuvstvovat)
-(exponent see ru videt)
-(exponent hear ru slyshat)
-(exponent say ru skazat)
-(exponent words ru slova)
-(exponent true ru pravda)
-(exponent do ru delat)
-(exponent happen ru sluchatsya)
-(exponent move ru dvigatsya)
-(exponent be_somewhere ru (byt gde-to))
-(exponent there_is ru (est))
-(exponent be_someone ru (byt kem-to))
-(exponent is_mine ru moe)
-(exponent live ru zhit)
-(exponent die ru umeret)
-(exponent when ru kogda)
-(exponent now ru seychas)
-(exponent before ru do)
-(exponent after ru posle)
-(exponent a_long_time ru (dolgoe vremya))
-(exponent a_short_time ru (korotkoe vremya))
-(exponent for_some_time ru (nekotoroe vremya))
-(exponent moment ru moment)
-(exponent where ru gde)
-(exponent here ru zdes)
-(exponent above ru naverhu)
-(exponent below ru vnizu)
-(exponent far ru daleko)
-(exponent near ru blizko)
-(exponent side ru storona)
-(exponent inside ru vnutri)
-(exponent touch ru kasatsya)
-(exponent not ru ne)
-(exponent maybe ru mozhet)
-(exponent can ru moch)
-(exponent because ru potomu)
-(exponent if ru esli)
-(exponent very ru ochen)
-(exponent more ru bolshe)
-(exponent like ru kak)
+ru:
+  and
+    lexicon ru
+    label Russian
+    coverage full
+ru.i: я i
+ru.you: ты you
+ru.someone: кто-то someone
+ru.something: что-то something
+ru.people: люди people
+ru.body: тело body
+ru.kind: вид kind
+ru.part: часть part
+ru.this: это this
+ru.the_same: 'то же самое' the_same
+ru.other: другое other
+ru.one: один one
+ru.two: два two
+ru.some: несколько some
+ru.all: все all
+ru.much: много much
+ru.little: мало little
+ru.good: хороший good
+ru.bad: плохой bad
+ru.big: большой big
+ru.small: маленький small
+ru.know: знать know
+ru.think: думать think
+ru.want: хотеть want
+ru.dont_want: 'не хотеть' dont_want
+ru.feel: чувствовать feel
+ru.see: видеть see
+ru.hear: слышать hear
+ru.say: сказать say
+ru.words: слова words
+ru.true: правда true
+ru.do: делать do
+ru.happen: случаться happen
+ru.move: двигаться move
+ru.be_somewhere: 'быть где-то' be_somewhere
+ru.there_is: есть there_is
+ru.be_someone: 'быть кем-то' be_someone
+ru.is_mine: моё is_mine
+ru.live: жить live
+ru.die: умереть die
+ru.when: когда when
+ru.now: сейчас now
+ru.before: до before
+ru.after: после after
+ru.a_long_time: 'долгое время' a_long_time
+ru.a_short_time: 'короткое время' a_short_time
+ru.for_some_time: 'некоторое время' for_some_time
+ru.moment: момент moment
+ru.where: где where
+ru.here: здесь here
+ru.above: наверху above
+ru.below: внизу below
+ru.far: далеко far
+ru.near: близко near
+ru.side: сторона side
+ru.inside: внутри inside
+ru.touch: касаться touch
+ru.not: не not
+ru.maybe: может maybe
+ru.can: мочь can
+ru.because: потому because
+ru.if: если if
+ru.very: очень very
+ru.more: больше more
+ru.like: как like
