@@ -395,7 +395,7 @@ fn execute(req: &Map<String, Value>) -> Result<Value, KernelError> {
                 ));
             }
             let policy = match opt_str(req, "policy") {
-                Some(text) => Policy::from_network(&selection.document("policy", text)?),
+                Some(text) => Policy::read(&selection.document("policy", text)?)?,
                 None => Policy::default(),
             };
             let merged = merge(&inputs, &policy);

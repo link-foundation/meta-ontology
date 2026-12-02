@@ -5,9 +5,9 @@
 //! description of two words:
 //!
 //! ```lino
-//! exclusive: merge exclusive
+//! exclusive
 //!   zfc.regularity afa.anti-foundation
-//! functional: merge functional
+//! functional
 //!   capital
 //! ```
 //!
@@ -34,6 +34,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::foundation::{role, Foundation};
 use super::network::{property_of, Fact, Network};
 use super::term::{Duplet, Term};
+use super::KernelError;
 
 /// A merge policy extracted from a network.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -91,6 +92,36 @@ impl Policy {
             }
         }
         policy
+    }
+
+    /// Read a policy somebody wrote, refusing one written as a definition:
+    /// `exclusive: a b` defines the word `exclusive` as the link from `a`
+    /// to `b` and would be read as no policy at all. A policy describes the
+    /// word (`exclusive` with `a b` indented under it); the only definition
+    /// of the word a policy document may carry is its typing
+    /// (`exclusive: role.word exclusive`).
+    ///
+    /// # Errors
+    ///
+    /// Names the definition that was meant as a description.
+    pub fn read(net: &Network) -> Result<Self, KernelError> {
+        let foundation = net.foundation();
+        for role in [role::EXCLUSIVE, role::FUNCTIONAL] {
+            let word = foundation.term(role);
+            let defined = net
+                .with_id(&word)
+                .map(|f| &f.duplet)
+                .find(|d| d.target != word)
+                .cloned();
+            if let Some(d) = defined {
+                return Err(KernelError::Invalid(format!(
+                    "`{d}` defines the policy word `{word}`, so it states no policy: a policy \
+                     describes the word, as `{word}` with `{} {}` indented under it",
+                    d.source, d.target
+                )));
+            }
+        }
+        Ok(Self::from_network(net))
     }
 
     /// Pairs of conflicting facts, as indexes into `facts` (larger index
@@ -343,6 +374,31 @@ mod tests {
         let idx = provenance_index(&m.network);
         assert_eq!(idx["zfc"].len(), 3);
         assert_eq!(idx["afa"].len(), 3);
+    }
+
+    #[test]
+    fn a_policy_written_as_a_definition_is_refused() {
+        let described = "exclusive: role.word exclusive\nexclusive\n  a b\nfunctional\n  p\n";
+        let policy = Policy::read(&Network::from_lino("policy", described).unwrap()).unwrap();
+        assert_eq!(policy.exclusive, [("a".to_owned(), "b".to_owned())]);
+        assert_eq!(policy.functional, ["p"]);
+        for (defined, word, body) in [
+            ("exclusive: a b\n", "exclusive", "a b"),
+            ("functional: p q\n", "functional", "p q"),
+        ] {
+            let net = Network::from_lino("policy", defined).unwrap();
+            // Read loosely it is no policy at all, which is why it is refused.
+            assert_eq!(Policy::from_network(&net), Policy::default());
+            let error = Policy::read(&net).unwrap_err().to_string();
+            assert!(
+                error.contains(&format!("defines the policy word `{word}`")),
+                "{error}"
+            );
+            assert!(
+                error.contains(&format!("`{word}` with `{body}` indented under it")),
+                "{error}"
+            );
+        }
     }
 
     #[test]

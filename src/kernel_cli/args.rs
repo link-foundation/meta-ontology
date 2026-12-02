@@ -135,7 +135,8 @@ pub enum KernelCmd {
     Merge {
         /// Input networks (files, directories or `name=path`), in order.
         inputs: Vec<String>,
-        /// Policy network (`exclusive: a b`, `functional: p`).
+        /// Policy network: the word `exclusive` with `a b` indented under it,
+        /// the word `functional` with `p` indented under it.
         #[arg(long, value_name = "PATH")]
         policy: Option<PathBuf>,
         /// Print the JSON API response instead of the merged `.lino`.
@@ -148,8 +149,9 @@ pub enum KernelCmd {
     },
     /// Check that no name is defined twice among sibling statements.
     ///
-    /// A name with several statements is written once, as an `and` block;
-    /// repeating `name:` on a following line reads as a mistake. Exit code 2
+    /// A name is defined once, by the link it cannot exist without; what
+    /// else is known of it is a description, indented under the definition.
+    /// Repeating `name:` on a following line reads as a mistake. Exit code 2
     /// when a file defines a name twice.
     Lint {
         /// `.lino` files or directories to check.

@@ -128,7 +128,7 @@ mod tests {
         assert_eq!(direct["imports"][0]["links"], 3, "{direct}");
         let lino = kernel::api::run_value(&serde_json::json!({
             "command": "hash",
-            "network": "owl.Thing: rdf.type owl.Class\nowl: namespace 'http://www.w3.org/2002/07/owl#'\nrdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'\n",
+            "network": "owl.Thing\n  rdf.type owl.Class\nowl: namespace 'http://www.w3.org/2002/07/owl#'\nrdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'\n",
         }));
         assert_eq!(direct["hash"], lino["hash"], "{direct} {lino}");
     }

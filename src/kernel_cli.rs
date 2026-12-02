@@ -303,7 +303,7 @@ fn run_lint(paths: &[String], as_json: bool) -> ExitCode {
                 format!(" inside {parent}")
             };
             println!(
-                "{}: `{}` is defined {} times{place}; state it once, as an `and` block",
+                "{}: `{}` is defined {} times{place}; define it once and indent what describes it under that line",
                 text(&found["context"]),
                 text(&found["id"]),
                 found["count"]

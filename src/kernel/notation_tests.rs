@@ -34,8 +34,8 @@ fn a_definition_is_one_link_in_every_layout() {
     // A single name is both ends.
     assert_eq!(read("x: a\n"), ["x: a a"]);
     // More than two values nest to the left after the first.
-    assert_eq!(read("x: a b c\n"), ["x: a (b c)"]);
-    assert_eq!(read("x:\n  a\n  b\n  c\n"), ["x: a (b c)"]);
+    assert_eq!(read("x: a b c\n"), ["x: a b c"]);
+    assert_eq!(read("x:\n  a\n  b\n  c\n"), ["x: a b c"]);
 }
 
 /// A description is a link of its own from the described link to the
@@ -91,7 +91,7 @@ fn a_description_is_not_a_second_definition() {
 /// premises and its conclusions.
 #[test]
 fn a_definition_may_carry_its_content() {
-    let rule = ["r: rule (and ($x (p $c)) ($c (q $d)) ($x (p $d)))"];
+    let rule = ["r: rule (and ($x (p $c)) ($c (q $d))) ($x (p $d))"];
     let line = "r: rule (and ($x (p $c)) ($c (q $d))) ($x (p $d))\n";
     assert_eq!(read(line), rule);
     assert_eq!(
@@ -102,7 +102,7 @@ fn a_definition_may_carry_its_content() {
     // A conclusion that is a named link stands on a line as it is.
     assert_eq!(
         read("r:\n  rule\n  $x ($u $x)\n  $x: $u $x\n"),
-        ["r: rule ($x ($u $x) ($x: $u $x))"]
+        ["r: rule ($x ($u $x)) ($x: $u $x)"]
     );
     assert_eq!(
         written("r:\n  rule\n  $x ($u $x)\n  $x: $u $x\n"),
@@ -135,7 +135,7 @@ fn every_spelling_of_a_conjunction_reads_alike() {
     // Members keep their own shape.
     assert_eq!(
         read("r:\n  and\n    a b c\n    ((not $p))\n    (y: a b)\n"),
-        ["r: a (b c)", "r: not $p", "r: (y: a b) (y: a b)"]
+        ["r: a b c", "r: not $p", "r: (y: a b) (y: a b)"]
     );
 }
 
@@ -144,13 +144,13 @@ fn every_spelling_of_a_conjunction_reads_alike() {
 fn a_disjunction_stays_one_link() {
     let two = read("x:\n  or\n    a x\n    b x\n");
     // Lists nest to the left, so `((a x) (b x))` prints as `(a x (b x))`.
-    assert_eq!(two, ["x: or (a x (b x))"]);
+    assert_eq!(two, ["x: or (a x) (b x)"]);
     assert_eq!(read("x: (a x) or (b x)\n"), two);
     assert_eq!(read("x: or (a x) (b x)\n"), two);
     assert_eq!(read("x: or ((a x) (b x))\n"), two);
     // More alternatives nest to the right, whatever the grouping.
     let three = read("x:\n  or\n    a x\n    b x\n    c x\n");
-    assert_eq!(three, ["x: or (a x (or (b x (c x))))"]);
+    assert_eq!(three, ["x: or (a x) (or (b x (c x)))"]);
     assert_eq!(read("x: (a x) or (b x) or (c x)\n"), three);
     assert_eq!(
         read("x:\n  or\n    a x\n    or\n      b x\n      c x\n"),
@@ -159,34 +159,34 @@ fn a_disjunction_stays_one_link() {
     // A union type is described like any other link.
     assert_eq!(
         read("x:\n  or\n    a x\n    b x\nx\n  label either\n"),
-        ["x: or (a x (b x))", "(x (label either))"]
+        ["x: or (a x) (b x)", "(x (label either))"]
     );
     // A conjunction may hold a disjunction.
     assert_eq!(
         read("x:\n  and\n    type x\n    or\n      a x\n      b x\n"),
-        ["x: type x", "x: or (a x (b x))"]
+        ["x: type x", "x: or (a x) (b x)"]
     );
 }
 
 #[test]
 fn keywords_are_plain_names_everywhere_else() {
     // Plain names after the keyword: an ordinary term.
-    assert_eq!(read("c: and $p $q\n"), ["c: and ($p $q)"]);
-    assert_eq!(read("c: (and $p $q)\n"), ["c: and ($p $q)"]);
+    assert_eq!(read("c: and $p $q\n"), ["c: and $p $q"]);
+    assert_eq!(read("c: (and $p $q)\n"), ["c: and $p $q"]);
     assert_eq!(
         read("and: and and\nor: type or\n"),
         ["and: and and", "or: type or"]
     );
     // The escape: a parenthesised keyword is always a plain name.
-    assert_eq!(read("c: (and) ((a b) (c d))\n"), ["c: and (a b (c d))"]);
+    assert_eq!(read("c: (and) ((a b) (c d))\n"), ["c: and (a b) (c d)"]);
     // The duplet spelling with one plain link is an ordinary link too.
-    assert_eq!(read("c: and (a b)\n"), ["c: and (a b)"]);
+    assert_eq!(read("c: and (a b)\n"), ["c: and a b"]);
     // Inside an anonymous link, and after the first value of a definition,
     // nothing is expanded: the premises of a rule stay one term.
     assert_eq!(read("(and (a b) (c d))\n"), ["(and (a b) (c d))"]);
     assert_eq!(
         read("r: rule (and (a b) (c d)) (e f)\n"),
-        ["r: rule (and (a b) (c d) (e f))"]
+        ["r: rule (and (a b) (c d)) (e f)"]
     );
     // A description is not expanded either.
     assert_eq!(read("x\n  and (a b) (c d)\n"), ["(x (and (a b) (c d)))"]);
@@ -205,6 +205,77 @@ fn malformed_groups_are_explicit_errors() {
         err.contains("more values after its `or` group") && err.contains("bare name"),
         "{err}"
     );
+}
+
+/// `x:` with nothing after it is not the name `x`: the colon promises a
+/// link. The parser drops the colon, so the reader looks at the text.
+#[test]
+fn a_definition_of_nothing_is_an_explicit_error() {
+    for text in [
+        "x:\n",
+        "(x:)\n",
+        "y: a b\nx:\nz: c d\n",
+        "x:\n\ny: a b\n",
+        "  x:\n  y: a b\n",
+        "y: a (x:)\n",
+        "p\n  x:\n",
+        "'a text'\nx:\n",
+    ] {
+        let err = rejected(text);
+        assert!(err.contains("defines `x` as nothing"), "{text:?}: {err}");
+    }
+    assert!(rejected("y: a b\n\nx:\n").contains("line 3 defines `x`"));
+    // A body on the lines under it, a colon inside a text or inside a word,
+    // and a quote inside a word are none of that.
+    for text in [
+        "x:\n  a b\n",
+        "x:\n\n  a b\n",
+        "x:\n  a\n  b\n",
+        "y: a 'x:'\n",
+        "y: a 'two\nx:\nlines'\n",
+        "y: a x:b\n",
+        "y: don't b\nz: c d\n",
+    ] {
+        assert!(Network::from_lino("t", text).is_ok(), "{text:?}");
+    }
+}
+
+/// A group of links is a definition. Under a bare name the keyword is a
+/// property like any other word, so lines under it would describe that
+/// property: the colon was forgotten.
+#[test]
+fn a_group_under_a_bare_name_is_an_explicit_error() {
+    for text in ["x\n  and\n    a x\n    b x\n", "x\n  or\n    a x\n"] {
+        let err = rejected(text);
+        assert!(err.contains("stands under `x:`, with the colon"), "{err}");
+    }
+    // The word as a property with a value, or alone, is a description.
+    assert_eq!(read("x\n  and b\n  or\n"), ["(x (and b))", "(x or)"]);
+}
+
+/// `x: a or b` reads like a union of two names, and without this guard
+/// would be the link from `a` to `(or b)`. A member of a group is a link.
+#[test]
+fn a_keyword_between_plain_names_is_an_explicit_error() {
+    for (text, word) in [
+        ("shape: circle or square\n", "or"),
+        ("square: rectangle and rhombus\n", "and"),
+        ("shape: circle or square or triangle\n", "or"),
+    ] {
+        let err = rejected(text);
+        assert!(
+            err.contains(&format!("puts `{word}` between plain names")),
+            "{err}"
+        );
+    }
+    // The members written as links are a group; the word in parentheses, or
+    // in front of names only, is an ordinary word.
+    assert_eq!(
+        read("shape: (circle shape) or (square shape)\n"),
+        ["shape: or (circle shape) (square shape)"]
+    );
+    assert_eq!(read("x: a (or b)\n"), ["x: a or b"]);
+    assert_eq!(read("c: or a b\n"), ["c: or a b"]);
 }
 
 #[test]
@@ -227,9 +298,9 @@ fn the_foundation_names_the_keywords() {
         [
             "x: a x",
             "x: b x",
-            "y: или (a y (b y))",
+            "y: или (a y) (b y)",
             // `and` is not a keyword of this foundation.
-            "z: (a z) (and (b z))"
+            "z: (a z) and (b z)"
         ]
     );
     assert_eq!(
@@ -261,7 +332,7 @@ fn the_writer_puts_a_description_under_its_link() {
     // Links about a mentioned link or a compound keep a line of their own.
     assert_eq!(
         written("((set: type set)) (provenance zfc)\n(a b)\n  colour red\n"),
-        "(((set: type set)) (provenance zfc))\n(a b)\n(a b (colour red))\n"
+        "((set: type set)) (provenance zfc)\n(a b)\n  colour red\n"
     );
     // What describes a description is indented under that description, to
     // any depth, so `provenance zoo` never reads as a property of `x`.
@@ -274,6 +345,17 @@ fn the_writer_puts_a_description_under_its_link() {
     assert_eq!(
         written("(x (p o))\n((x (p o)) (provenance zoo))\n"),
         "x\n  p o\n    provenance zoo\n"
+    );
+    // The same under a fact that is not a property of one name: without
+    // the indentation it would read as a third argument of `f`.
+    assert_eq!(
+        written("(f (a b) (c d))\n(f (a b) (c d) (provenance zoo))\n(nat zero (provenance zoo))\n"),
+        "(f (a b) (c d))\n  provenance zoo\n(nat zero (provenance zoo))\n"
+    );
+    // A mentioned link is written as its definition is, in parentheses.
+    assert_eq!(
+        written("((r: rule (and (a b) (c d)) (e f))) (provenance zoo)\n"),
+        "((r: rule (and (a b) (c d)) (e f))) (provenance zoo)\n"
     );
 }
 

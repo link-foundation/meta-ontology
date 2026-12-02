@@ -148,8 +148,18 @@ impl Derivation {
                     .first()
                     .map_or_else(|| goal.clone(), |s| super::pattern::apply_duplet(goal, s));
                 for step in self.explain(&instance).iter().rev() {
-                    let premises: Vec<String> =
-                        step.premises.iter().map(|p| format!("({p})")).collect();
+                    // An anonymous link is written in parentheses already.
+                    let premises: Vec<String> = step
+                        .premises
+                        .iter()
+                        .map(|p| {
+                            if p.is_anonymous() {
+                                p.to_string()
+                            } else {
+                                format!("({p})")
+                            }
+                        })
+                        .collect();
                     trace.push(format!(
                         "{} by {} from {}",
                         step.fact,

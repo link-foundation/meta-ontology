@@ -776,7 +776,7 @@ fn described_line(text: &str, name: &str, search_from: usize) -> usize {
     text[search_from..]
         .lines()
         .position(|line| line == name)
-        .map_or(before.max(1), |at| before + at + 1)
+        .map_or_else(|| before.max(1), |at| before + at + 1)
 }
 
 /// The line on which the definition of `name` starts, searching forward.

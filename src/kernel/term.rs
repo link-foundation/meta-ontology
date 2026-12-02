@@ -254,20 +254,27 @@ impl fmt::Display for Term {
                     .collect();
                 write!(f, "({})", items.join(" "))
             }
-            Self::Link(d) => write!(f, "({}: {} {})", d.id, d.source, d.target),
+            Self::Link(d) => write!(f, "({d})"),
         }
     }
 }
 
 impl fmt::Display for Duplet {
-    /// Top-level, low-parentheses Links Notation: `id: source target`. An
-    /// anonymous duplet is written as the list that names it, so
-    /// `((a b) c)` is the flat `(a b c)` the reader nests the same way.
+    /// Top-level, low-parentheses Links Notation: `id: source target`, and
+    /// `id: source first second` when the target is the pair
+    /// `(first second)`, so that a rule reads `r: rule premises conclusions`
+    /// with its two parts apart. An anonymous duplet is written as the list
+    /// that names it, so `((a b) c)` is the flat `(a b c)` the reader nests
+    /// the same way.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.is_anonymous() {
-            write!(f, "{}", self.id)
-        } else {
-            write!(f, "{}: {} {}", self.id, self.source, self.target)
+            return write!(f, "{}", self.id);
+        }
+        match &self.target {
+            Term::Pair(first, second) => {
+                write!(f, "{}: {} {first} {second}", self.id, self.source)
+            }
+            target => write!(f, "{}: {} {target}", self.id, self.source),
         }
     }
 }

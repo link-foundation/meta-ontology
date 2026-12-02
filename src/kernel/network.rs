@@ -547,11 +547,11 @@ mod tests {
             lines,
             [
                 "type: type type",
-                "x: a (b c)",
+                "x: a b c",
                 "(a b)",
                 // A name alone only refers; it is not a link.
                 "u: v v",
-                "r: rule (and ($x: $c $x) ($c: $d $c) ($x: $d $x))",
+                "r: rule (and ($x: $c $x) ($c: $d $c)) ($x: $d $x)",
                 "(u (p o))",
             ]
         );

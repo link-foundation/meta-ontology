@@ -233,6 +233,13 @@ fn group_of<'a>(
             if let Some(m) = members_of(id, word, values.iter().step_by(2).collect(), false)? {
                 return Ok(Some((junction, m)));
             }
+            // `x: a or b` looks like a union of two names and would be read
+            // as the link from `a` to `(or b)`: nobody means that.
+            return Err(KernelError::Invalid(format!(
+                "`{id}` puts `{word}` between plain names; every member of `{word}` is a link \
+                 (write `{id}: (a {id}) {word} (b {id})`, or `({word} b)` to use the word as a \
+                 plain name)"
+            )));
         }
     }
     if infix
@@ -396,6 +403,35 @@ fn described(values: &[LiNo<String>]) -> Term {
     nest(terms)
 }
 
+/// Refuse lines indented under a notation keyword that stands alone under a
+/// bare name: under `x`, the line `and` and the lines under it are not a
+/// group of links, they describe `x` by the word `and` and then describe
+/// that. It is a definition whose colon was forgotten.
+fn keyword_alone(values: &[LiNo<String>], f: &Foundation) -> Result<(), KernelError> {
+    let [LiNo::Link {
+        id: None,
+        values: parent,
+    }, _] = values
+    else {
+        return Ok(());
+    };
+    let [subject, property] = parent.as_slice() else {
+        return Ok(());
+    };
+    for word in [f.word(role::CONJUNCTION), f.word(role::DISJUNCTION)] {
+        let alone = matches!(property, LiNo::Link { id: None, values } if values.len() == 1 && is_ref(&values[0], word));
+        if alone || is_ref(property, word) {
+            let subject = subject_of(subject);
+            return Err(KernelError::Invalid(format!(
+                "lines are indented under the word `{word}`, which stands alone under \
+                 `{subject}`: that describes `{subject}` by the word `{word}`; a group of links \
+                 is a definition and stands under `{subject}:`, with the colon"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Desugar one parsed statement into its duplets under foundation `f`.
 ///
 /// A definition (`x: ...`) may list several members under the conjunction
@@ -410,7 +446,10 @@ pub fn statements_of(node: &LiNo<String>, f: &Foundation) -> Result<Vec<Duplet>,
         LiNo::Link { id: None, values } => match values.as_slice() {
             [] | [LiNo::Ref(_)] => {}
             [only] => return statements_of(only, f),
-            _ => out.push(described(values).to_duplet()),
+            _ => {
+                keyword_alone(values, f)?;
+                out.push(described(values).to_duplet());
+            }
         },
         LiNo::Link {
             id: Some(id),
@@ -420,13 +459,72 @@ pub fn statements_of(node: &LiNo<String>, f: &Foundation) -> Result<Vec<Duplet>,
     Ok(out)
 }
 
+/// The name of the first definition of `text` that has no body: `x:` with
+/// no line indented under it, or `(x:)`, together with its line number.
+///
+/// The parser returns such a line as the bare name `x`, which asserts
+/// nothing, so a definition whose body was forgotten would be dropped
+/// without a word. Quoted text is skipped, across lines as well.
+fn empty_definition(text: &str) -> Option<(usize, String)> {
+    let lines: Vec<&str> = text.lines().collect();
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    let mut quote: Option<char> = None;
+    for (number, line) in lines.iter().enumerate() {
+        // The id of a link is the first word of a line or of a parenthesis.
+        let mut first = quote.is_none();
+        let mut word = String::new();
+        let mut pending: Option<String> = None;
+        for c in line.chars().chain(std::iter::once(' ')) {
+            if let Some(q) = quote {
+                if c == q {
+                    quote = None;
+                }
+                continue;
+            }
+            // A quote opens a text only where a word starts: `don't` is a word.
+            if word.is_empty() && matches!(c, '\'' | '"' | '`') {
+                quote = Some(c);
+                (first, pending) = (false, None);
+                word.clear();
+                continue;
+            }
+            if !c.is_whitespace() && c != '(' && c != ')' {
+                word.push(c);
+                continue;
+            }
+            if !word.is_empty() {
+                let id = word.strip_suffix(':').filter(|id| first && !id.is_empty());
+                pending = id.map(str::to_owned);
+                first = false;
+                word.clear();
+            }
+            if c == '(' {
+                (first, pending) = (true, None);
+            } else if c == ')' {
+                if let Some(id) = pending.take() {
+                    return Some((number + 1, id));
+                }
+            }
+        }
+        if let Some(id) = pending {
+            let body = lines[number + 1..].iter().find(|l| !l.trim().is_empty());
+            if quote.is_none() && body.is_none_or(|next| indent(next) <= indent(line)) {
+                return Some((number + 1, id));
+            }
+        }
+    }
+    None
+}
+
 /// Parse a Links Notation document.
 ///
-/// The text goes to the parser as it is, but for two things the parser
+/// The text goes to the parser as it is, but for three things the parser
 /// would answer differently on different systems or not at all: `\r\n` is
-/// read as one line end, and a line indented with a tab is an error,
-/// because the parser does not read a tab as nesting and would return the
-/// members of a definition as statements of their own.
+/// read as one line end; a line indented with a tab is an error, because
+/// the parser does not read a tab as nesting and would return the members
+/// of a definition as statements of their own; and a definition with no
+/// body (`x:` alone) is an error, because the parser returns it as the bare
+/// name `x`, which says nothing.
 pub fn parse_document(context: &str, text: &str) -> Result<Vec<LiNo<String>>, KernelError> {
     let unix;
     let text = if text.contains('\r') {
@@ -450,6 +548,13 @@ pub fn parse_document(context: &str, text: &str) -> Result<Vec<LiNo<String>>, Ke
                 number + 1
             )));
         }
+    }
+    if let Some((number, id)) = empty_definition(text) {
+        return Err(parse(format!(
+            "line {number} defines `{id}` as nothing: after `{id}:` comes the link the name \
+             stands for, on the same line or indented under it (a name that is only described \
+             is written without the colon)"
+        )));
     }
     parse_lino_to_links(text).map_err(|e| parse(e.to_string()))
 }
@@ -500,11 +605,12 @@ pub fn desugar(nodes: &[LiNo<String>], f: &Foundation) -> Result<Vec<Duplet>, Ke
 /// Find names defined more than once among sibling statements.
 ///
 /// Repeating `x: ...` on a following line reads as a mistake, so source
-/// files state every name once and list its members under `and`. Siblings
-/// are the top-level statements, and the statements nested under one parent
-/// (an indented child is parsed as the pair `(parent child)`). Definitions
-/// of one name in different documents or blocks are *not* redefinitions:
-/// that is how independently written contexts add to a shared name.
+/// files define every name once and indent what describes it under that
+/// definition. Siblings are the top-level statements, and the statements
+/// nested under one parent (an indented child is parsed as the pair
+/// `(parent child)`). Definitions of one name in different documents are
+/// not found here: independently written contexts may define one name,
+/// and what happens then is for the merge policy to say.
 #[must_use]
 pub fn redefinitions(nodes: &[LiNo<String>]) -> Vec<Redefinition> {
     let mut order: Vec<(String, String)> = Vec::new();
@@ -635,7 +741,9 @@ fn described_name(d: &Duplet) -> Option<&Term> {
 
 /// An anonymous link on a line of its own. A link *mentioned* in its first
 /// place is written in parentheses of its own, because without them the
-/// reader takes it for the link being described (see [`subject_of`]).
+/// reader takes it for the link being described (see [`subject_of`]); the
+/// line then needs no parentheses around the whole:
+/// `((x: a b)) (provenance zoo)`.
 fn anonymous_line(d: &Duplet) -> String {
     fn mentions_first(t: &Term) -> bool {
         match t {
@@ -652,7 +760,7 @@ fn anonymous_line(d: &Duplet) -> String {
         }
     }
     if mentions_first(&d.source) {
-        format!("({} {})", spine(&d.source), d.target)
+        format!("{} {}", spine(&d.source), d.target)
     } else {
         d.to_string()
     }
@@ -667,48 +775,29 @@ fn line_of(t: &Term) -> String {
     }
 }
 
-/// The descriptions of descriptions: for the id of a description that is
-/// written as an indented line, the anonymous links that describe it in
-/// turn, `((x (p o)) (q r))`, in the order they stand.
+/// The descriptions of anonymous links: for the id of an anonymous link,
+/// the anonymous links that describe it in turn, `((x (p o)) (q r))`, in
+/// the order they stand.
 type Nested<'a> = BTreeMap<&'a Term, Vec<&'a Duplet>>;
 
-/// Find the links of `duplets` that describe a description. They are
-/// written one level deeper under the line they describe, so that the
-/// provenance of a fact reads `x` / `  p o` / `    provenance zoo`.
+/// Find the links of `duplets` that describe an anonymous link of
+/// `duplets`. They are written one level deeper under the line they
+/// describe, so that the provenance of a fact reads `x` / `  p o` /
+/// `    provenance zoo`, and that of a longer fact `(f a b)` /
+/// `  provenance zoo`.
 fn nested_of<'a>(duplets: &[&'a Duplet]) -> Nested<'a> {
-    let candidates: Vec<&Duplet> = duplets
+    let lines: BTreeSet<&Term> = duplets
         .iter()
-        .copied()
-        .filter(|d| {
-            d.is_anonymous()
-                && matches!(d.source, Term::Pair(..))
-                && matches!(d.target, Term::Pair(..))
-        })
-        .collect();
-    let mut nested = Nested::new();
-    if candidates.is_empty() {
-        return nested;
-    }
-    let mut lines: BTreeSet<&Term> = duplets
-        .iter()
-        .filter(|d| described_name(d).is_some())
+        .filter(|d| d.is_anonymous())
         .map(|d| &d.id)
         .collect();
-    let mut placed = vec![false; candidates.len()];
-    loop {
-        let mut grew = false;
-        for (at, d) in candidates.iter().enumerate() {
-            if !placed[at] && lines.contains(&d.source) {
-                placed[at] = true;
-                grew = true;
-                lines.insert(&d.id);
-                nested.entry(&d.source).or_default().push(d);
-            }
-        }
-        if !grew {
-            return nested;
+    let mut nested = Nested::new();
+    for &d in duplets {
+        if d.is_anonymous() && matches!(d.target, Term::Pair(..)) && lines.contains(&d.source) {
+            nested.entry(&d.source).or_default().push(d);
         }
     }
+    nested
 }
 
 /// Write distinct duplets as text: every name once, its definition first
@@ -721,7 +810,7 @@ fn nested_of<'a>(duplets: &[&'a Duplet]) -> Nested<'a> {
 /// definition, indented; under a block, and for a name that is only
 /// described, they stand under the bare name. What describes a description
 /// is indented under that description. Other anonymous links are written
-/// where they stand. This is the text a network of these duplets
+/// where they stand, each followed by what describes it. This is the text a network of these duplets
 /// serialises to; a caller that only wants the text (an importer) does not
 /// have to build the network first.
 #[must_use]
@@ -763,6 +852,9 @@ pub fn write_definitions(f: &Foundation, duplets: &[&Duplet]) -> String {
         match item {
             Item::Line(d) => {
                 let _ = writeln!(out, "{}", anonymous_line(d));
+                if let Some(inner) = nested.get(&d.id) {
+                    write_descriptions(&mut out, inner, &nested, 2);
+                }
             }
             Item::Subject(at) => {
                 let (subject, entry) = &entries[at];
