@@ -130,6 +130,11 @@ The result is:
    of, and the networks, the dictionary, the suites and the lexicons were
    converted by scripts kept in `experiments/`. Every form that was tried
    and given up is in [`lessons.md`](./lessons.md), with the reason.
+   Measuring the published ontologies again in the new form showed what no
+   test did: memory had doubled, because a copy of a term copied its whole
+   tree and a description shows its property in several places. Terms now
+   share their parts, the merge writes the same bytes at the memory it took
+   before, and the whole merge was tried and its result recorded.
 
 ## Key decisions
 
