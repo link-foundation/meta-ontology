@@ -1,0 +1,11 @@
+typing: context typing
+typing.triple: pattern typing.triple
+typing.triple: ($s: $p $o)
+typing.instance: pattern typing.instance
+typing.instance: ($x: $t $x)
+rdf-type-is-typing: rule rdf-type-is-typing
+rdf-type-is-typing: ($s: rdf.type $c) ($s: $c $s)
+subclass-is-typing: rule subclass-is-typing
+subclass-is-typing: ($c: rdfs.subClassOf $d) ($c: $d $c)
+subproperty-is-typing: rule subproperty-is-typing
+subproperty-is-typing: ($p: rdfs.subPropertyOf $q) ($p: $q $p)

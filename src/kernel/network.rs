@@ -60,6 +60,9 @@ pub struct Fact {
     pub context: String,
     /// Zero-based position of the statement within its context.
     pub ordinal: usize,
+    /// Global insertion index inside the owning network (used by the
+    /// semi-naive rule engine to look only at recent facts).
+    pub serial: usize,
 }
 
 /// An indexed set of duplets with provenance.
@@ -69,22 +72,24 @@ pub struct Network {
     by_id: BTreeMap<Term, Vec<usize>>,
     by_source: BTreeMap<Term, Vec<usize>>,
     by_target: BTreeMap<Term, Vec<usize>>,
+    by_head: BTreeMap<Term, Vec<usize>>,
     contexts: Vec<String>,
     next_ordinal: BTreeMap<String, usize>,
 }
 
-/// Right-nest a list of terms: `[a, b, c]` becomes `(a (b c))`.
+/// Left-nest a list of terms: `[a, b, c]` becomes `((a b) c)`, written `(a b c)`.
+///
+/// The head of a list is therefore always its leftmost leaf, and a list in
+/// a non-head position is never confused with the list around it.
 ///
 /// # Panics
 ///
 /// Panics when `terms` is empty.
 #[must_use]
-pub fn nest(mut terms: Vec<Term>) -> Term {
-    let last = terms.pop().expect("nest requires at least one term");
-    terms
-        .into_iter()
-        .rev()
-        .fold(last, |acc, t| Term::pair(t, acc))
+pub fn nest(terms: Vec<Term>) -> Term {
+    let mut it = terms.into_iter();
+    let first = it.next().expect("nest requires at least one term");
+    it.fold(first, Term::pair)
 }
 
 /// Convert a parsed Links Notation value into a term.
@@ -106,7 +111,7 @@ pub fn term_of(node: &LiNo<String>) -> Term {
 
 /// Desugar an identified link with `values` into one duplet:
 /// zero values make a point, one value is doubled, two values are the duplet
-/// and more values are right-nested into links of links.
+/// and more values are left-nested into links of links.
 fn duplet_of(id: Term, values: &[LiNo<String>]) -> Duplet {
     match values.len() {
         0 => Duplet::new(id.clone(), id.clone(), id),
@@ -207,6 +212,7 @@ impl Network {
             duplet,
             context: context.to_owned(),
             ordinal: *ordinal,
+            serial: self.facts.len(),
         };
         *ordinal += 1;
         if !self.contexts.iter().any(|c| c == context) {
@@ -223,6 +229,10 @@ impl Network {
             .push(idx);
         self.by_target
             .entry(fact.duplet.target.clone())
+            .or_default()
+            .push(idx);
+        self.by_head
+            .entry(fact.duplet.id.head().clone())
             .or_default()
             .push(idx);
         self.facts.push(fact);
@@ -330,6 +340,12 @@ impl Network {
     /// Facts whose target is `target`.
     pub fn with_target<'a>(&'a self, target: &'a Term) -> impl Iterator<Item = &'a Fact> + 'a {
         self.lookup(&self.by_target, target)
+    }
+
+    /// Facts whose id starts with `head` (its leftmost leaf): all anonymous
+    /// lists `(head ...)`, plus the named facts of `head` itself.
+    pub fn with_head<'a>(&'a self, head: &'a Term) -> impl Iterator<Item = &'a Fact> + 'a {
+        self.lookup(&self.by_head, head)
     }
 
     /// True when the exact duplet is asserted in any context.

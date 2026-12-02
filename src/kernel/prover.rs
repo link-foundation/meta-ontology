@@ -51,17 +51,16 @@ pub struct Evaluation {
     pub for_evidence: Vec<Substitution>,
     /// Bindings for which the negated goal holds.
     pub against_evidence: Vec<Substitution>,
-    /// Full derivation (facts plus steps) for inspection.
-    pub derivation: Derivation,
+    /// Number of facts the rules derived before the verdict was read off.
+    pub derived: usize,
 }
 
-impl Network {
-    /// Evaluate `goal` (ground or pattern) relative to the whole network.
+impl Derivation {
+    /// Evaluate `goal` (ground or pattern) against this saturated network.
     #[must_use]
-    pub fn evaluate(&self, goal: &Duplet, bounds: Bounds) -> Evaluation {
-        let derivation = self.saturate(bounds);
-        let for_evidence = derivation.solutions(goal);
-        let against_evidence = derivation.solutions(&negation(goal));
+    pub fn evaluate(&self, goal: &Duplet) -> Evaluation {
+        let for_evidence = self.solutions(goal);
+        let against_evidence = self.solutions(&negation(goal));
         let value = match (for_evidence.is_empty(), against_evidence.is_empty()) {
             (false, true) => Belnap::True,
             (true, false) => Belnap::False,
@@ -70,20 +69,14 @@ impl Network {
         };
         Evaluation {
             value,
-            stop: derivation.stop.clone(),
+            stop: self.stop.clone(),
             for_evidence,
             against_evidence,
-            derivation,
+            derived: self.steps.len(),
         }
     }
 
-    /// Evaluate `goal` relative to the given contexts only.
-    #[must_use]
-    pub fn evaluate_in(&self, contexts: &[&str], goal: &Duplet, bounds: Bounds) -> Evaluation {
-        self.restrict(contexts).evaluate(goal, bounds)
-    }
-
-    /// Prove `goal` from the network's axioms and rules.
+    /// Prove `goal` against this saturated network.
     ///
     /// * `proven` when the goal is derivable (trace lists the steps);
     /// * `refuted` when its negation is derivable and it is not;
@@ -92,8 +85,8 @@ impl Network {
     ///   when the bound was hit first. Contradictory evidence yields
     ///   `unknown` with reason `both`.
     #[must_use]
-    pub fn prove(&self, goal: &Duplet, bounds: Bounds) -> Proof {
-        let eval = self.evaluate(goal, bounds);
+    pub fn prove(&self, goal: &Duplet) -> Proof {
+        let eval = self.evaluate(goal);
         let mut trace = Vec::new();
         match eval.value {
             Belnap::True | Belnap::Both => {
@@ -101,7 +94,7 @@ impl Network {
                     .for_evidence
                     .first()
                     .map_or_else(|| goal.clone(), |s| super::pattern::apply_duplet(goal, s));
-                for step in eval.derivation.explain(&instance).iter().rev() {
+                for step in self.explain(&instance).iter().rev() {
                     let premises: Vec<String> =
                         step.premises.iter().map(|p| format!("({p})")).collect();
                     trace.push(format!(
@@ -137,6 +130,30 @@ impl Network {
             reason: reason.to_owned(),
             trace,
         }
+    }
+}
+
+impl Network {
+    /// Evaluate `goal` (ground or pattern) relative to the whole network:
+    /// saturate the rules within `bounds`, then read off the four-valued
+    /// verdict. Use [`Derivation::evaluate`] to reuse one saturation for
+    /// many goals.
+    #[must_use]
+    pub fn evaluate(&self, goal: &Duplet, bounds: Bounds) -> Evaluation {
+        self.saturate(bounds).evaluate(goal)
+    }
+
+    /// Evaluate `goal` relative to the given contexts only.
+    #[must_use]
+    pub fn evaluate_in(&self, contexts: &[&str], goal: &Duplet, bounds: Bounds) -> Evaluation {
+        self.restrict(contexts).evaluate(goal, bounds)
+    }
+
+    /// Prove `goal` from the network's axioms and rules; see
+    /// [`Derivation::prove`] for the verdicts.
+    #[must_use]
+    pub fn prove(&self, goal: &Duplet, bounds: Bounds) -> Proof {
+        self.saturate(bounds).prove(goal)
     }
 }
 

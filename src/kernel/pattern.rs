@@ -4,7 +4,7 @@
 //! nested patterns. Matching binds variables by structure only; the kernel
 //! has no idea what `type`, `rule` or `not` mean until data says so.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::network::{Fact, Network};
 use super::term::{Duplet, Term};
@@ -64,6 +64,8 @@ impl Network {
     fn candidates<'a>(&'a self, pattern: &'a Duplet) -> Box<dyn Iterator<Item = &'a Fact> + 'a> {
         if pattern.id.is_ground() {
             Box::new(self.with_id(&pattern.id))
+        } else if pattern.id.head().is_ground() && !matches!(pattern.id, Term::Link(_)) {
+            Box::new(self.with_head(pattern.id.head()))
         } else if pattern.source.is_ground() {
             Box::new(self.with_source(&pattern.source))
         } else if pattern.target.is_ground() {
@@ -77,11 +79,26 @@ impl Network {
     /// starting from `seed` bindings. Results are deterministic (fact order).
     #[must_use]
     pub fn matches(&self, pattern: &Duplet, seed: &Substitution) -> Vec<Substitution> {
+        self.matches_since(pattern, seed, 0)
+    }
+
+    /// Like [`Self::matches`], but only facts whose serial is at least
+    /// `since` are considered (the delta of a semi-naive round).
+    #[must_use]
+    pub fn matches_since(
+        &self,
+        pattern: &Duplet,
+        seed: &Substitution,
+        since: usize,
+    ) -> Vec<Substitution> {
         let grounded = apply_duplet(pattern, seed);
         let mut out = Vec::new();
         for fact in self.candidates(&grounded) {
+            if fact.serial < since {
+                continue;
+            }
             let mut s = seed.clone();
-            if unify_duplet(&grounded, &fact.duplet, &mut s) && !out.contains(&s) {
+            if unify_duplet(&grounded, &fact.duplet, &mut s) {
                 out.push(s);
             }
         }
@@ -91,15 +108,37 @@ impl Network {
     /// Conjunctive query: every substitution satisfying all patterns.
     #[must_use]
     pub fn query(&self, patterns: &[Duplet]) -> Vec<Substitution> {
-        let mut frontier = vec![Substitution::new()];
-        for p in patterns {
-            let mut next = Vec::new();
+        self.join(patterns, None, 0).into_iter().collect()
+    }
+
+    /// Semi-naive conjunctive query: every substitution satisfying all
+    /// patterns in which at least one pattern matched a fact with serial
+    /// `since` or later. With `since == 0` this is [`Self::query`].
+    #[must_use]
+    pub fn query_since(&self, patterns: &[Duplet], since: usize) -> Vec<Substitution> {
+        if since == 0 {
+            return self.query(patterns);
+        }
+        let mut out = BTreeSet::new();
+        for delta in 0..patterns.len() {
+            out.extend(self.join(patterns, Some(delta), since));
+        }
+        out.into_iter().collect()
+    }
+
+    fn join(
+        &self,
+        patterns: &[Duplet],
+        delta: Option<usize>,
+        since: usize,
+    ) -> BTreeSet<Substitution> {
+        let mut frontier: BTreeSet<Substitution> = BTreeSet::new();
+        frontier.insert(Substitution::new());
+        for (i, p) in patterns.iter().enumerate() {
+            let min = if delta == Some(i) { since } else { 0 };
+            let mut next = BTreeSet::new();
             for s in &frontier {
-                for m in self.matches(p, s) {
-                    if !next.contains(&m) {
-                        next.push(m);
-                    }
-                }
+                next.extend(self.matches_since(p, s, min));
             }
             frontier = next;
             if frontier.is_empty() {

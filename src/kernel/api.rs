@@ -136,7 +136,7 @@ fn execute(req: &Map<String, Value>) -> Result<Value, KernelError> {
                 "value": eval.value.as_str(),
                 "for": eval.for_evidence.len(),
                 "against": eval.against_evidence.len(),
-                "derived": eval.derivation.steps.len(),
+                "derived": eval.derived,
                 "stop": format!("{:?}", eval.stop),
             })
         }

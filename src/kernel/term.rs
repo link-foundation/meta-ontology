@@ -2,7 +2,8 @@
 //!
 //! A *duplet* is a link `(id: source target)`. Every concept, type, term,
 //! object, class, rule, axiom, label and provenance record in the kernel is a
-//! duplet; n-ary links are links of links (right-nested pairs), so no unary
+//! duplet; n-ary links are links of links (left-nested pairs, `(a b c)` is
+//! `((a b) c)` like function application), so no unary
 //! node ever exists. Names are symbolic and namespace-scoped (`owl.Class`),
 //! never sequential numbers.
 
@@ -128,17 +129,33 @@ impl Term {
         }
     }
 
-    /// Flatten a right-nested pair list `(a (b (c d)))` into `[a, b, c, d]`.
+    /// Flatten a left-nested pair list `(((a b) c) d)` into `[a, b, c, d]`.
+    ///
+    /// Only the left spine is flattened, so the *head* of a list is always
+    /// `items[0]` and a nested list in any later position is kept intact:
+    /// `(and (in x y) (q: r s))` flattens to `[and, (in x y), (q: r s)]`.
     #[must_use]
     pub fn flatten_list(&self) -> Vec<&Self> {
         let mut out = Vec::new();
         let mut cur = self;
         while let Self::Pair(a, b) = cur {
-            out.push(&**a);
-            cur = b;
+            out.push(&**b);
+            cur = a;
         }
         out.push(cur);
+        out.reverse();
         out
+    }
+
+    /// Leftmost leaf of a term: the head of a list, the id of a mentioned
+    /// link, or the name itself.
+    #[must_use]
+    pub fn head(&self) -> &Self {
+        match self {
+            Self::Name(_) => self,
+            Self::Pair(a, _) => a.head(),
+            Self::Link(d) => d.id.head(),
+        }
     }
 }
 
@@ -238,7 +255,14 @@ impl fmt::Display for Term {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Name(n) => write_name(f, n),
-            Self::Pair(a, b) => write!(f, "({a} {b})"),
+            Self::Pair(..) => {
+                let items: Vec<String> = self
+                    .flatten_list()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect();
+                write!(f, "({})", items.join(" "))
+            }
             Self::Link(d) => write!(f, "({}: {} {})", d.id, d.source, d.target),
         }
     }
@@ -303,8 +327,8 @@ mod tests {
     #[test]
     fn flatten_and_depth() {
         let list = Term::pair(
-            Term::name("a"),
-            Term::pair(Term::name("b"), Term::name("c")),
+            Term::pair(Term::name("a"), Term::name("b")),
+            Term::name("c"),
         );
         let items: Vec<String> = list
             .flatten_list()
@@ -313,5 +337,13 @@ mod tests {
             .collect();
         assert_eq!(items, ["a", "b", "c"]);
         assert_eq!(list.depth(), 2);
+        assert_eq!(list.to_string(), "(a b c)");
+        assert_eq!(list.head(), &Term::name("a"));
+        let tail_nested = Term::pair(
+            Term::name("a"),
+            Term::pair(Term::name("b"), Term::name("c")),
+        );
+        assert_eq!(tail_nested.to_string(), "(a (b c))");
+        assert_eq!(tail_nested.flatten_list().len(), 2);
     }
 }

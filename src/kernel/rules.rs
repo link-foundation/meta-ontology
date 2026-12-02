@@ -100,12 +100,11 @@ pub fn patterns_of(term: &Term) -> Vec<Duplet> {
     }
     match term {
         Term::Link(d) => vec![(**d).clone()],
-        Term::Pair(a, rest) if a.as_name() == Some("and") => {
-            rest.flatten_list().into_iter().map(single).collect()
-        }
         Term::Pair(..) => {
             let items = term.flatten_list();
-            if items.len() > 1 && items.iter().all(|t| matches!(t, Term::Link(_))) {
+            if items[0].as_name() == Some("and") {
+                items[1..].iter().map(|t| single(t)).collect()
+            } else if items.len() > 1 && items.iter().all(|t| matches!(t, Term::Link(_))) {
                 items.into_iter().map(single).collect()
             } else {
                 vec![term.to_duplet()]
@@ -156,6 +155,7 @@ impl Network {
         let mut network = self.clone();
         let mut steps: Vec<Step> = Vec::new();
         let mut rounds = 0;
+        let mut since = 0;
         loop {
             if rounds >= bounds.max_rounds {
                 return Derivation {
@@ -170,8 +170,9 @@ impl Network {
             }
             rounds += 1;
             let mut added = 0;
+            let round_start = network.len();
             for rule in rules {
-                for subst in network.query(&rule.premises) {
+                for subst in network.query_since(&rule.premises, since) {
                     for conclusion in &rule.conclusions {
                         let fact = apply_duplet(conclusion, &subst).normalized();
                         if !fact.is_ground()
@@ -214,6 +215,7 @@ impl Network {
                     stop: Stop::FixedPoint,
                 };
             }
+            since = round_start;
         }
     }
 
@@ -314,13 +316,14 @@ mod tests {
         ));
         assert_eq!(patterns.len(), 1);
         let listed = patterns_of(&Term::pair(
-            Term::name("and"),
             Term::pair(
-                Term::pair(Term::name("nat"), Term::name("$n")),
+                Term::name("and"),
                 Term::link(Term::name("$x"), Term::name("a"), Term::name("$x")),
             ),
+            Term::pair(Term::name("nat"), Term::name("$n")),
         ));
         assert_eq!(listed.len(), 2);
+        assert_eq!(listed[1].source, Term::name("nat"));
         assert_ne!(d.solutions(&patterns[0]).len(), 0);
     }
 }

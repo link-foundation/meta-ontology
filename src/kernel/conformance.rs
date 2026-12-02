@@ -24,7 +24,7 @@ use links_notation::LiNo;
 use super::bisimulation::Mode;
 use super::merge::{merge, Policy};
 use super::network::{desugar, nest, parse_document, term_of, KernelError, Network};
-use super::rules::Bounds;
+use super::rules::{Bounds, Derivation};
 use super::term::{Duplet, Term};
 
 /// One expectation inside a case.
@@ -289,6 +289,25 @@ fn pattern_arg(args: &[&Term], i: usize) -> Result<Duplet, KernelError> {
 /// Answer a query against a case network. Every answer is a term rendered
 /// as text so that it can be compared with the expectation as written.
 pub fn answer(net: &Network, query: &Term) -> Result<String, KernelError> {
+    answer_cached(net, query, &mut None)
+}
+
+/// The rule closure of `net`, computed on first use and then reused.
+fn closure<'a>(
+    saturated: &'a mut Option<Derivation>,
+    net: &Network,
+    bounds: Bounds,
+) -> &'a Derivation {
+    saturated.get_or_insert_with(|| net.saturate(bounds))
+}
+
+/// Like [`answer`], reusing (and filling) `saturated`, the network's rule
+/// closure, so that one case with many `prove` expectations saturates once.
+pub fn answer_cached(
+    net: &Network,
+    query: &Term,
+    saturated: &mut Option<Derivation>,
+) -> Result<String, KernelError> {
     let items = query.flatten_list();
     let kind = items
         .first()
@@ -318,14 +337,18 @@ pub fn answer(net: &Network, query: &Term) -> Result<String, KernelError> {
             a.bisimilar(&b, mode_arg(args, 2)).to_string()
         }
         "hash" => net.canonical_hash(mode_arg(args, 0)),
-        "prove" => net
-            .prove(&pattern_arg(args, 0)?, bounds)
+        "prove" => closure(saturated, net, bounds)
+            .prove(&pattern_arg(args, 0)?)
             .verdict
             .as_str()
             .to_owned(),
-        "reason" => net.prove(&pattern_arg(args, 0)?, bounds).reason,
-        "value" => net
-            .evaluate(&pattern_arg(args, 0)?, bounds)
+        "reason" => {
+            closure(saturated, net, bounds)
+                .prove(&pattern_arg(args, 0)?)
+                .reason
+        }
+        "value" => closure(saturated, net, bounds)
+            .evaluate(&pattern_arg(args, 0)?)
             .value
             .as_str()
             .to_owned(),
@@ -336,7 +359,7 @@ pub fn answer(net: &Network, query: &Term) -> Result<String, KernelError> {
                 .as_str()
                 .to_owned()
         }
-        "derived" => net.saturate(bounds).steps.len().to_string(),
+        "derived" => closure(saturated, net, bounds).steps.len().to_string(),
         "is-a" => net.is_a(arg_term(args, 0)?, arg_term(args, 1)?).to_string(),
         "conforms" => net
             .conforms(arg_term(args, 0)?, arg_term(args, 1)?)
@@ -413,13 +436,14 @@ impl Network {
 pub fn run_cases(cases: &[Case]) -> Report {
     let mut report = Report::default();
     for case in cases {
+        let mut saturated = None;
         let checks = case
             .expectations
             .iter()
             .map(|e| {
                 let expected = e.expected.to_string();
-                let actual =
-                    answer(&case.network, &e.query).unwrap_or_else(|err| format!("error: {err}"));
+                let actual = answer_cached(&case.network, &e.query, &mut saturated)
+                    .unwrap_or_else(|err| format!("error: {err}"));
                 Check {
                     query: e.query.to_string(),
                     expected: expected.clone(),
