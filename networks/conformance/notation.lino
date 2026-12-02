@@ -68,6 +68,27 @@ case a-description-may-be-described
   expect (contains ((alice (knows bob)) (since 2020))) true
   expect (contains ((alice (knows bob)) (source registry))) true
   expect (contains (alice (since 2020))) false
+case the-description-of-a-description-tells-two-links-apart
+  given k
+    alice
+      knows carol
+        since 2020
+    bob
+      knows carol
+        since 2020
+    dave
+      knows carol
+        since 2021
+    erin
+      knows carol
+        since (spring 2020)
+    frank
+      knows carol
+  expect (equivalent alice bob) proven
+  expect (equivalent alice dave) proven
+  expect (equivalent alice dave named) refuted
+  expect (equivalent alice erin) refuted
+  expect (equivalent alice frank) refuted
 case multiple-inheritance-is-one-definition-and-its-additional-parents
   include rules.typing
   given k
@@ -243,3 +264,30 @@ case the-keywords-are-plain-names-everywhere-else
   expect (contains (and p q)) true
   expect (conforms (and p q) conj) true
   expect (prove (r 1)) proven
+case a-link-to-a-keyword-is-not-a-forgotten-colon
+  given written
+    ((x and) (p o))
+  given described
+    (x and)
+      p o
+  expect (count written) 1
+  expect (count described) 2
+  expect (contains ((x and) (p o))) true
+  expect (reads-as '(x and (p o))' written) true
+  expect (reads-as '(x and)
+  p o' described) true
+  expect (reads '(x or) (y z)') 1
+  expect (reads 'x
+  and
+    p o') invalid
+case a-comment-is-neither-a-body-nor-the-end-of-one
+  given plain
+    x: a b
+  expect (reads 'x: # the rest of the line is a comment') invalid
+  expect (reads 'x:
+  # a comment is no body') invalid
+  expect (reads 'x: #') invalid
+  expect (reads-as 'x:
+# a comment between the name and its body
+  a b' plain) true
+  expect (reads 'x: a #b') 1
