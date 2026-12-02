@@ -1,0 +1,74 @@
+zfc: context zfc
+zfc: theory zfc
+zfc.Set: class zfc.Set
+zfc.empty: zfc.Set zfc.empty
+zfc.omega: zfc.Set zfc.omega
+zfc.extensionality: axiom zfc.extensionality
+zfc.extensionality: formula (forall x (forall y (implies (forall z (iff (in z x) (in z y))) (eq x y))))
+zfc.regularity: axiom zfc.regularity
+zfc.regularity: formula (forall x (implies (exists a (in a x)) (exists y (and (in y x) (not (exists z (and (in z y) (in z x))))))))
+zfc.separation: axiom zfc.separation
+zfc.separation: formula (forall-formula phi (forall z (exists y (forall x (iff (in x y) (and (in x z) (phi x)))))))
+zfc.pairing: axiom zfc.pairing
+zfc.pairing: formula (forall x (forall y (exists z (and (in x z) (in y z)))))
+zfc.union: axiom zfc.union
+zfc.union: formula (forall f (exists a (forall y (forall x (implies (and (in x y) (in y f)) (in x a))))))
+zfc.replacement: axiom zfc.replacement
+zfc.replacement: formula (forall-formula phi (forall a (implies (forall x (implies (in x a) (exists-unique y (phi x y)))) (exists b (forall x (implies (in x a) (exists y (and (in y b) (phi x y)))))))))
+zfc.infinity: axiom zfc.infinity
+zfc.infinity: formula (exists x (and (in zfc.empty x) (forall y (implies (in y x) (in (succ y) x)))))
+zfc.powerset: axiom zfc.powerset
+zfc.powerset: formula (forall x (exists y (forall z (implies (subset z x) (in z y)))))
+zfc.choice: axiom zfc.choice
+zfc.choice: formula (forall x (implies (not (in zfc.empty x)) (exists f (forall a (implies (in a x) (in (apply f a) a))))))
+zfc.set-is-set: rule zfc.set-is-set
+zfc.set-is-set: ($x: zfc.Set $x) (set $x)
+zfc.member-is-set: rule zfc.member-is-set
+zfc.member-is-set: (in $x $y) (and (set $x) (set $y))
+zfc.empty-has-no-members: rule zfc.empty-has-no-members
+zfc.empty-has-no-members: (in $x zfc.empty) (not (in $x zfc.empty))
+zfc.regularity-forbids-self-membership: rule zfc.regularity-forbids-self-membership
+zfc.regularity-forbids-self-membership: (in $x $x) (not (in $x $x))
+zfc.regularity-forbids-two-cycles: rule zfc.regularity-forbids-two-cycles
+zfc.regularity-forbids-two-cycles: (and (in $x $y) (in $y $x)) (and (not (in $x $y)) (not (in $y $x)))
+zfc.pair-left: rule zfc.pair-left
+zfc.pair-left: ($p: zfc.pair ($a $b)) (in $a $p)
+zfc.pair-right: rule zfc.pair-right
+zfc.pair-right: ($p: zfc.pair ($a $b)) (in $b $p)
+zfc.singleton: rule zfc.singleton
+zfc.singleton: ($s: zfc.singleton $a) (in $a $s)
+zfc.union-elim: rule zfc.union-elim
+zfc.union-elim: (and ($u: zfc.union $f) (in $y $f) (in $x $y)) (in $x $u)
+zfc.binary-union-left: rule zfc.binary-union-left
+zfc.binary-union-left: (and ($u: zfc.binary-union ($a $b)) (in $x $a)) (in $x $u)
+zfc.binary-union-right: rule zfc.binary-union-right
+zfc.binary-union-right: (and ($u: zfc.binary-union ($a $b)) (in $x $b)) (in $x $u)
+zfc.intersection: rule zfc.intersection
+zfc.intersection: (and ($i: zfc.intersection ($a $b)) (in $x $a) (in $x $b)) (in $x $i)
+zfc.separation-elim: rule zfc.separation-elim
+zfc.separation-elim: (and ($s: zfc.separation ($a $phi)) (in $x $a) (holds $phi $x)) (in $x $s)
+zfc.subset-refl: rule zfc.subset-refl
+zfc.subset-refl: (set $a) (subset $a $a)
+zfc.subset-empty: rule zfc.subset-empty
+zfc.subset-empty: (set $a) (subset zfc.empty $a)
+zfc.subset-elim: rule zfc.subset-elim
+zfc.subset-elim: (and (subset $s $a) (in $x $s)) (in $x $a)
+zfc.subset-trans: rule zfc.subset-trans
+zfc.subset-trans: (and (subset $a $b) (subset $b $c)) (subset $a $c)
+zfc.powerset-elim: rule zfc.powerset-elim
+zfc.powerset-elim: (and ($q: zfc.powerset $a) (subset $s $a)) (in $s $q)
+zfc.omega-zero: rule zfc.omega-zero
+zfc.omega-zero: (set zfc.omega) (in zfc.empty zfc.omega)
+zfc.omega-succ: rule zfc.omega-succ
+zfc.omega-succ: (in $n zfc.omega) (in (succ $n) zfc.omega)
+zfc.succ-member: rule zfc.succ-member
+zfc.succ-member: (in (succ $n) zfc.omega) (in $n (succ $n))
+zfc.succ-subset: rule zfc.succ-subset
+zfc.succ-subset: (and (in (succ $n) zfc.omega) (in $x $n)) (in $x (succ $n))
+zfc.ordered-pair-left: rule zfc.ordered-pair-left
+zfc.ordered-pair-left: ($p: zfc.ordered-pair ($a $b)) (in (zfc.singleton $a) $p)
+zfc.ordered-pair-right: rule zfc.ordered-pair-right
+zfc.ordered-pair-right: ($p: zfc.ordered-pair ($a $b)) (in (zfc.pair $a $b) $p)
+zfc.continuum-hypothesis: statement zfc.continuum-hypothesis
+zfc.continuum-hypothesis: formula (eq (cardinality (powerset zfc.omega)) aleph-one)
+zfc.continuum-hypothesis: independent zfc

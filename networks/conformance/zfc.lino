@@ -1,0 +1,59 @@
+case: zfc-axioms-are-data
+  include: theories.zfc
+  expect: (contains (zfc.extensionality: axiom zfc.extensionality)) true
+  expect: (contains (zfc.regularity: axiom zfc.regularity)) true
+  expect: (contains (zfc.infinity: axiom zfc.infinity)) true
+  expect: (is-a zfc.empty zfc.Set) true
+  expect: (prove (zfc.choice: axiom zfc.choice)) proven
+  expect: (prove (zfc.continuum-hypothesis: axiom zfc.continuum-hypothesis)) unknown
+  expect: (reason (zfc.continuum-hypothesis: axiom zfc.continuum-hypothesis)) not-derivable-within-axioms
+case: zfc-finite-sets-are-constructed-by-rules
+  include: theories.zfc
+  include: rules.membership
+  given: sets
+    a: zfc.Set a
+    b: zfc.Set b
+    ab: zfc.pair (a b)
+    just-a: zfc.singleton a
+    u: zfc.binary-union (ab just-a)
+    p: zfc.powerset just-a
+    evens: zfc.separation (ab even)
+    (holds even a)
+  expect: (prove (in a ab)) proven
+  expect: (prove (in b ab)) proven
+  expect: (prove (in a u)) proven
+  expect: (prove (in zfc.empty p)) proven
+  expect: (prove (in just-a p)) proven
+  expect: (prove (in a evens)) proven
+  expect: (prove (in b evens)) unknown
+  expect: (prove (subset just-a ab)) unknown
+  expect: (prove (ab: member a)) proven
+  expect: (prove (in zfc.empty zfc.omega)) proven
+  expect: (prove (in (succ (succ zfc.empty)) zfc.omega)) proven
+  expect: (prove (in zfc.empty (succ (succ zfc.empty)))) proven
+  expect: (stop) fixed-point
+case: zfc-regularity-rejects-self-membership
+  include: theories.zfc
+  given: cyclic
+    omega: zfc.Set omega
+    (in omega omega)
+    x: zfc.Set x
+    y: zfc.Set y
+    (in x y)
+    (in y x)
+    (in a zfc.empty)
+  expect: (value (in omega omega)) both
+  expect: (value (in x y)) both
+  expect: (value (in a zfc.empty)) both
+  expect: (value (in y zfc.omega)) neither
+  expect: (reason (in omega omega)) both
+case: zfc-undecidable-statements-return-unknown
+  include: theories.zfc
+  bounds: 40 64 16
+  given: machine
+    (tape zero)
+    step: rule step
+    step: (tape $n) (tape (s $n))
+  expect: (reason (tape (s (s zero)))) derived
+  expect: (reason (halts machine)) resource-bound
+  expect: (stop) bound

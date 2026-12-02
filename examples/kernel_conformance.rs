@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use meta_ontology::kernel::conformance::{answer_cached, parse_cases};
+use meta_ontology::kernel::conformance::{answer_bounded, parse_cases};
 use meta_ontology::kernel::Network;
 
 fn main() {
@@ -25,7 +25,7 @@ fn main() {
         let mut saturated = None;
         for e in &case.expectations {
             let start = Instant::now();
-            let actual = answer_cached(&case.network, &e.query, &mut saturated)
+            let actual = answer_bounded(&case.network, &e.query, case.bounds, &mut saturated)
                 .unwrap_or_else(|err| err.to_string());
             let ok = if actual == e.expected.to_string() {
                 "ok  "

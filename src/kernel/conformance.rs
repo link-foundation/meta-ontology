@@ -24,7 +24,7 @@ use links_notation::LiNo;
 use super::bisimulation::Mode;
 use super::merge::{merge, Policy};
 use super::network::{desugar, nest, parse_document, term_of, KernelError, Network};
-use super::rules::{Bounds, Derivation};
+use super::rules::{Bounds, Derivation, Stop};
 use super::term::{Duplet, Term};
 
 /// One expectation inside a case.
@@ -45,6 +45,8 @@ pub struct Case {
     pub network: Network,
     /// Expectations in file order.
     pub expectations: Vec<Expectation>,
+    /// Resource bounds for rule evaluation (`bounds: facts rounds depth`).
+    pub bounds: Bounds,
 }
 
 /// The outcome of one expectation.
@@ -166,6 +168,7 @@ pub fn parse_cases(name: &str, text: &str, base: &Network) -> Result<Vec<Case>, 
                     name: case_name,
                     network: Network::new(),
                     expectations: Vec::new(),
+                    bounds: Bounds::default(),
                 });
             }
             LiNo::Link { id: None, values } if values.len() == 2 => {
@@ -220,6 +223,28 @@ fn section(
                     case.network.insert(f.duplet.clone(), &f.context);
                 }
                 Ok(())
+            }
+            LiNo::Link {
+                id: Some(id),
+                values,
+            } if id == "bounds" => {
+                let numbers: Vec<usize> = values
+                    .iter()
+                    .map(|v| term_of(v).to_string().parse::<usize>())
+                    .collect::<Result<_, _>>()
+                    .map_err(|e| KernelError::Invalid(format!("`{file}`: bounds: {e}")))?;
+                if let [facts, rounds, depth] = numbers[..] {
+                    case.bounds = Bounds {
+                        max_facts: facts,
+                        max_rounds: rounds,
+                        max_depth: depth,
+                    };
+                    Ok(())
+                } else {
+                    Err(KernelError::Invalid(format!(
+                        "`{file}`: bounds needs `facts rounds depth`"
+                    )))
+                }
             }
             LiNo::Link {
                 id: Some(id),
@@ -292,6 +317,16 @@ pub fn answer(net: &Network, query: &Term) -> Result<String, KernelError> {
     answer_cached(net, query, &mut None)
 }
 
+/// Like [`answer`], reusing (and filling) `saturated`, the network's rule
+/// closure, so that one case with many `prove` expectations saturates once.
+pub fn answer_cached(
+    net: &Network,
+    query: &Term,
+    saturated: &mut Option<Derivation>,
+) -> Result<String, KernelError> {
+    answer_bounded(net, query, Bounds::default(), saturated)
+}
+
 /// The rule closure of `net`, computed on first use and then reused.
 fn closure<'a>(
     saturated: &'a mut Option<Derivation>,
@@ -301,11 +336,11 @@ fn closure<'a>(
     saturated.get_or_insert_with(|| net.saturate(bounds))
 }
 
-/// Like [`answer`], reusing (and filling) `saturated`, the network's rule
-/// closure, so that one case with many `prove` expectations saturates once.
-pub fn answer_cached(
+/// Like [`answer_cached`] with explicit resource bounds for the rules.
+pub fn answer_bounded(
     net: &Network,
     query: &Term,
+    bounds: Bounds,
     saturated: &mut Option<Derivation>,
 ) -> Result<String, KernelError> {
     let items = query.flatten_list();
@@ -314,7 +349,6 @@ pub fn answer_cached(
         .and_then(|t| t.as_name())
         .ok_or_else(|| KernelError::Invalid(format!("query `{query}` has no kind")))?;
     let args = &items[1..];
-    let bounds = Bounds::default();
     let text = match kind {
         "count" => {
             if args.is_empty() {
@@ -353,13 +387,21 @@ pub fn answer_cached(
             .as_str()
             .to_owned(),
         "value-in" => {
-            let ctx = arg_name(args, 0)?;
-            net.evaluate_in(&[ctx], &pattern_arg(args, 1)?, bounds)
+            let last = args.len().saturating_sub(1);
+            let contexts: Vec<&str> = (0..last)
+                .map(|i| arg_name(args, i))
+                .collect::<Result<_, _>>()?;
+            net.evaluate_in(&contexts, &pattern_arg(args, last)?, bounds)
                 .value
                 .as_str()
                 .to_owned()
         }
         "derived" => closure(saturated, net, bounds).steps.len().to_string(),
+        "truncated" => closure(saturated, net, bounds).truncated.to_string(),
+        "stop" => match closure(saturated, net, bounds).stop {
+            Stop::FixedPoint => "fixed-point".to_owned(),
+            Stop::Bound { .. } => "bound".to_owned(),
+        },
         "is-a" => net.is_a(arg_term(args, 0)?, arg_term(args, 1)?).to_string(),
         "conforms" => net
             .conforms(arg_term(args, 0)?, arg_term(args, 1)?)
@@ -442,7 +484,7 @@ pub fn run_cases(cases: &[Case]) -> Report {
             .iter()
             .map(|e| {
                 let expected = e.expected.to_string();
-                let actual = answer_cached(&case.network, &e.query, &mut saturated)
+                let actual = answer_bounded(&case.network, &e.query, case.bounds, &mut saturated)
                     .unwrap_or_else(|err| format!("error: {err}"));
                 Check {
                     query: e.query.to_string(),

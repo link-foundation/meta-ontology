@@ -1,0 +1,39 @@
+case: afa-accepts-what-zfc-rejects
+  include: theories.zfc
+  include: theories.afa
+  include: rules.membership
+  given: quine
+    omega: afa.Set omega
+    (in omega omega)
+  expect: (value-in theories.zfc rules.membership quine (in omega omega)) both
+  expect: (value-in theories.afa rules.membership quine (in omega omega)) true
+  expect: (value-in theories.afa quine (quine-atom omega)) true
+  expect: (value-in theories.afa quine (zfc.regularity: axiom zfc.regularity)) false
+  expect: (value-in theories.zfc quine (zfc.regularity: axiom zfc.regularity)) true
+  expect: (value (zfc.regularity: axiom zfc.regularity)) both
+case: afa-strong-extensionality-is-bisimulation
+  include: rules.membership
+  given: atoms
+    q1: member q1
+    q2: member q2
+    a: member b
+    b: member a
+    stream: member one
+    stream: member stream
+  expect: (equivalent q1 q2) proven
+  expect: (equivalent q1 a) proven
+  expect: (equivalent q1 stream) refuted
+  expect: (equivalent q1 q2 named) refuted
+  expect: (same-shape atoms atoms) true
+case: afa-decorations-of-cyclic-graphs
+  include: theories.afa
+  given: graphs
+    g: graph g
+    g: edge (n n)
+    g: edge (n m)
+    h: graph h
+    h: edge (k k)
+  expect: (prove (in (decorate g n) (decorate g n))) proven
+  expect: (prove (in (decorate g m) (decorate g n))) proven
+  expect: (prove (quine-atom (decorate h k))) proven
+  expect: (prove (in (decorate g m) (decorate g m))) unknown

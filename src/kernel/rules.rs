@@ -58,6 +58,9 @@ pub struct Derivation {
     pub steps: Vec<Step>,
     /// Rounds performed.
     pub rounds: usize,
+    /// Conclusions dropped because they were deeper than the depth bound
+    /// (open-ended term growth such as `(succ (succ ...))` is cut here).
+    pub truncated: usize,
     /// Why the run stopped.
     pub stop: Stop,
 }
@@ -156,11 +159,13 @@ impl Network {
         let mut steps: Vec<Step> = Vec::new();
         let mut rounds = 0;
         let mut since = 0;
+        let mut truncated = 0;
         loop {
             if rounds >= bounds.max_rounds {
                 return Derivation {
                     network,
                     rounds,
+                    truncated,
                     stop: Stop::Bound {
                         facts: steps.len(),
                         rounds,
@@ -175,16 +180,18 @@ impl Network {
                 for subst in network.query_since(&rule.premises, since) {
                     for conclusion in &rule.conclusions {
                         let fact = apply_duplet(conclusion, &subst).normalized();
-                        if !fact.is_ground()
-                            || fact.depth() > bounds.max_depth
-                            || network.contains(&fact)
-                        {
+                        if !fact.is_ground() || network.contains(&fact) {
+                            continue;
+                        }
+                        if fact.depth() > bounds.max_depth {
+                            truncated += 1;
                             continue;
                         }
                         if steps.len() >= bounds.max_facts {
                             return Derivation {
                                 network,
                                 rounds,
+                                truncated,
                                 stop: Stop::Bound {
                                     facts: steps.len(),
                                     rounds,
@@ -212,6 +219,7 @@ impl Network {
                     network,
                     steps,
                     rounds,
+                    truncated,
                     stop: Stop::FixedPoint,
                 };
             }

@@ -1,0 +1,51 @@
+case: dtt-judgments-are-data
+  include: theories.dtt
+  given: terms
+    (check-type empty Nat)
+    (check-type empty (pi x Nat Nat))
+    (check empty (succ (succ zero)))
+    (check empty (lam x Nat x))
+    (check empty (lam x Nat (succ x)))
+    (check empty (app (lam x Nat x) zero))
+    (check empty (refl zero))
+    (check empty true)
+  expect: (prove (ctx empty)) proven
+  expect: (prove (is-type empty Nat)) proven
+  expect: (prove (has-type empty (succ (succ zero)) Nat)) proven
+  expect: (prove (has-type (extend empty x Nat) x Nat)) proven
+  expect: (prove (has-type empty (lam x Nat x) (pi x Nat Nat))) proven
+  expect: (prove (has-type empty (lam x Nat (succ x)) (pi x Nat Nat))) proven
+  expect: (prove (has-type empty (app (lam x Nat x) zero) Nat)) proven
+  expect: (prove (has-type empty zero (app (lam x Nat x) zero))) unknown
+  expect: (prove (has-type empty (refl zero) (id Nat zero zero))) proven
+  expect: (prove (is-type empty (pi x Nat Nat))) proven
+  expect: (prove (has-type empty Nat Type)) proven
+  expect: (prove (has-type empty Type Type)) unknown
+  expect: (prove (has-type empty zero Bool)) unknown
+  expect: (reason (has-type empty zero Bool)) not-derivable-within-axioms
+  expect: (stop) fixed-point
+case: dtt-dependent-families
+  include: theories.dtt
+  given: vectors
+    (ctx (extend empty n Nat))
+    (is-type (extend empty n Nat) (Vec n))
+    (has-type empty replicate (pi n Nat (Vec n)))
+    (has-type empty three Nat)
+    (has-type empty step (pi k Nat (pi p Nat Nat)))
+    (check-type empty (pi n Nat (Vec n)))
+    (check-type empty (sigma n Nat Bool))
+    (check empty (app replicate three))
+    (check empty (app replicate zero))
+    (check empty (pair three true))
+    (check empty (fst (pair three true)))
+    (check empty (snd (pair three true)))
+    (check empty (natrec zero step (succ zero)))
+  expect: (prove (is-type empty (pi n Nat (Vec n)))) proven
+  expect: (prove (has-type empty (app replicate three) (Vec three))) proven
+  expect: (prove (has-type empty (app replicate zero) (Vec zero))) proven
+  expect: (prove (has-type empty (app replicate three) (Vec zero))) unknown
+  expect: (prove (has-type empty (pair three true) (sigma n Nat Bool))) proven
+  expect: (prove (has-type empty (fst (pair three true)) Nat)) proven
+  expect: (prove (has-type empty (snd (pair three true)) Bool)) proven
+  expect: (prove (has-type empty (natrec zero step (succ zero)) Nat)) proven
+  expect: (stop) fixed-point

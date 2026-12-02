@@ -125,6 +125,12 @@ impl Derivation {
                 "stopped at bound after {facts} derived facts and {rounds} rounds"
             ));
         }
+        if self.truncated > 0 {
+            trace.push(format!(
+                "{} conclusions beyond the depth bound were cut",
+                self.truncated
+            ));
+        }
         Proof {
             verdict,
             reason: reason.to_owned(),
