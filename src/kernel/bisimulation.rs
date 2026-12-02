@@ -90,18 +90,40 @@ pub fn hex(hash: &Hash) -> String {
     out
 }
 
-/// Successor tuples of a term: the `(source target)` pairs of the duplets it
-/// names, the two ends of a structural pair, or the id and ends of a
-/// mentioned link.
-fn successors(net: &Network, term: &Term) -> Vec<Vec<Term>> {
-    match term {
+/// One move out of a term: what kind of move it is and where it leads.
+type Move = (&'static [u8], Vec<Term>);
+/// The signature of a term in one round: its moves with the class of each
+/// term they reach.
+type Sig = [(&'static [u8], Vec<Hash>)];
+
+/// Moves out of a term. A name leads to the `(source target)` of each of its
+/// definitions, a structural pair to its two ends, a mentioned link to its
+/// id and ends. Any term also leads to each property it is described by:
+/// `(x (p o))` is a move from `x` to `(p o)`, so two links are equivalent
+/// only when their descriptions are.
+fn successors(net: &Network, term: &Term) -> Vec<Move> {
+    let mut out: Vec<Move> = match term {
         Term::Name(_) => net
             .with_id(term)
-            .map(|f| vec![f.duplet.source.clone(), f.duplet.target.clone()])
+            .map(|f| -> Move {
+                (
+                    b"pair",
+                    vec![f.duplet.source.clone(), f.duplet.target.clone()],
+                )
+            })
             .collect(),
-        Term::Pair(a, b) => vec![vec![(**a).clone(), (**b).clone()]],
-        Term::Link(d) => vec![vec![d.id.clone(), d.source.clone(), d.target.clone()]],
+        Term::Pair(a, b) => vec![(b"pair", vec![(**a).clone(), (**b).clone()])],
+        Term::Link(d) => vec![(
+            b"link",
+            vec![d.id.clone(), d.source.clone(), d.target.clone()],
+        )],
+    };
+    for f in net.with_source(term) {
+        if f.duplet.is_anonymous() {
+            out.push((b"described", vec![f.duplet.target.clone()]));
+        }
     }
+    out
 }
 
 impl Partition {
@@ -109,7 +131,7 @@ impl Partition {
     #[must_use]
     pub fn refine(net: &Network, mode: Mode) -> Self {
         let terms: Vec<Term> = net.terms().into_iter().collect();
-        let succ: BTreeMap<&Term, Vec<Vec<Term>>> =
+        let succ: BTreeMap<&Term, Vec<Move>> =
             terms.iter().map(|t| (t, successors(net, t))).collect();
         let mut colours: BTreeMap<Term, Hash> = terms
             .iter()
@@ -128,9 +150,8 @@ impl Partition {
                 .iter()
                 .map(|t| {
                     let mut signatures: BTreeSet<Hash> = BTreeSet::new();
-                    for tuple in &succ[t] {
-                        let mut parts: Vec<&[u8]> =
-                            vec![if tuple.len() == 3 { b"link" } else { b"pair" }];
+                    for (kind, tuple) in &succ[t] {
+                        let mut parts: Vec<&[u8]> = vec![kind];
                         let cols: Vec<&Hash> = tuple
                             .iter()
                             .map(|x| colours.get(x).unwrap_or(&[0u8; 32]))
@@ -206,22 +227,23 @@ impl Partition {
         hash_bytes(&parts)
     }
 
-    /// Canonical quotient as Links Notation: one duplet per distinct
-    /// successor tuple of each class, classes named by colour prefix.
+    /// Canonical quotient as Links Notation: one link per distinct move of
+    /// each class, classes named by colour prefix. A definition is written
+    /// `class: source target`, a description `class property`.
     #[must_use]
     pub fn canonical_lino(&self, net: &Network) -> String {
         let short = |h: &Hash| format!("h.{}", &hex(h)[..16]);
         let mut lines: BTreeSet<String> = BTreeSet::new();
         for (t, c) in &self.colours {
-            for tuple in successors(net, t) {
+            for (_, tuple) in successors(net, t) {
                 let cols: Vec<String> = tuple
                     .iter()
                     .map(|x| short(self.colours.get(x).unwrap_or(&[0u8; 32])))
                     .collect();
-                let line = if cols.len() == 3 {
-                    format!("{}: {} {} {}", short(c), cols[0], cols[1], cols[2])
-                } else {
-                    format!("{}: {} {}", short(c), cols[0], cols[1])
+                let line = match cols.as_slice() {
+                    [property] => format!("{} {property}", short(c)),
+                    [source, target] => format!("{}: {source} {target}", short(c)),
+                    _ => format!("{}: {}", short(c), cols.join(" ")),
                 };
                 lines.insert(line);
             }
@@ -265,24 +287,25 @@ impl Partition {
                     break;
                 }
                 let prev = &self.history[round - 1];
-                let sig = |t: &Term| -> Vec<Vec<Hash>> {
+                let sig = |t: &Term| -> Vec<(&'static [u8], Vec<Hash>)> {
                     successors(net, t)
                         .into_iter()
-                        .map(|tuple| {
-                            tuple
+                        .map(|(kind, tuple)| {
+                            let cols = tuple
                                 .iter()
                                 .map(|x| *prev.get(x).unwrap_or(&[0u8; 32]))
-                                .collect()
+                                .collect();
+                            (kind, cols)
                         })
                         .collect()
                 };
                 let (sa, sb) = (sig(a), sig(b));
-                let witness = |x: &Term, own: &[Vec<Hash>], other: &[Vec<Hash>]| {
+                let witness = |x: &Term, own: &Sig, other: &Sig| {
                     successors(net, x)
                         .into_iter()
                         .zip(own.iter())
                         .find(|(_, s)| !other.contains(s))
-                        .map(|(tuple, _)| {
+                        .map(|((_, tuple), _)| {
                             let shown: Vec<String> =
                                 tuple.iter().map(ToString::to_string).collect();
                             format!(

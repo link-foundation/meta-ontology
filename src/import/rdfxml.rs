@@ -448,16 +448,16 @@ mod tests {
 "##
             ),
             [
-                "ex.Cat: rdf.type owl.Class",
-                "ex.Cat: ex.legs (xsd.string 4)",
-                "ex.Cat: rdfs.subClassOf ex.Animal",
-                "ex.Cat: rdfs.label (@en cat)",
-                "ex.Cat: rdfs.comment (xsd.string 'A small animal')",
-                "ex.Cat: ex.lives (xsd.integer 9)",
-                "ex.Cat: ex.note (xsd.string ~1{})",
-                "'http://example.org/doc#local': rdf.type ex.Cat",
-                "'http://example.org/doc#local': ex.knows 'http://example.org/doc#other'",
-                "'http://example.org/doc#local': ex.sees 'http://example.org/relative'",
+                "(ex.Cat (rdf.type owl.Class))",
+                "(ex.Cat (ex.legs (xsd.string 4)))",
+                "(ex.Cat (rdfs.subClassOf ex.Animal))",
+                "(ex.Cat (rdfs.label (@en cat)))",
+                "(ex.Cat (rdfs.comment (xsd.string 'A small animal')))",
+                "(ex.Cat (ex.lives (xsd.integer 9)))",
+                "(ex.Cat (ex.note (xsd.string ~1{})))",
+                "('http://example.org/doc#local' (rdf.type ex.Cat))",
+                "('http://example.org/doc#local' (ex.knows 'http://example.org/doc#other'))",
+                "('http://example.org/doc#local' (ex.sees 'http://example.org/relative'))",
             ]
         );
     }
@@ -486,22 +486,22 @@ mod tests {
 "#
             ),
             [
-                "ex.Pet: rdf.type owl.Class",
-                "_.doc.g.1: rdf.type owl.Restriction",
-                "_.doc.g.1: owl.onProperty ex.owner",
-                "ex.Pet: rdfs.subClassOf _.doc.g.1",
-                "ex.Cat: rdf.type owl.Class",
-                "_.doc.g.2: rdf.first ex.Cat",
-                "_.doc.g.2: rdf.rest _.doc.g.3",
-                "_.doc.g.3: rdf.first _.doc.b.d",
-                "_.doc.g.3: rdf.rest rdf.nil",
-                "ex.Pet: owl.unionOf _.doc.g.2",
-                "_.doc.g.4: ex.city (xsd.string Paris)",
-                "ex.Pet: ex.address _.doc.g.4",
-                "ex.Pet: ex.markup (rdf.XMLLiteral 'a <b>bold</b> word')",
-                "_.doc.g.5: ex.by (xsd.string hand)",
-                "ex.Pet: ex.made _.doc.g.5",
-                "ex.Pet: ex.same _.doc.b.d",
+                "(ex.Pet (rdf.type owl.Class))",
+                "(_.doc.g.1 (rdf.type owl.Restriction))",
+                "(_.doc.g.1 (owl.onProperty ex.owner))",
+                "(ex.Pet (rdfs.subClassOf _.doc.g.1))",
+                "(ex.Cat (rdf.type owl.Class))",
+                "(_.doc.g.2 (rdf.first ex.Cat))",
+                "(_.doc.g.2 (rdf.rest _.doc.g.3))",
+                "(_.doc.g.3 (rdf.first _.doc.b.d))",
+                "(_.doc.g.3 (rdf.rest rdf.nil))",
+                "(ex.Pet (owl.unionOf _.doc.g.2))",
+                "(_.doc.g.4 (ex.city (xsd.string Paris)))",
+                "(ex.Pet (ex.address _.doc.g.4))",
+                "(ex.Pet (ex.markup (rdf.XMLLiteral 'a <b>bold</b> word')))",
+                "(_.doc.g.5 (ex.by (xsd.string hand)))",
+                "(ex.Pet (ex.made _.doc.g.5))",
+                "(ex.Pet (ex.same _.doc.b.d))",
             ]
         );
     }
@@ -518,14 +518,14 @@ mod tests {
 "#
             ),
             [
-                "ex.seq: rdf.type rdf.Seq",
-                "ex.seq: rdf._1 (@fr un)",
-                "ex.seq: rdf._2 (xsd.string deux)",
-                "ex.seq: rdf._3 ex.trois",
-                "'http://example.org/doc#third': rdf.type rdf.Statement",
-                "'http://example.org/doc#third': rdf.subject ex.seq",
-                "'http://example.org/doc#third': rdf.predicate rdf._3",
-                "'http://example.org/doc#third': rdf.object ex.trois",
+                "(ex.seq (rdf.type rdf.Seq))",
+                "(ex.seq (rdf._1 (@fr un)))",
+                "(ex.seq (rdf._2 (xsd.string deux)))",
+                "(ex.seq (rdf._3 ex.trois))",
+                "('http://example.org/doc#third' (rdf.type rdf.Statement))",
+                "('http://example.org/doc#third' (rdf.subject ex.seq))",
+                "('http://example.org/doc#third' (rdf.predicate rdf._3))",
+                "('http://example.org/doc#third' (rdf.object ex.trois))",
             ]
         );
     }
@@ -544,9 +544,9 @@ mod tests {
         assert_eq!(
             written,
             [
-                "'http://example.org/my/': rdf.type owl.Ontology",
-                "'http://example.org/my/': owl.imports 'http://www.w3.org/2002/07/owl#'",
-                "'http://example.org/my/': my.title (xsd.string Mine)",
+                "('http://example.org/my/' (rdf.type owl.Ontology))",
+                "('http://example.org/my/' (owl.imports 'http://www.w3.org/2002/07/owl#'))",
+                "('http://example.org/my/' (my.title (xsd.string Mine)))",
                 "my: namespace 'http://example.org/my/'",
                 "owl: namespace 'http://www.w3.org/2002/07/owl#'",
                 "rdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'",

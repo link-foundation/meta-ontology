@@ -65,6 +65,10 @@ name = "dictionary_dump"
 path = "experiments/dictionary_dump.rs"
 
 [[example]]
+name = "lino_definition_and_description"
+path = "experiments/lino_definition_and_description.rs"
+
+[[example]]
 name = "lino_and_spellings"
 path = "experiments/lino_and_spellings.rs"
 

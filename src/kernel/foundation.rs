@@ -7,13 +7,17 @@
 //! and a foundation is ordinary `.lino` data:
 //!
 //! ```lino
-//! closed-world:
-//!   and
-//!     foundation closed-world
-//!     extends core
-//!     evidence-none false
-//!     verdict-none refuted
+//! closed-world: foundation closed-world
+//!   extends core
+//!   evidence-none false
+//!   verdict-none refuted
 //! ```
+//!
+//! The first line defines the link: `closed-world` is a foundation. The
+//! indented lines describe it: each is a binding `role word`, stored as the
+//! anonymous link `(closed-world (role word))`. A binding written as a
+//! second definition of the name (`closed-world: evidence-none false`) is
+//! an explicit error.
 //!
 //! The default foundation is [`DEFAULT`] (`core`): it is always active until
 //! another one is selected, and it is itself redefinable (a network that
@@ -278,19 +282,53 @@ impl Foundation {
         names
     }
 
-    /// The `(source target)` bindings declared for `name`, in registry order.
-    fn declarations(registries: &[&Network], name: &str) -> Vec<(Term, Term)> {
+    /// What the registries say of the foundation `name`: whether it is
+    /// defined (`name: foundation name`), and the `(role word)` bindings
+    /// that describe it, in registry order.
+    fn declarations(
+        registries: &[&Network],
+        name: &str,
+    ) -> Result<(bool, Vec<(Term, Term)>), KernelError> {
         let id = Term::name(name);
+        let marker = Term::name(MARKER);
+        let declared = registries.iter().any(|r| {
+            r.with_id(&id)
+                .any(|f| f.duplet.source == marker && f.duplet.target == id)
+        });
         let mut out: Vec<(Term, Term)> = Vec::new();
+        if !declared {
+            return Ok((false, out));
+        }
         for registry in registries {
-            for f in registry.with_id(&id) {
-                let pair = (f.duplet.source.clone(), f.duplet.target.clone());
+            if let Some(f) = registry
+                .with_id(&id)
+                .find(|f| f.duplet.source != marker || f.duplet.target != id)
+            {
+                return Err(KernelError::Invalid(format!(
+                    "foundation `{name}` is defined a second time as `{}`; a foundation is defined \
+                     once, `{name}: {MARKER} {name}`, and a binding describes it: write \
+                     `{} {}` on an indented line under it",
+                    f.duplet, f.duplet.source, f.duplet.target
+                )));
+            }
+            for f in registry.with_source(&id) {
+                if !f.duplet.is_anonymous() {
+                    continue;
+                }
+                let Term::Pair(role, word) = &f.duplet.target else {
+                    return Err(KernelError::Invalid(format!(
+                        "foundation `{name}` is described by `{}`, which is not a binding \
+                         `role word`",
+                        f.duplet.target
+                    )));
+                };
+                let pair = ((**role).clone(), (**word).clone());
                 if !out.contains(&pair) {
                     out.push(pair);
                 }
             }
         }
-        out
+        Ok((true, out))
     }
 
     /// Resolve `name` against the declarations in `registry`.
@@ -330,10 +368,8 @@ impl Foundation {
         if stack.iter().any(|n| n == name) {
             return Ok(());
         }
-        let id = Term::name(name);
-        let marker = Term::name(MARKER);
-        let facts = Self::declarations(registry, name);
-        if !facts.iter().any(|(s, t)| *s == marker && *t == id) {
+        let (declared, facts) = Self::declarations(registry, name)?;
+        if !declared {
             if name == DEFAULT {
                 if !self.lineage.iter().any(|n| n == DEFAULT) {
                     self.lineage.push(DEFAULT.to_owned());
@@ -365,7 +401,7 @@ impl Foundation {
                     "foundation `{name}` binds `{source}`, which is not a role name"
                 )));
             };
-            if role == EXTENDS || (role == MARKER && target == id) {
+            if role == EXTENDS {
                 continue;
             }
             let Some(binding) = self.bindings.iter_mut().find(|b| b.role == role) else {
@@ -583,11 +619,9 @@ impl Foundation {
     #[must_use]
     pub fn to_lino(&self) -> String {
         let mut out = String::new();
-        let _ = writeln!(out, "{}:", self.name);
-        let _ = writeln!(out, "  {}", role_seed(role::CONJUNCTION));
-        let _ = writeln!(out, "    {MARKER} {}", self.name);
+        let _ = writeln!(out, "{0}: {MARKER} {0}", self.name);
         for binding in &self.bindings {
-            let _ = writeln!(out, "    {} {}", binding.role, binding.value);
+            let _ = writeln!(out, "  {} {}", binding.role, binding.value);
         }
         out
     }
@@ -619,11 +653,6 @@ impl Foundation {
         }
         out
     }
-}
-
-/// Seed word of a role (the word the host itself reads declarations with).
-fn role_seed(role: &str) -> &'static str {
-    ROLES.iter().find(|r| r.0 == role).map_or("", |r| r.2)
 }
 
 #[cfg(test)]
@@ -671,7 +700,7 @@ mod tests {
     fn foundations_extend_and_override() {
         let net = Network::from_lino(
             "f",
-            "closed-world:\n  and\n    foundation closed-world\n    extends core\n    evidence-none false\n    verdict-none refuted\nstrict:\n  and\n    foundation strict\n    extends closed-world\n    max-rounds 8\n",
+            "closed-world: foundation closed-world\n  extends core\n  evidence-none false\n  verdict-none refuted\nstrict: foundation strict\n  extends closed-world\n  max-rounds 8\n",
         )
         .unwrap();
         let strict = Foundation::resolve("strict", &net).unwrap();
@@ -705,8 +734,7 @@ mod tests {
 
     #[test]
     fn the_default_itself_is_redefinable() {
-        let net = Network::from_lino("f", "core:\n  and\n    foundation core\n    max-depth 4\n")
-            .unwrap();
+        let net = Network::from_lino("f", "core: foundation core\n  max-depth 4\n").unwrap();
         let core = Foundation::resolve("core", &net).unwrap();
         assert_eq!(core.bounds(), [10_000, 64, 4]);
         assert_eq!(core.lineage(), ["core"]);
@@ -716,7 +744,7 @@ mod tests {
     fn cyclic_inheritance_terminates() {
         let net = Network::from_lino(
             "f",
-            "a:\n  and\n    foundation a\n    extends b\n    negation no\nb:\n  and\n    foundation b\n    extends a\n    rule law\n",
+            "a: foundation a\n  extends b\n  negation no\nb: foundation b\n  extends a\n  rule law\n",
         )
         .unwrap();
         let a = Foundation::resolve("a", &net).unwrap();
@@ -729,7 +757,7 @@ mod tests {
     fn broken_declarations_are_explicit_errors() {
         let net = Network::from_lino(
             "f",
-            "typo:\n  and\n    foundation typo\n    negatoin no\nbad-bound:\n  and\n    foundation bad-bound\n    max-facts many\nbad-verdict:\n  and\n    foundation bad-verdict\n    verdict-for maybe\nsame:\n  and\n    foundation same\n    disjunction and\norphan:\n  and\n    foundation orphan\n    extends nowhere\n",
+            "typo: foundation typo\n  negatoin no\nbad-bound: foundation bad-bound\n  max-facts many\nbad-verdict: foundation bad-verdict\n  verdict-for maybe\nsame: foundation same\n  disjunction and\norphan: foundation orphan\n  extends nowhere\n",
         )
         .unwrap();
         let err = |name: &str| Foundation::resolve(name, &net).unwrap_err().to_string();
@@ -740,6 +768,13 @@ mod tests {
         assert!(err("bad-verdict").contains("verdicts are proven, refuted and unknown"));
         assert!(err("same").contains("same word `and`"));
         assert!(err("orphan").contains("foundation `nowhere` is not declared"));
+        let twice = Network::from_lino("f", "old: foundation old\nold: negation no\n").unwrap();
+        let message = Foundation::resolve("old", &twice).unwrap_err().to_string();
+        assert!(message.contains("defined a second time as `old: negation no`"));
+        assert!(message.contains("write `negation no` on an indented line under it"));
+        let word = Network::from_lino("f", "odd: foundation odd\n  strange\n").unwrap();
+        let message = Foundation::resolve("odd", &word).unwrap_err().to_string();
+        assert!(message.contains("described by `strange`, which is not a binding"));
     }
 
     #[test]

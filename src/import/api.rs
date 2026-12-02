@@ -142,6 +142,9 @@ fn options_of(
         Some(_) => return Err("`languages` must be an array of strings".to_owned()),
     }
     options.rules = flag_of(object, "rules")?.unwrap_or(false);
+    if options.rules {
+        options.foundation = Some(kernel::api::reader(req).map_err(|e| e.to_string())?);
+    }
     options.declared_prefixes = match flag_of(object, "declared_prefixes")? {
         Some(flag) => flag,
         None => flag_of(req, "declared_prefixes")?.unwrap_or(false),
@@ -410,23 +413,37 @@ mod tests {
 
     #[test]
     fn an_import_is_written_with_the_words_of_the_selected_foundation() {
-        let foundations = "de:\n  and\n    foundation de\n    conjunction und\n";
-        let imported = run(&json!({
-            "command": "import", "format": "turtle", "text": TURTLE,
-            "foundation": "de", "foundations": foundations,
-        }));
+        let foundations = "de: foundation de\n  conjunction und\n  rule regel\n";
+        let kif = "(subclass Human Animal)\n(instance Socrates Human)\n\
+                   (=> (and (subclass ?C ?D) (instance ?X ?C)) (instance ?X ?D))\n";
+        let document = json!({
+            "name": "sumo", "format": "kif", "namespace": "sumo", "rules": true, "text": kif,
+        });
+        let mut request = document.clone();
+        request["command"] = json!("import");
+        request["foundation"] = json!("de");
+        request["foundations"] = json!(foundations);
+        let imported = run(&request);
         let lino = imported["lino"].as_str().unwrap();
-        assert!(lino.contains("\n  und\n"), "{lino}");
-        let merged = run(&json!({
-            "command": "merge", "foundation": "de", "foundations": foundations,
-            "inputs": [{ "name": "zoo", "format": "turtle", "text": TURTLE }],
-        }));
-        assert_eq!(merged["ok"], true, "{merged}");
-        assert_eq!(merged["imports"][0]["links"], imported["links"]);
+        // The rule is one link, written with the foundation's words for
+        // `rule` and for the conjunction of its premises.
         assert!(
-            merged["lino"].as_str().unwrap().contains("\n  und\n"),
-            "{merged}"
+            lino.contains(
+                ": regel (und ($C (sumo.subclass $D)) ($X (sumo.instance $C))) ($X (sumo.instance $D))\n"
+            ),
+            "{lino}"
         );
+        // Under that foundation the kernel derives with it; under the core,
+        // whose word for a rule is `rule`, the same text holds no rule.
+        let goal = "(sumo.Socrates (sumo.instance sumo.Animal))";
+        let proven = run(&json!({
+            "command": "prove", "goal": goal, "foundation": "de", "foundations": foundations,
+            "network": [document],
+        }));
+        assert_eq!(proven["verdict"], "proven", "{proven}");
+        assert_eq!(proven["imports"][0]["links"], imported["links"]);
+        let core = run(&json!({ "command": "prove", "goal": goal, "network": lino }));
+        assert_eq!(core["verdict"], "unknown", "{core}");
     }
 
     #[test]
@@ -439,7 +456,7 @@ mod tests {
         assert_eq!(response["ok"], true, "{response}");
         let lino = response["lino"].as_str().unwrap();
         assert!(
-            lino.contains("sumo.Human: sumo.subclass sumo.Hominid"),
+            lino.starts_with("sumo.Human\n  sumo.subclass sumo.Hominid\n"),
             "{lino}"
         );
         assert!(lino.contains("sumo.rule."), "{lino}");
@@ -449,7 +466,7 @@ mod tests {
             "prefixes": { "zoo": "http://example.org/" }, "base": "http://example.org/",
             "text": "<Cat> a <Animal> .",
         }));
-        assert_eq!(response["lino"], "zoo.Cat: rdf.type zoo.Animal\nrdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'\nzoo: namespace 'http://example.org/'\n");
+        assert_eq!(response["lino"], "zoo.Cat\n  rdf.type zoo.Animal\nrdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'\nzoo: namespace 'http://example.org/'\n");
 
         for (field, value, error) in [
             ("namespace", json!(1), "`namespace` must be a string"),
@@ -572,8 +589,8 @@ mod tests {
     #[test]
     fn every_kernel_command_reads_foreign_documents() {
         // SUMO's `subclass` is aligned with `rdfs.subClassOf` by a rule.
-        let rule = "transitive:\n  and\n    rule transitive\n    (($x: rdfs.subClassOf $y) ($y: rdfs.subClassOf $z)) ($x: rdfs.subClassOf $z)\n\
-            aligned:\n  and\n    rule aligned\n    ($x: ex.subclass $y) ($x: rdfs.subClassOf $y)\n";
+        let rule = "transitive: rule (and ($x (rdfs.subClassOf $y)) ($y (rdfs.subClassOf $z))) ($x (rdfs.subClassOf $z))\n\
+            aligned: rule ($x (ex.subclass $y)) ($x (rdfs.subClassOf $y))\n";
         let network = json!([
             { "name": "zoo", "format": "turtle", "text": TURTLE },
             { "name": "sumo", "file": "zoo.kif", "namespace": "ex",
@@ -584,7 +601,7 @@ mod tests {
         let ex = json!({ "ex": "http://example.org/" });
         let proved = run(&json!({
             "command": "prove", "network": network, "prefixes": ex,
-            "goal": "ex.Cat: rdfs.subClassOf ex.Being",
+            "goal": "(ex.Cat (rdfs.subClassOf ex.Being))",
         }));
         assert_eq!(proved["verdict"], "proven", "{proved}");
         assert_eq!(proved["imports"].as_array().unwrap().len(), 2);
@@ -665,9 +682,17 @@ mod tests {
             ],
         }));
         let lino = merged["lino"].as_str().unwrap();
-        let (links, provenance) = lino.split_once("provenance:").unwrap();
-        assert_eq!(links.matches("rdfs.subClassOf").count(), 1, "{lino}");
-        assert_eq!(provenance.matches("rdfs.subClassOf").count(), 3, "{lino}");
+        assert_eq!(lino.matches("rdfs.subClassOf").count(), 1, "{lino}");
+        // One fact, and under it every document that states it.
+        assert!(
+            lino.contains(concat!(
+                "  rdfs.subClassOf 'http://example.org/Animal'\n",
+                "    provenance zoo\n",
+                "    provenance other\n",
+                "    provenance plain\n",
+            )),
+            "{lino}"
+        );
 
         // Adopting what each document declares is asking for two namings.
         // Here they agree on the namespace of every prefix they share...
@@ -721,8 +746,8 @@ mod tests {
                 { "name": "more", "file": "more.nq", "text": quads },
                 { "name": "sumo", "format": "kif", "namespace": "ex", "text": kif },
                 { "name": "empty", "format": "ntriples", "text": "" },
-                { "name": "own", "format": "lino", "text": "ex.Felis: rdfs.subClassOf ex.Animal" },
-                { "name": "plain", "text": "ex.Tiger: rdfs.subClassOf ex.Felis" },
+                { "name": "own", "format": "lino", "text": "ex.Felis\n  rdfs.subClassOf ex.Animal" },
+                { "name": "plain", "text": "ex.Tiger\n  rdfs.subClassOf ex.Felis" },
             ],
         }));
         assert_eq!(merged["ok"], true, "{merged}");
@@ -735,32 +760,33 @@ mod tests {
         assert_eq!(imports[1]["format"], "nquads");
         assert_eq!(imports[3]["links"], 0);
         let lino = merged["lino"].as_str().unwrap();
-        // The statement both RDF documents make is one link of the merge.
-        let (links, provenance) = lino.split_once("provenance:").unwrap();
-        assert_eq!(
-            links.matches("rdfs.subClassOf ex.Animal").count(),
-            2,
+        // The statement both RDF documents make is one link of the merge,
+        // and what says so is indented under it.
+        assert!(
+            lino.contains(concat!(
+                "ex.Cat\n",
+                "  rdfs.subClassOf ex.Animal\n",
+                "    provenance zoo\n",
+                "    provenance more\n",
+            )),
             "{lino}"
         );
-        // ... that both documents are remembered to have made.
+        // A named graph is the context of what it holds.
         assert!(
-            provenance.contains("(ex.Cat: rdfs.subClassOf ex.Animal) zoo"),
+            lino.contains("  rdfs.seeAlso ex.Felis\n    provenance ex.graph\n"),
             "{lino}"
         );
         assert!(
-            provenance.contains("(ex.Cat: rdfs.subClassOf ex.Animal) more"),
+            lino.contains("  ex.subclass ex.Animal\n    provenance sumo\n"),
             "{lino}"
         );
-        // A named graph is a context of its own.
+        // Links Notation inputs describe their names the same way.
         assert!(
-            provenance.contains("(ex.Cat: rdfs.seeAlso ex.Felis) ex.graph"),
+            lino.contains("ex.Felis\n  rdfs.subClassOf ex.Animal\n    provenance own\n"),
             "{lino}"
         );
-        let lino = links;
-        assert!(lino.contains("ex.subclass ex.Animal"), "{lino}");
-        assert!(lino.contains("rdfs.seeAlso ex.Felis"), "{lino}");
         assert!(
-            lino.contains("ex.Tiger: rdfs.subClassOf ex.Felis"),
+            lino.contains("ex.Tiger\n  rdfs.subClassOf ex.Felis\n    provenance plain\n"),
             "{lino}"
         );
         assert_eq!(merged["conflicts"], json!([]));

@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::network::{Fact, Network};
+use super::network::{property_of, Fact, Network};
 use super::term::{Duplet, Term};
 
 /// Variable bindings produced by matching.
@@ -66,6 +66,8 @@ pub fn apply_duplet(d: &Duplet, subst: &Substitution) -> Duplet {
 
 impl Network {
     /// Candidate facts for a pattern, using whichever position is ground.
+    /// A description pattern with an unknown subject, `($s (p $o))`, is
+    /// found by the first word of its property.
     fn candidates<'a>(&'a self, pattern: &'a Duplet) -> Box<dyn Iterator<Item = &'a Fact> + 'a> {
         if pattern.id.is_ground() {
             Box::new(self.with_id(&pattern.id))
@@ -75,6 +77,8 @@ impl Network {
             Box::new(self.with_source(&pattern.source))
         } else if pattern.target.is_ground() {
             Box::new(self.with_target(&pattern.target))
+        } else if let Some(property) = property_of(pattern).filter(|p| p.is_ground()) {
+            Box::new(self.with_property(property))
         } else {
             Box::new(self.facts().iter())
         }
@@ -161,10 +165,17 @@ impl Network {
             .collect()
     }
 
-    /// Direct types of a term: every `t` with an asserted `(x: t x)`, or an
-    /// anonymous `(t x)` for structural terms that cannot be ids.
-    /// `child: parent-a child` and `child: parent-b child` give two types
-    /// (native multiple inheritance).
+    /// Direct types of a term: the `t` of its definition `(x: t x)`, and
+    /// the `u` of every description `(x (u x))`, which is how an additional
+    /// parent is written under the link:
+    ///
+    /// ```lino
+    /// child: parent-a child
+    ///   parent-b child
+    /// ```
+    ///
+    /// Both lines have the shape `type child`; the first defines `child`,
+    /// the second describes it (native multiple inheritance).
     #[must_use]
     pub fn types_of(&self, x: &Term) -> Vec<Term> {
         let mut out: Vec<Term> = Vec::new();
@@ -173,23 +184,29 @@ impl Network {
                 out.push(f.duplet.source.clone());
             }
         }
-        for f in self.with_target(x) {
-            if f.duplet.is_anonymous() && !out.contains(&f.duplet.source) {
-                out.push(f.duplet.source.clone());
+        for f in self.with_source(x) {
+            if let Some(t) = parent_in(&f.duplet) {
+                if !out.contains(t) {
+                    out.push(t.clone());
+                }
             }
         }
         out
     }
 
-    /// Direct instances or subtypes of `t`: every `x` with `(x: t x)`.
+    /// Direct instances or subtypes of `t`: every `x` defined `(x: t x)` or
+    /// described `(x (t x))`.
     #[must_use]
     pub fn instances_of(&self, t: &Term) -> Vec<Term> {
         let mut out: Vec<Term> = Vec::new();
         for f in self.with_source(t) {
-            if (f.duplet.id == f.duplet.target || f.duplet.is_anonymous())
-                && !out.contains(&f.duplet.target)
-            {
+            if f.duplet.id == f.duplet.target && !out.contains(&f.duplet.target) {
                 out.push(f.duplet.target.clone());
+            }
+        }
+        for f in self.with_property(t.head()) {
+            if parent_in(&f.duplet) == Some(t) && !out.contains(&f.duplet.source) {
+                out.push(f.duplet.source.clone());
             }
         }
         out
@@ -220,32 +237,30 @@ impl Network {
         self.supertypes(x).contains(t)
     }
 
-    /// Associative (pattern) typing: `x` conforms to a pattern type `t` when
-    /// `t` is declared `t: pattern t` and some shape fact `(t: shape shape)`
-    /// matches a duplet named `x`, or `x` itself when it is a mentioned link
-    /// or an anonymous pair. Shapes may be mentioned links `($x: $y $x)` or
-    /// anonymous pairs `(and $p $q)`. Declared types fall back to
+    /// Associative (pattern) typing: `x` conforms to a pattern type `t`
+    /// when `t` is defined `t: pattern shape` and the shape matches a
+    /// duplet named `x`, or `x` itself when it is a mentioned link or an
+    /// anonymous pair. A shape is a mentioned link `($x: $y $x)` or an
+    /// anonymous pair `(and $p $q)`. Declared types fall back to
     /// [`Self::is_a`].
     #[must_use]
     pub fn conforms(&self, x: &Term, t: &Term) -> bool {
         if self.is_a(x, t) {
             return true;
         }
-        if !self.is_a(t, &self.foundation().term(super::foundation::role::PATTERN)) {
-            return false;
-        }
+        let pattern = self.foundation().term(super::foundation::role::PATTERN);
         let subjects: Vec<Duplet> = match x {
             Term::Link(d) => vec![(**d).clone()],
             Term::Pair(..) => vec![x.to_duplet()],
             Term::Name(_) => self.with_id(x).map(|f| f.duplet.clone()).collect(),
         };
         for shape in self.with_id(t) {
-            if shape.duplet.source != shape.duplet.target {
+            if shape.duplet.source != pattern {
                 continue;
             }
-            let p = match &shape.duplet.source {
+            let p = match &shape.duplet.target {
                 Term::Link(p) => (**p).clone(),
-                Term::Pair(..) => shape.duplet.source.to_duplet(),
+                Term::Pair(..) => shape.duplet.target.to_duplet(),
                 Term::Name(_) => continue,
             };
             if subjects
@@ -256,6 +271,19 @@ impl Network {
             }
         }
         false
+    }
+}
+
+/// The additional parent a description states: `u` in `(x (u x))`.
+///
+/// The parent is a name. A property of several words that happens to end
+/// with the name of its subject, `(x (label a x))`, is the same pair as
+/// `(x ((label a) x))`, because lists nest to the left; it is a property,
+/// not a parent.
+fn parent_in(d: &Duplet) -> Option<&Term> {
+    match &d.target {
+        Term::Pair(u, x) if d.is_anonymous() && **x == d.source && u.as_name().is_some() => Some(u),
+        _ => None,
     }
 }
 
@@ -323,11 +351,19 @@ mod tests {
 
     #[test]
     fn multiple_inheritance_and_cyclic_closure() {
+        // The main parent is the definition; a further parent describes
+        // the link. The issue's two-definition form reads the same way.
         let n = net(
-            "type: type type\nconcept: type concept\nchild:\n  and\n    parent-a child\n    parent-b child\nparent-a: concept parent-a\nparent-b: concept parent-b\n",
+            "type: type type\nconcept: type concept\nchild: parent-a child\n  parent-b child\n  label a child\nparent-a: concept parent-a\nparent-b: concept parent-b\n",
         );
         let child = Term::name("child");
         assert_eq!(n.types_of(&child).len(), 2);
+        let twice = net("child:\n  and\n    parent-a child\n    parent-b child\n");
+        assert_eq!(twice.types_of(&child), n.types_of(&child));
+        assert_eq!(
+            n.instances_of(&Term::name("parent-b")),
+            twice.instances_of(&Term::name("parent-b"))
+        );
         let sup = n.supertypes(&child);
         assert!(sup.contains(&Term::name("type")));
         assert!(n.is_a(&child, &Term::name("concept")));
@@ -337,7 +373,7 @@ mod tests {
 
     #[test]
     fn pattern_types_match_by_shape() {
-        let n = net("self-loop:\n  and\n    pattern self-loop\n    ($x: $y $x)\nq: t q\nz: a b\n");
+        let n = net("self-loop: pattern ($x: $y $x)\nq: t q\nz: a b\n");
         assert!(n.conforms(&Term::name("q"), &Term::name("self-loop")));
         assert!(!n.conforms(&Term::name("z"), &Term::name("self-loop")));
     }

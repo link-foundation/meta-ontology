@@ -1,23 +1,24 @@
 //! SUO-KIF, the language SUMO and its domain ontologies are written in.
 //!
 //! A KIF file is a sequence of sentences, each a parenthesised list. A
-//! sentence that states a relation of a named thing is read with that
-//! thing as the name of the link, so that everything a file says about
-//! `Human` ends up in the one definition of `Human`:
+//! sentence that states a relation of a named thing *describes* that
+//! thing: it is read as the anonymous link from the thing to the relation
+//! and its other arguments, so that everything a file says about `Human`
+//! is written under the one name `Human`, and nothing a file says is
+//! taken for the definition of `Human`:
 //!
-//! | sentence | link |
-//! |---|---|
-//! | `(subclass Human Hominid)` | `sumo.Human: sumo.subclass sumo.Hominid` |
-//! | `(domain parent 1 Organism)` | `sumo.parent: (sumo.domain (xsd.integer 1)) sumo.Organism` |
-//! | `(instance (YearFn 2000) Year)` | `(sumo.instance (sumo.YearFn (xsd.integer 2000)) sumo.Year)` |
-//! | `(=> (instance ?X Human) (instance ?X Animal))` | `(kif.=> (sumo.instance ?X sumo.Human) (sumo.instance ?X sumo.Animal))` |
+//! | sentence | link | written |
+//! |---|---|---|
+//! | `(subclass Human Hominid)` | `(sumo.Human (sumo.subclass sumo.Hominid))` | `sumo.Human` / `  sumo.subclass sumo.Hominid` |
+//! | `(domain parent 1 Organism)` | `(sumo.parent (sumo.domain (xsd.integer 1) sumo.Organism))` | `sumo.parent` / `  sumo.domain (xsd.integer 1) sumo.Organism` |
+//! | `(instance (YearFn 2000) Year)` | `(sumo.instance (sumo.YearFn (xsd.integer 2000)) sumo.Year)` | the same list |
+//! | `(=> (instance ?X Human) (instance ?X Animal))` | `(kif.=> (sumo.instance ?X sumo.Human) (sumo.instance ?X sumo.Animal))` | the same list |
 //!
-//! A relation of more than two arguments is curried: the source of the
-//! link is the relation applied to the arguments in between, so a source
-//! that is a name is always a binary relation and no two sentences are
-//! read into the same link. Every other sentence (a logical formula, a
-//! sentence about a function term or a variable) is the same list as an
-//! anonymous link. A list of one item is that item, as in Links Notation.
+//! The property of a description is the relation followed by the
+//! arguments after the first, so no two sentences are read into the same
+//! link. Every other sentence (a logical formula, a sentence about a
+//! function term or a variable) is the same list as an anonymous link. A
+//! list of one item is that item, as in Links Notation.
 //!
 //! Constants get the import's namespace ([`super::Options::namespace`]);
 //! the logical operators `=>`, `<=>`, `and`, `or`, `not`, `forall` and
@@ -27,9 +28,11 @@
 //!
 //! With [`super::Options::rules`] an implication that is a Horn clause
 //! over plain relations (`(=> (and (parent ?X ?Y) (instance ?X Human))
-//! (instance ?Y Human))`) is *also* written as a kernel rule, typed with
-//! the word `rule` of the default foundation, and the kernel can then
-//! derive with it. The formula itself is still kept as it was written.
+//! (instance ?Y Human))`) is *also* written as a kernel rule,
+//! `name: rule premises conclusions`, with the words the foundation of
+//! [`super::Options::foundation`] has for `rule` and for the conjunction
+//! of several premises, and the kernel can then derive with it. The
+//! formula itself is still kept as it was written.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -39,8 +42,9 @@ use sha2::{Digest, Sha256};
 use super::names::{lexical_name, Sink, XSD};
 use super::scan::Scanner;
 use super::{ImportError, Options};
+use crate::kernel::foundation::role;
 use crate::kernel::network::nest;
-use crate::kernel::{Duplet, Term};
+use crate::kernel::{Duplet, Foundation, Term};
 
 /// How deep lists may be nested in a KIF file.
 pub const MAX_DEPTH: usize = 128;
@@ -105,6 +109,8 @@ fn kind(atom: &str) -> Kind {
 struct Reader<'a> {
     sink: &'a mut Sink,
     rules: bool,
+    /// The words rules are written with: `rule` and the conjunction.
+    words: (String, String),
 }
 
 impl Reader<'_> {
@@ -170,7 +176,7 @@ impl Reader<'_> {
         }
         let named = |item: &Item| matches!(item, Item::Atom(atom) if kind(atom) == Kind::Constant);
         let duplet = if items.len() >= 3 && named(&items[0]) && named(&items[1]) {
-            // `(rel a b ... y z)` is `a: (rel b ... y) z`.
+            // `(rel a b ... y z)` describes `a`: `(a (rel b ... y z))`.
             let mut source = vec![self.term(&items[0])];
             for item in &items[2..items.len() - 1] {
                 source.push(self.term(item));
@@ -185,7 +191,7 @@ impl Reader<'_> {
                 (Some((id, _)), Some((source, a)), Some((target, b)))
                     if a.max(b) < MAX_LINK_DEPTH =>
                 {
-                    Duplet::new(id, source, target)
+                    Term::pair(id, Term::pair(source, target)).to_duplet()
                 }
                 _ => {
                     self.sink.count(TOO_DEEP);
@@ -247,7 +253,7 @@ impl Reader<'_> {
         }
         let target = terms.pop()?;
         let id = terms.remove(1);
-        Some(Term::link(id, nest(terms), target))
+        Some(Term::pair(id, Term::pair(nest(terms), target)))
     }
 
     /// One relation or a conjunction of them, as patterns.
@@ -285,10 +291,19 @@ impl Reader<'_> {
             hex
         });
         let name = Term::name(self.sink.namer.local(&format!("rule.{hex}")));
+        let (rule, and) = &self.words;
+        // One pattern stands as it is; several are a conjunction.
+        let group = |mut patterns: Vec<Term>| {
+            if patterns.len() == 1 {
+                patterns.remove(0)
+            } else {
+                patterns.insert(0, Term::name(and.clone()));
+                nest(patterns)
+            }
+        };
+        let content = Term::pair(group(premises), group(conclusions));
         self.sink
-            .extra(Duplet::new(name.clone(), Term::name("rule"), name.clone()));
-        self.sink
-            .extra(Duplet::new(name, nest(premises), nest(conclusions)));
+            .extra(Duplet::new(name, Term::name(rule.clone()), content));
         true
     }
 
@@ -342,9 +357,20 @@ fn string(scan: &mut Scanner<'_>) -> Result<String, ImportError> {
 
 /// Read a SUO-KIF document into `sink`.
 pub fn read(text: &str, options: &Options, sink: &mut Sink) -> Result<(), ImportError> {
+    let core;
+    let foundation: &Foundation = if let Some(given) = &options.foundation {
+        given
+    } else {
+        core = Foundation::core();
+        &core
+    };
     let mut reader = Reader {
         sink,
         rules: options.rules,
+        words: (
+            foundation.word(role::RULE).to_owned(),
+            foundation.word(role::CONJUNCTION).to_owned(),
+        ),
     };
     let mut scan = Scanner::new(text);
     // The lists that are open, each with the line it was opened on.
@@ -457,7 +483,7 @@ mod tests {
     }
 
     #[test]
-    fn relations_of_a_named_thing_are_links_of_that_name() {
+    fn relations_of_a_named_thing_describe_that_thing() {
         assert_eq!(
             links(
                 "; SUMO, the upper ontology\n\
@@ -471,18 +497,18 @@ mod tests {
                  (subclass Human Hominid)\n"
             ),
             [
-                "sumo.Human: sumo.subclass sumo.Hominid",
-                "sumo.subclass: sumo.instance sumo.TransitiveRelation",
-                "sumo.parent: (sumo.domain (xsd.integer 1)) sumo.Organism",
+                "(sumo.Human (sumo.subclass sumo.Hominid))",
+                "(sumo.subclass (sumo.instance sumo.TransitiveRelation))",
+                "(sumo.parent (sumo.domain (xsd.integer 1) sumo.Organism))",
                 format!(
-                    "sumo.Human: (sumo.documentation sumo.EnglishLanguage) (xsd.string {})",
+                    "(sumo.Human (sumo.documentation sumo.EnglishLanguage (xsd.string {})))",
                     links_notation::quote_reference(
                         "Modern man, the \"wise\" one;\nnot a comment (and no list)."
                     )
                 )
                 .as_str(),
-                "sumo.EnglishLanguage: (sumo.termFormat sumo.Human) (xsd.string human)",
-                "sumo.Solid: sumo.successorAttribute sumo.Liquid",
+                "(sumo.EnglishLanguage (sumo.termFormat sumo.Human (xsd.string human)))",
+                "(sumo.Solid (sumo.successorAttribute sumo.Liquid))",
             ]
         );
     }
@@ -501,12 +527,12 @@ mod tests {
                  (partition 3 () Odd)\n"
             ),
             [
-                "((sumo.instance (sumo.YearFn (xsd.integer 2000))) sumo.Year)",
-                "((kif.=> (sumo.instance ?X sumo.Human)) (sumo.instance ?X sumo.Animal))",
-                "((kif.<=> (sumo.instance ?R sumo.SymmetricRelation)) (kif.forall (?A ?B) (kif.=> (?R ?A ?B) (?R ?B ?A))))",
-                "((kif.exists ?X) (kif.and (sumo.instance ?X sumo.Entity) (kif.not (sumo.equal ?X (xsd.decimal 1.5)))))",
+                "(sumo.instance (sumo.YearFn (xsd.integer 2000)) sumo.Year)",
+                "(kif.=> (sumo.instance ?X sumo.Human) (sumo.instance ?X sumo.Animal))",
+                "(kif.<=> (sumo.instance ?R sumo.SymmetricRelation) (kif.forall (?A ?B) (kif.=> (?R ?A ?B) (?R ?B ?A))))",
+                "(kif.exists ?X (kif.and (sumo.instance ?X sumo.Entity) (kif.not (sumo.equal ?X (xsd.decimal 1.5)))))",
                 "(sumo.contraryAttribute @ROW)",
-                "((sumo.partition (xsd.integer 3) kif.nil) sumo.Odd)",
+                "(sumo.partition (xsd.integer 3) kif.nil sumo.Odd)",
             ]
         );
     }
@@ -524,7 +550,8 @@ mod tests {
         let ruled = read(text, true);
         assert_eq!(plain.statements, 7);
         assert_eq!(ruled.statements, 7);
-        assert_eq!(ruled.links.len(), plain.links.len() + 8);
+        // A rule is one link; the equivalence gives two of them.
+        assert_eq!(ruled.links.len(), plain.links.len() + 4);
         assert_eq!(
             ruled.notes,
             [

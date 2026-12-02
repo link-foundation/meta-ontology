@@ -1,31 +1,61 @@
 //! Links Notation in and out of the kernel: reading text into duplets and
 //! writing duplets back as text.
 //!
-//! # One definition per name
+//! # A definition and a description
 //!
-//! A name is the set of duplets carrying it, so one name may hold several
-//! statements (this is how multiple inheritance works). In source text they
-//! are written as **one** definition whose members are listed under the
-//! conjunction keyword of the active foundation (`and` by default):
+//! A link is **defined** once, by what it cannot exist without, its source
+//! and its target:
 //!
 //! ```lino
-//! owl.DataRange:
-//!   and
-//!     rdfs.Class owl.DataRange
-//!     rdfs.subClassOf rdfs.Datatype
+//! owl.DataRange: rdfs.Class owl.DataRange
 //! ```
 //!
-//! which reads exactly like the duplet spelling
-//! `owl.DataRange: and ((rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype))`
-//! and the infix spelling
-//! `owl.DataRange: (rdfs.Class owl.DataRange) and (rdfs.subClassOf rdfs.Datatype)`.
-//! Holding several statements *is* their conjunction, so `and` leaves no
-//! trace in the stored links: every spelling stores the same duplets and
-//! hashes the same. The disjunction keyword (`or`) cannot be eliminated that
-//! way; alternatives are stored as one link `(x: or (first (or (second ...))))`
-//! that rules written as data can take apart.
+//! (`owl.DataRange:` followed by the indented line `rdfs.Class owl.DataRange`
+//! is the same definition.) Whatever else is said of the link **describes**
+//! it. A description is a link of its own, from the link it is about to the
+//! property, and it is written indented under that link:
+//!
+//! ```lino
+//! owl.DataRange: rdfs.Class owl.DataRange
+//!   rdfs.subClassOf rdfs.Datatype
+//!   rdfs.label data range
+//! ```
+//!
+//! The parser returns the indented line as the pair of its parent and
+//! itself, and the reader stores it as the anonymous link
+//! `(owl.DataRange (rdfs.subClassOf rdfs.Datatype))`. The link described may
+//! be written in full, as above, or by its name alone, so a description can
+//! be added anywhere, also in another file:
+//!
+//! ```lino
+//! owl.DataRange
+//!   rdfs.comment a range of data values
+//! ```
+//!
+//! A bare name asserts nothing; it only refers.
+//!
+//! # `and` and `or` in a definition
+//!
+//! A definition may be a conjunction or a disjunction of links, listed
+//! under the keyword of the active foundation (`and`, `or` by default) in
+//! any of the block, prefix, duplet and infix spellings:
+//!
+//! ```lino
+//! shape:
+//!   or
+//!     circle shape
+//!     square shape
+//! ```
+//!
+//! A disjunction is how a union type is written: the link is one of the
+//! alternatives. It is stored as the single link
+//! `(x: or (first (or (second ...))))`, which rules written as data take
+//! apart. A conjunction says that the link cannot exist without *each*
+//! member, and is stored as one duplet per member under the same name. It
+//! is for the rare name that is defined by several links at once; a
+//! property of a link is not a member of its definition but a description.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use links_notation::{parse_lino_to_links, LiNo};
@@ -79,18 +109,25 @@ pub fn term_of(node: &LiNo<String>) -> Term {
 }
 
 /// Desugar an identified link with `values` into one duplet:
-/// zero values make a point, one value is doubled, two values are the duplet
-/// and more values are left-nested into links of links.
+/// zero values make a point, a single name is doubled, two values are the
+/// duplet and more values are left-nested into links of links.
+///
+/// A single anonymous compound value is the body itself: `x: (a b)` and
+/// `x:` followed by the indented line `a b` are the definition `x: a b`.
 fn duplet_of(id: Term, values: &[LiNo<String>]) -> Duplet {
-    match values.len() {
-        0 => Duplet::new(id.clone(), id.clone(), id),
-        1 => {
-            let v = term_of(&values[0]);
+    match values {
+        [] => Duplet::new(id.clone(), id.clone(), id),
+        [LiNo::Link {
+            id: None,
+            values: inner,
+        }] if !inner.is_empty() => duplet_of(id, inner),
+        [only] => {
+            let v = term_of(only);
             Duplet::new(id, v.clone(), v)
         }
-        _ => {
-            let source = term_of(&values[0]);
-            let target = nest(values[1..].iter().map(term_of).collect());
+        [first, rest @ ..] => {
+            let source = term_of(first);
+            let target = nest(rest.iter().map(term_of).collect());
             Duplet::new(id, source, target)
         }
     }
@@ -250,6 +287,45 @@ fn choice(mut alts: Vec<Term>, or: &Term) -> Term {
     acc
 }
 
+/// Refuse a keyword group that is followed by more values of the same body:
+///
+/// ```lino
+/// x:
+///   and
+///     a x
+///     b x
+///   label X
+/// ```
+///
+/// The last line is a value of the definition, not a description of `x`,
+/// so the body would silently read as the single link from the group to
+/// `(label X)`.
+fn trailing_values(id: &Term, values: &[LiNo<String>], f: &Foundation) -> Result<(), KernelError> {
+    let [LiNo::Link {
+        id: None,
+        values: inner,
+    }, _, ..] = values
+    else {
+        return Ok(());
+    };
+    for word in [f.word(role::CONJUNCTION), f.word(role::DISJUNCTION)] {
+        if inner.len() >= 2
+            && is_ref(&inner[0], word)
+            && members_of(id, word, inner[1..].iter().collect(), true)
+                .ok()
+                .flatten()
+                .is_some()
+        {
+            return Err(KernelError::Invalid(format!(
+                "`{id}` has more values after its `{word}` group; they would be read as part of \
+                 the definition (a description of `{id}` stands under its bare name: `{id}` and \
+                 the indented lines; write `({word})` to use the word as a plain name)"
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Desugar the body of the definition of `id` into its duplets.
 fn expand(
     id: &Term,
@@ -258,7 +334,20 @@ fn expand(
     out: &mut Vec<Duplet>,
 ) -> Result<(), KernelError> {
     match group_of(id, values, f)? {
-        None => out.push(duplet_of(id.clone(), values)),
+        None => {
+            // `x: (a b)` and `x:` over the indented line `a b` are `x: a b`.
+            if let [LiNo::Link {
+                id: None,
+                values: inner,
+            }] = values
+            {
+                if !inner.is_empty() {
+                    return expand(id, inner, f, out);
+                }
+            }
+            trailing_values(id, values, f)?;
+            out.push(duplet_of(id.clone(), values));
+        }
         Some((Junction::And, members)) => {
             for member in members {
                 if let LiNo::Link { id: None, values } = member {
@@ -282,15 +371,47 @@ fn expand(
     Ok(())
 }
 
+/// The link a description is about, as it is referred to.
+///
+/// An indented line arrives from the parser as the pair of its parent and
+/// itself, so under `x: a b` the parent is the whole link `(x: a b)`. The
+/// description is about that link, and a link is referred to by its name:
+/// the parent is read as `x`. The same holds one level down, where the
+/// parent is a description of its own. A link in parentheses of its own,
+/// `((x: a b))`, is left as it is written: that is how a link is
+/// *mentioned* in the first place of an anonymous link.
+fn subject_of(node: &LiNo<String>) -> Term {
+    match node {
+        LiNo::Link { id: Some(id), .. } => Term::Name(id.clone()),
+        LiNo::Link { id: None, values } if values.len() >= 2 => described(values),
+        other => term_of(other),
+    }
+}
+
+/// The anonymous link `(subject property ...)` with its subject referred to
+/// by name (see [`subject_of`]).
+fn described(values: &[LiNo<String>]) -> Term {
+    let mut terms = vec![subject_of(&values[0])];
+    terms.extend(values[1..].iter().map(term_of));
+    nest(terms)
+}
+
 /// Desugar one parsed statement into its duplets under foundation `f`.
 ///
 /// A definition (`x: ...`) may list several members under the conjunction
-/// or disjunction keyword of `f`; everything else, including every link
-/// that is only *mentioned* inside another one, is read literally.
+/// or disjunction keyword of `f`. An anonymous link is stored as it stands;
+/// when it is a line indented under another link, it is the description of
+/// that link (see [`subject_of`]). A bare name asserts nothing. Every link
+/// that is only *mentioned* inside another one is read literally.
 pub fn statements_of(node: &LiNo<String>, f: &Foundation) -> Result<Vec<Duplet>, KernelError> {
     let mut out = Vec::new();
     match node {
-        LiNo::Ref(_) | LiNo::Link { id: None, .. } => out.push(term_of(node).to_duplet()),
+        LiNo::Ref(_) => {}
+        LiNo::Link { id: None, values } => match values.as_slice() {
+            [] | [LiNo::Ref(_)] => {}
+            [only] => return statements_of(only, f),
+            _ => out.push(described(values).to_duplet()),
+        },
         LiNo::Link {
             id: Some(id),
             values,
@@ -433,26 +554,26 @@ fn mentions_keyword(d: &Duplet, f: &Foundation) -> bool {
     names.iter().any(|n| *n == and || *n == or)
 }
 
-/// The body of a definition as text, and whether it is a single value
-/// (a doubled compound written once, `x: (a b)` for `x: (a b) (a b)`).
+/// The body of a definition as text: `source target`, and
+/// `source first second` when the target is the pair `(first second)`, so
+/// that a rule reads `rule premises conclusions` with no parentheses
+/// around the two.
 ///
-/// The shortest spelling is preferred. A duplet that mentions a notation
-/// keyword is checked against the reader and falls back to the plain
-/// two-value spelling and finally to the escaped keyword `(and)`, which is
-/// always read as a plain name.
-fn body_of(d: &Duplet, f: &Foundation) -> (String, bool) {
-    let mut candidates: Vec<(String, bool)> = Vec::new();
-    if d.source == d.target && !matches!(d.source, Term::Name(_)) {
-        candidates.push((d.source.to_string(), true));
-    }
-    candidates.push((format!("{} {}", d.source, d.target), false));
+/// A duplet that mentions a notation keyword is checked against the reader
+/// and falls back to the escaped keyword `(and)`, which is always read as a
+/// plain name.
+fn body_of(d: &Duplet, f: &Foundation) -> String {
+    let nested = format!("{} {}", d.source, d.target);
+    let plain = match &d.target {
+        Term::Pair(first, second) => format!("{} {first} {second}", d.source),
+        _ => nested.clone(),
+    };
     if !mentions_keyword(d, f) {
-        return candidates.swap_remove(0);
+        return plain;
     }
-    let escaped = (format!("({}) {}", d.source, d.target), false);
-    candidates.push(escaped.clone());
-    for candidate in candidates {
-        let text = format!("{}: {}\n", d.id, candidate.0);
+    let escaped = format!("({}) {}", d.source, d.target);
+    for candidate in [plain, nested, escaped.clone()] {
+        let text = format!("{}: {}\n", d.id, candidate);
         let read = parse_document("check", &text).and_then(|nodes| desugar(&nodes, f));
         if read.is_ok_and(|read| read.as_slice() == std::slice::from_ref(d)) {
             return candidate;
@@ -469,13 +590,7 @@ fn alternatives_of(d: &Duplet, f: &Foundation) -> Option<Vec<String>> {
         return None;
     }
     let mut lines = Vec::new();
-    let mut line = |t: &Term| {
-        let text = t.to_string();
-        lines.push(match t {
-            Term::Pair(..) => text[1..text.len() - 1].to_owned(),
-            _ => text,
-        });
-    };
+    let mut line = |t: &Term| lines.push(line_of(t));
     let mut rest = &d.target;
     loop {
         let Term::Pair(first, tail) = rest else {
@@ -499,342 +614,217 @@ fn alternatives_of(d: &Duplet, f: &Foundation) -> Option<Vec<String>> {
         .then_some(lines)
 }
 
-/// Write distinct duplets as text, one definition per name.
+/// What is written about one subject: its definitions and its descriptions.
+#[derive(Default)]
+struct Entry<'a> {
+    definitions: Vec<&'a Duplet>,
+    descriptions: Vec<&'a Duplet>,
+}
+
+/// The name an anonymous duplet describes, when the writer lists it under
+/// that name: the source is a plain name and the target a property with a
+/// value, `(x (p o))`. Any other anonymous link is written on a line of its
+/// own.
+fn described_name(d: &Duplet) -> Option<&Term> {
+    (d.is_anonymous()
+        && matches!(d.source, Term::Name(_))
+        && !d.source.is_variable()
+        && matches!(d.target, Term::Pair(..)))
+    .then_some(&d.source)
+}
+
+/// An anonymous link on a line of its own. A link *mentioned* in its first
+/// place is written in parentheses of its own, because without them the
+/// reader takes it for the link being described (see [`subject_of`]).
+fn anonymous_line(d: &Duplet) -> String {
+    fn mentions_first(t: &Term) -> bool {
+        match t {
+            Term::Pair(a, _) => mentions_first(a),
+            Term::Link(_) => true,
+            Term::Name(_) => false,
+        }
+    }
+    fn spine(t: &Term) -> String {
+        match t {
+            Term::Pair(a, b) => format!("({} {b})", spine(a)),
+            Term::Link(_) => format!("({t})"),
+            Term::Name(_) => t.to_string(),
+        }
+    }
+    if mentions_first(&d.source) {
+        format!("({} {})", spine(&d.source), d.target)
+    } else {
+        d.to_string()
+    }
+}
+
+/// A term as an indented line: a list loses its outer parentheses.
+fn line_of(t: &Term) -> String {
+    let text = t.to_string();
+    match t {
+        Term::Pair(..) => text[1..text.len() - 1].to_owned(),
+        _ => text,
+    }
+}
+
+/// The descriptions of descriptions: for the id of a description that is
+/// written as an indented line, the anonymous links that describe it in
+/// turn, `((x (p o)) (q r))`, in the order they stand.
+type Nested<'a> = BTreeMap<&'a Term, Vec<&'a Duplet>>;
+
+/// Find the links of `duplets` that describe a description. They are
+/// written one level deeper under the line they describe, so that the
+/// provenance of a fact reads `x` / `  p o` / `    provenance zoo`.
+fn nested_of<'a>(duplets: &[&'a Duplet]) -> Nested<'a> {
+    let candidates: Vec<&Duplet> = duplets
+        .iter()
+        .copied()
+        .filter(|d| {
+            d.is_anonymous()
+                && matches!(d.source, Term::Pair(..))
+                && matches!(d.target, Term::Pair(..))
+        })
+        .collect();
+    let mut nested = Nested::new();
+    if candidates.is_empty() {
+        return nested;
+    }
+    let mut lines: BTreeSet<&Term> = duplets
+        .iter()
+        .filter(|d| described_name(d).is_some())
+        .map(|d| &d.id)
+        .collect();
+    let mut placed = vec![false; candidates.len()];
+    loop {
+        let mut grew = false;
+        for (at, d) in candidates.iter().enumerate() {
+            if !placed[at] && lines.contains(&d.source) {
+                placed[at] = true;
+                grew = true;
+                lines.insert(&d.id);
+                nested.entry(&d.source).or_default().push(d);
+            }
+        }
+        if !grew {
+            return nested;
+        }
+    }
+}
+
+/// Write distinct duplets as text: every name once, its definition first
+/// and its descriptions indented under it.
 ///
-/// The words are those of the foundation `f`: a name with one statement is a
-/// line `x: a b`, a name with several is one block listing them under the
-/// conjunction keyword. Anonymous links are written where they stand. This is
-/// the text a network of these duplets serialises to; a caller that only
-/// wants the text (an importer) does not have to build the network first.
+/// The words are those of the foundation `f`. A name with one definition is
+/// the line `x: a b`; a name defined by several links is one block listing
+/// them under the conjunction keyword, and a disjunction is a block under
+/// the disjunction keyword. The descriptions of a name follow its
+/// definition, indented; under a block, and for a name that is only
+/// described, they stand under the bare name. What describes a description
+/// is indented under that description. Other anonymous links are written
+/// where they stand. This is the text a network of these duplets
+/// serialises to; a caller that only wants the text (an importer) does not
+/// have to build the network first.
 #[must_use]
 pub fn write_definitions(f: &Foundation, duplets: &[&Duplet]) -> String {
-    let mut groups: Vec<Vec<&Duplet>> = Vec::new();
+    enum Item<'a> {
+        Subject(usize),
+        Line(&'a Duplet),
+    }
+    let nested = nested_of(duplets);
+    let is_nested = |d: &Duplet| nested.get(&d.source).is_some_and(|ds| ds.contains(&d));
+    let mut entries: Vec<(&Term, Entry)> = Vec::new();
     let mut index: BTreeMap<&Term, usize> = BTreeMap::new();
+    let mut order: Vec<Item> = Vec::new();
     for &d in duplets {
-        if d.is_anonymous() {
-            groups.push(vec![d]);
-        } else if let Some(&at) = index.get(&d.id) {
-            groups[at].push(d);
+        let (subject, description) = if d.is_anonymous() {
+            let Some(name) = described_name(d) else {
+                if !is_nested(d) {
+                    order.push(Item::Line(d));
+                }
+                continue;
+            };
+            (name, true)
         } else {
-            index.insert(&d.id, groups.len());
-            groups.push(vec![d]);
+            (&d.id, false)
+        };
+        let at = *index.entry(subject).or_insert_with(|| {
+            entries.push((subject, Entry::default()));
+            order.push(Item::Subject(entries.len() - 1));
+            entries.len() - 1
+        });
+        if description {
+            entries[at].1.descriptions.push(d);
+        } else {
+            entries[at].1.definitions.push(d);
         }
     }
     let mut out = String::new();
-    for group in groups {
-        match group.as_slice() {
-            [d] if d.is_anonymous() => {
-                let _ = writeln!(out, "{d}");
+    for item in order {
+        match item {
+            Item::Line(d) => {
+                let _ = writeln!(out, "{}", anonymous_line(d));
             }
-            [d] => {
-                if let Some(lines) = alternatives_of(d, f) {
-                    let _ = writeln!(out, "{}:", d.id);
-                    let _ = writeln!(out, "  {}", f.term(role::DISJUNCTION));
-                    for line in lines {
-                        let _ = writeln!(out, "    {line}");
-                    }
-                } else {
-                    let _ = writeln!(out, "{}: {}", d.id, body_of(d, f).0);
-                }
-            }
-            members => {
-                let _ = writeln!(out, "{}:", members[0].id);
-                let _ = writeln!(out, "  {}", f.term(role::CONJUNCTION));
-                for d in members {
-                    if let Some(lines) = alternatives_of(d, f) {
-                        let _ = writeln!(out, "    {}", f.term(role::DISJUNCTION));
-                        for line in lines {
-                            let _ = writeln!(out, "      {line}");
-                        }
-                        continue;
-                    }
-                    let (body, single) = body_of(d, f);
-                    if single && !matches!(d.source, Term::Link(_)) {
-                        let _ = writeln!(out, "    ({body})");
-                    } else {
-                        let _ = writeln!(out, "    {body}");
-                    }
-                }
+            Item::Subject(at) => {
+                let (subject, entry) = &entries[at];
+                write_entry(&mut out, f, subject, entry, &nested);
             }
         }
     }
     out
 }
 
-#[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use super::super::network::Network;
-    use super::*;
-
-    fn read(text: &str) -> Vec<String> {
-        Network::from_lino("t", text)
-            .unwrap()
-            .facts()
-            .iter()
-            .map(|f| f.duplet.to_string())
-            .collect()
-    }
-
-    fn rejected(text: &str) -> String {
-        Network::from_lino("t", text).unwrap_err().to_string()
-    }
-
-    /// Every spelling of "one name, several statements" reads as the same
-    /// duplets as the repeated-id form the kernel started with.
-    #[test]
-    fn every_spelling_of_a_conjunction_reads_alike() {
-        let legacy = read("owl.DataRange: rdfs.Class owl.DataRange\nowl.DataRange: rdfs.subClassOf rdfs.Datatype\n");
-        assert_eq!(
-            legacy,
-            [
-                "owl.DataRange: rdfs.Class owl.DataRange",
-                "owl.DataRange: rdfs.subClassOf rdfs.Datatype"
-            ]
-        );
-        for spelling in [
-            // The default: indented, no parentheses at all.
-            "owl.DataRange:\n  and\n    rdfs.Class owl.DataRange\n    rdfs.subClassOf rdfs.Datatype\n",
-            // Duplet notation.
-            "owl.DataRange: and ((rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype))\n",
-            // Prefix notation.
-            "owl.DataRange: and (rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype)\n",
-            // Triplet (infix) notation.
-            "owl.DataRange: (rdfs.Class owl.DataRange) and (rdfs.subClassOf rdfs.Datatype)\n",
-            // The block written on one line.
-            "owl.DataRange: (and (rdfs.Class owl.DataRange) (rdfs.subClassOf rdfs.Datatype))\n",
-            // A trailing space after the colon changes nothing.
-            "owl.DataRange: \n  and\n    rdfs.Class owl.DataRange\n    rdfs.subClassOf rdfs.Datatype\n",
-        ] {
-            assert_eq!(read(spelling), legacy, "{spelling}");
+/// Write the descriptions `ds` at `indent`, each followed by what
+/// describes it in turn.
+fn write_descriptions(out: &mut String, ds: &[&Duplet], nested: &Nested, indent: usize) {
+    for d in ds {
+        let _ = writeln!(out, "{:indent$}{}", "", line_of(&d.target));
+        if let Some(inner) = nested.get(&d.id) {
+            write_descriptions(out, inner, nested, indent + 2);
         }
-        let three = read("x: (a x) and (b c) and (d e)\n");
-        assert_eq!(three, ["x: a x", "x: b c", "x: d e"]);
-        assert_eq!(read("x:\n  and\n    a x\n    b c\n    d e\n"), three);
-    }
-
-    #[test]
-    fn members_keep_their_own_shape() {
-        assert_eq!(
-            read("r:\n  and\n    rule r\n    (($x: $c $x) ($c: $d $c)) ($x: $d $x)\n    a b c\n    ((not $p))\n    (y: a b)\n"),
-            [
-                "r: rule r",
-                "r: (($x: $c $x) ($c: $d $c)) ($x: $d $x)",
-                "r: a (b c)",
-                "r: (not $p) (not $p)",
-                "r: (y: a b) (y: a b)",
-            ]
-        );
-        // Conjunctions nest and flatten: `and` is associative.
-        assert_eq!(
-            read("x:\n  and\n    a x\n    and\n      b x\n      c x\n"),
-            ["x: a x", "x: b x", "x: c x"]
-        );
-    }
-
-    #[test]
-    fn a_disjunction_stays_one_link() {
-        let two = read("x:\n  or\n    a x\n    b x\n");
-        // Lists nest to the left, so `((a x) (b x))` prints as `(a x (b x))`.
-        assert_eq!(two, ["x: or (a x (b x))"]);
-        assert_eq!(read("x: (a x) or (b x)\n"), two);
-        assert_eq!(read("x: or (a x) (b x)\n"), two);
-        assert_eq!(read("x: or ((a x) (b x))\n"), two);
-        // More alternatives nest to the right, whatever the grouping.
-        let three = read("x:\n  or\n    a x\n    b x\n    c x\n");
-        assert_eq!(three, ["x: or (a x (or (b x (c x))))"]);
-        assert_eq!(read("x: (a x) or (b x) or (c x)\n"), three);
-        assert_eq!(
-            read("x:\n  or\n    a x\n    or\n      b x\n      c x\n"),
-            three
-        );
-        // A conjunction may hold a disjunction.
-        assert_eq!(
-            read("x:\n  and\n    type x\n    or\n      a x\n      b x\n"),
-            ["x: type x", "x: or (a x (b x))"]
-        );
-    }
-
-    #[test]
-    fn keywords_are_plain_names_everywhere_else() {
-        // Plain names after the keyword: an ordinary term.
-        assert_eq!(read("c: and $p $q\n"), ["c: and ($p $q)"]);
-        assert_eq!(read("c: (and $p $q)\n"), ["c: (and $p $q) (and $p $q)"]);
-        assert_eq!(
-            read("and: and and\nor: type or\n"),
-            ["and: and and", "or: type or"]
-        );
-        // The escape: a parenthesised keyword is always a plain name.
-        assert_eq!(read("c: (and) ((a b) (c d))\n"), ["c: and (a b (c d))"]);
-        // The duplet spelling with one plain link is an ordinary link too.
-        assert_eq!(read("c: and (a b)\n"), ["c: and (a b)"]);
-        // Inside an anonymous link nothing is expanded.
-        assert_eq!(read("(and (a b) (c d))\n"), ["((and (a b)) (c d))"]);
-        assert_eq!(
-            read("r: ((and (a b) (c d)) e)\n"),
-            ["r: (and (a b) (c d) e) (and (a b) (c d) e)"]
-        );
-    }
-
-    #[test]
-    fn malformed_groups_are_explicit_errors() {
-        assert!(rejected("x: (a x) and b\n").contains("mixes plain names and links under `and`"));
-        assert!(rejected("x:\n  and\n    a x\n").contains("lists a single member under `and`"));
-        assert!(rejected("x: (a x) and (b x) or (c x)\n").contains("mixes `and` and `or`"));
-        assert!(rejected("x:\n  or\n    a x\n    b\n").contains("under `or`"));
-    }
-
-    #[test]
-    fn the_nested_parent_spelling_is_an_anonymous_link() {
-        // The maintainer's alternative: an additional parent indented under
-        // the definition. It parses to the definition plus the anonymous
-        // link `((x: a x) (b x))`; the `typing.nested-parent` rule gives it
-        // its meaning as data.
-        assert_eq!(read("x: a x\n  b x\n"), ["x: a x", "((x: a x) (b x))"]);
-        // Written flat it is a separate anonymous link: `b` typed by `x`
-        // reading left to right, with no tie to the definition.
-        assert_eq!(read("x: a x\nb x\n"), ["x: a x", "(b x)"]);
-    }
-
-    #[test]
-    fn the_foundation_names_the_keywords() {
-        let registry = Network::from_lino(
-            "f",
-            "ru:\n  and\n    foundation ru\n    conjunction и\n    disjunction или\n",
-        )
-        .unwrap();
-        let ru = Arc::new(Foundation::resolve("ru", &registry).unwrap());
-        let net = Network::from_lino_in(
-            "t",
-            "x:\n  и\n    a x\n    b x\ny:\n  или\n    a y\n    b y\nz: (a z) and (b z)\n",
-            Arc::clone(&ru),
-        )
-        .unwrap();
-        let lines: Vec<String> = net.facts().iter().map(|f| f.duplet.to_string()).collect();
-        assert_eq!(
-            lines,
-            [
-                "x: a x",
-                "x: b x",
-                "y: или (a y (b y))",
-                // `and` is not a keyword of this foundation.
-                "z: (a z) (and (b z))"
-            ]
-        );
-        assert_eq!(
-            net.to_lino(),
-            "x:\n  и\n    a x\n    b x\ny:\n  или\n    a y\n    b y\nz: (a z) (and (b z))\n"
-        );
-        let back = Network::from_lino_in("t", &net.to_lino(), ru).unwrap();
-        assert_eq!(back.duplets(), net.duplets());
-    }
-
-    #[test]
-    fn serialisation_states_every_name_once_and_reads_back() {
-        let texts = [
-            "child: parent-a child\nchild: parent-b child\nother: type other\nchild: parent-c child\n",
-            "r: rule r\nr: (($x: $c $x) ($c: $d $c)) ($x: $d $x)\n(not (x: y x))\n",
-            // Hazards: names spelled like the keywords, in every position.
-            "c: and ((a b) (c d))\nc: (and) ((a b) (c d))\nd: (a b) (and (c d))\ne: or ((a b) (c d))\ne: type e\nand: and and\nor: or or\nf: and (a b)\ng: (a b) and\nh: ((a b) and) (c d)\n",
-            "x: (a b) (a b)\nx: (y: a b) (y: a b)\nx: (not $p) (not $p)\nx: a a\nx: (and (a b) (c d)) (and (a b) (c d))\n",
-            "y:\n  or\n    a y\n    b y\n    c y\ny: type y\n",
-        ];
-        for text in texts {
-            let net = Network::from_lino("t", text).unwrap();
-            for lino in [net.to_lino(), net.to_sorted_lino()] {
-                assert!(lint("t", &lino).unwrap().is_empty(), "{lino}");
-                let back = Network::from_lino("t", &lino).unwrap();
-                assert_eq!(back.duplets(), net.duplets(), "{text}\n---\n{lino}");
-            }
-        }
-        let net = Network::from_lino("t", texts[0]).unwrap();
-        assert_eq!(
-            net.to_lino(),
-            "child:\n  and\n    parent-a child\n    parent-b child\n    parent-c child\nother: type other\n"
-        );
-        // Disjunctions are written as blocks as well, alone or as a member.
-        let net = Network::from_lino("t", texts[4]).unwrap();
-        assert_eq!(
-            net.to_lino(),
-            "y:\n  and\n    or\n      a y\n      b y\n      c y\n    type y\n"
-        );
-        let net = Network::from_lino("t", "y: (a y) or (b y)\n").unwrap();
-        assert_eq!(net.to_lino(), "y:\n  or\n    a y\n    b y\n");
-    }
-
-    #[test]
-    fn lint_finds_names_defined_twice_among_siblings() {
-        assert_eq!(
-            lint("t", "x:\n  and\n    a x\n    b x\ny: a y\n").unwrap(),
-            []
-        );
-        assert_eq!(
-            lint("t", "x: a x\ny: a y\nx: b x\nx: c x\n").unwrap(),
-            [Redefinition {
-                parent: String::new(),
-                id: "x".to_owned(),
-                count: 3
-            }]
-        );
-        // Nested statements are siblings of each other, not of the top level.
-        let nested = lint(
-            "t",
-            "case c\n  given k\n    x: a x\n    x: b x\n  given l\n    x: a x\nx: z x\n",
-        )
-        .unwrap();
-        assert_eq!(nested.len(), 1);
-        assert_eq!(nested[0].id, "x");
-        assert_eq!(nested[0].count, 2);
-        assert!(nested[0].parent.contains("given k"), "{}", nested[0].parent);
-    }
-
-    #[test]
-    fn parse_errors_name_the_context() {
-        let err = Network::from_lino("broken", "(a: b c\n").unwrap_err();
-        assert!(matches!(err, KernelError::Parse { ref context, .. } if context == "broken"));
-    }
-
-    /// Blank lines and `#` comments may stand anywhere, also between the
-    /// members of one definition, and change nothing that is read.
-    #[test]
-    fn blank_lines_and_comments_change_nothing() {
-        let plain = read("x:\n  and\n    a x\n    b x\ny: a y\n");
-        let spaced = read(
-            "# what x is\n\nx:\n  and\n    a x # the first\n\n    # the second\n    b x\n\n\ny: a y\n",
-        );
-        assert_eq!(plain, spaced);
-        assert_eq!(read("a: b a\r\n\r\n# note\r\nc: d c\r\n").len(), 2);
-        assert_eq!(read("\n\n# only a comment\n").len(), 0);
-    }
-
-    /// A name that starts with `#` is written quoted, so that reading it
-    /// back does not take the line for a comment.
-    #[test]
-    fn a_name_that_starts_with_a_hash_survives_writing() {
-        let mut net = Network::new();
-        for (id, source) in [("#x", "b#c"), ("y", "#"), ("z", "a # b")] {
-            let d = Duplet::new(Term::name(id), Term::name(source), Term::name(id));
-            net.insert(d, "t");
-        }
-        let text = net.to_lino();
-        let back = Network::from_lino("t", &text).unwrap();
-        assert_eq!(back.len(), 3, "{text}");
-        assert_eq!(back.to_lino(), text);
-        assert!(back.contains(&Duplet::new(
-            Term::name("#x"),
-            Term::name("b#c"),
-            Term::name("#x")
-        )));
-    }
-
-    /// The parser does not read a tab as nesting; the kernel says so
-    /// instead of returning the members as statements of their own.
-    #[test]
-    fn tab_indentation_is_an_error() {
-        let err = rejected("x:\n\tand\n\t\ta x\n\t\tb x\n");
-        assert!(err.contains("line 2") && err.contains("tab"), "{err}");
-        // A tab between words, or on a line of its own, is plain space.
-        assert_eq!(read("a:\tb a\n\t\nc: d c\n").len(), 2);
     }
 }
+
+/// Write one subject: its definition, then its descriptions.
+fn write_entry(out: &mut String, f: &Foundation, subject: &Term, entry: &Entry, nested: &Nested) {
+    let mut inline = false;
+    match entry.definitions.as_slice() {
+        [] => {}
+        [d] => {
+            if let Some(lines) = alternatives_of(d, f) {
+                let _ = writeln!(out, "{}:", d.id);
+                let _ = writeln!(out, "  {}", f.term(role::DISJUNCTION));
+                for line in lines {
+                    let _ = writeln!(out, "    {line}");
+                }
+            } else {
+                let _ = writeln!(out, "{}: {}", d.id, body_of(d, f));
+                inline = true;
+            }
+        }
+        members => {
+            let _ = writeln!(out, "{}:", members[0].id);
+            let _ = writeln!(out, "  {}", f.term(role::CONJUNCTION));
+            for d in members {
+                if let Some(lines) = alternatives_of(d, f) {
+                    let _ = writeln!(out, "    {}", f.term(role::DISJUNCTION));
+                    for line in lines {
+                        let _ = writeln!(out, "      {line}");
+                    }
+                } else {
+                    let _ = writeln!(out, "    {}", body_of(d, f));
+                }
+            }
+        }
+    }
+    if entry.descriptions.is_empty() {
+        return;
+    }
+    if !inline {
+        let _ = writeln!(out, "{subject}");
+    }
+    write_descriptions(out, &entry.descriptions, nested, 2);
+}
+
+#[cfg(test)]
+#[path = "notation_tests.rs"]
+mod tests;

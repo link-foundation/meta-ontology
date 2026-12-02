@@ -9,20 +9,28 @@
 //! that data like any other network, and a mistake in an importer cannot
 //! make the kernel prove something about links that were never written.
 //!
-//! One statement becomes one duplet, the same shape the hand-written
-//! theories under `networks/theories` use:
+//! One statement becomes one duplet. What a document says about a name
+//! *describes* that name; it does not define it, because the name would
+//! exist without the statement and a second statement about it is no
+//! redefinition. A description is the anonymous link from the name to the
+//! pair of property and value, the same shape the hand-written theories
+//! under `networks/theories` use, and it is written indented under the name:
 //!
-//! | foreign statement | link |
-//! |---|---|
-//! | RDF triple `s p o` | `s: p o` |
-//! | literal `"x"^^xsd:integer` | the pair `(xsd.integer x)` |
-//! | literal `"x"@en` | the pair `(@en x)` |
-//! | KIF `(subclass Human Hominid)` | `sumo.Human: sumo.subclass sumo.Hominid` |
-//! | KIF `(domain part 1 Object)` | `sumo.part: (sumo.domain 1) sumo.Object` |
-//! | KIF `(=> A B)` | the anonymous link `(kif.=> A B)` |
-//! | Wikidata claim `Q42 P31 Q5` | `wd.Q42: wdt.P31 wd.Q5` |
-//! | `ConceptNet` edge `/r/IsA /c/en/cat /c/en/animal` | `cn.c/en/cat: cn.r/IsA cn.c/en/animal` |
-//! | `FrameNet` frame `Abandonment` inheriting from `Intentionally_affect` | `framenet.frame/Abandonment: framenet.Inheritance framenet.frame/Intentionally_affect` |
+//! | foreign statement | link | written |
+//! |---|---|---|
+//! | RDF triple `s p o` | `(s (p o))` | `s` / `  p o` |
+//! | literal `"x"^^xsd:integer` | the pair `(xsd.integer x)` | |
+//! | literal `"x"@en` | the pair `(@en x)` | |
+//! | KIF `(subclass Human Hominid)` | `(sumo.Human (sumo.subclass sumo.Hominid))` | `sumo.Human` / `  sumo.subclass sumo.Hominid` |
+//! | KIF `(domain part 1 Object)` | `(sumo.part (sumo.domain 1 sumo.Object))` | `sumo.part` / `  sumo.domain 1 sumo.Object` |
+//! | KIF `(=> A B)` | the anonymous link `(kif.=> A B)` | `(kif.=> A B)` |
+//! | Wikidata claim `Q42 P31 Q5` | `(wd.Q42 (wdt.P31 wd.Q5))` | `wd.Q42` / `  wdt.P31 wd.Q5` |
+//! | `ConceptNet` edge `/r/IsA /c/en/cat /c/en/animal` | `(cn.c/en/cat (cn.r/IsA cn.c/en/animal))` | `cn.c/en/cat` / `  cn.r/IsA cn.c/en/animal` |
+//! | `FrameNet` frame `Abandonment` inheriting from `Intentionally_affect` | `(framenet.frame/Abandonment (framenet.Inheritance framenet.frame/Intentionally_affect))` | under `framenet.frame/Abandonment` |
+//!
+//! The only definitions an importer writes are the ones a name cannot exist
+//! without: a prefix (`rdfs: namespace <IRI>`) and, when rules are asked
+//! for, a rule (`name: rule premises conclusions`).
 //!
 //! Names are namespace-scoped ([`names::Namer`]): an IRI becomes
 //! `prefix.local`, with the same prefix for the same namespace whichever
@@ -179,6 +187,9 @@ pub struct Options {
     pub languages: Vec<String>,
     /// Also read Horn implications as kernel rules (KIF only).
     pub rules: bool,
+    /// The foundation whose words those rules are written with (`rule`,
+    /// and the conjunction of several premises); the core when `None`.
+    pub foundation: Option<Arc<Foundation>>,
 }
 
 impl Options {
@@ -258,7 +269,8 @@ impl Imported {
         net
     }
 
-    /// The links as Links Notation, one definition per name.
+    /// The links as Links Notation: every name once, with what the
+    /// document says about it indented under it.
     #[must_use]
     pub fn to_lino(&self) -> String {
         self.to_lino_in(&Foundation::core())
@@ -413,7 +425,7 @@ mod tests {
     }
 
     #[test]
-    fn an_import_is_a_network_with_one_definition_per_name() {
+    fn an_import_describes_each_name_once_and_defines_none() {
         let text = "<http://www.w3.org/2002/07/owl#DataRange> \
             <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> \
             <http://www.w3.org/2000/01/rdf-schema#Class> .\n\
@@ -424,11 +436,19 @@ mod tests {
         assert_eq!(imported.statements, 2);
         let lino = imported.to_lino();
         assert!(
-            lino.contains(
-                "owl.DataRange:\n  and\n    rdf.type rdfs.Class\n    rdfs.subClassOf rdfs.Datatype\n"
+            lino.starts_with(
+                "owl.DataRange\n  rdf.type rdfs.Class\n  rdfs.subClassOf rdfs.Datatype\n"
             ),
             "{lino}"
         );
+        // What a document says about a name describes it: the two triples
+        // are two anonymous links, and neither is a definition of the name.
+        // The only definitions are the three prefixes.
+        let defined = imported.links.iter().filter(|(_, d)| !d.is_anonymous());
+        assert!(defined
+            .clone()
+            .all(|(_, d)| d.source == crate::kernel::Term::name("namespace")));
+        assert_eq!(defined.count(), 3);
         assert_eq!(crate::kernel::lint("owl", &lino).unwrap().len(), 0);
         assert_eq!(
             Network::from_lino("owl", &lino).unwrap().duplets(),

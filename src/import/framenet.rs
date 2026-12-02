@@ -4,22 +4,21 @@
 //! a frame (`frame/Abandonment.xml`), the relations between frames
 //! (`frRelation.xml`) and the semantic types (`semTypes.xml`). A frame, its
 //! elements and its lexical units each get a name, and what the file says
-//! about them is one link each:
+//! about them is one link each, a description of that name:
 //!
 //! ```text
-//! framenet.frame/Abandonment:
-//!   and
-//!     rdf.type framenet.Frame
-//!     framenet.frameElement framenet.fe/Abandonment/Agent
-//!     framenet.Inheritance framenet.frame/Intentionally_affect
-//!     framenet.lexicalUnit framenet.lu/Abandonment/abandon.v
+//! framenet.frame/Abandonment
+//!   rdf.type framenet.Frame
+//!   framenet.frameElement framenet.fe/Abandonment/Agent
+//!   framenet.Inheritance framenet.frame/Intentionally_affect
+//!   framenet.lexicalUnit framenet.lu/Abandonment/abandon.v
 //! ```
 //!
 //! A relation is written from its *sub* frame to its *super* frame under
 //! the name of its type, the way `frRelation.xml` records it, and the roles
 //! `FrameNet` gives the two ends are written on the type
-//! (`framenet.Precedes: framenet.subFrameName (xsd.string Later)`): so
-//! `a: framenet.Precedes b` says that `a` is the later frame. A frame file
+//! (`(framenet.Precedes (framenet.subFrameName (xsd.string Later)))`): so
+//! `(a (framenet.Precedes b))` says that `a` is the later frame. A frame file
 //! names the same relations from the frame's side ("Inherits from",
 //! "Is Inherited by"); they are read into the same links. "See also" is the
 //! exception: both frames of a pair list it, so a frame file does not say
@@ -37,7 +36,7 @@ use super::names::{Node, Sink, RDF};
 use super::xml::{self, Element};
 use super::ImportError;
 use crate::kernel::network::nest;
-use crate::kernel::{Duplet, Term};
+use crate::kernel::Term;
 
 /// The XML namespace of every `FrameNet` document.
 const XMLNS: &str = "http://framenet.icsi.berkeley.edu";
@@ -200,7 +199,7 @@ fn frame(root: &Element, sink: &mut Sink) -> Result<(), ImportError> {
                 if !members.is_empty() {
                     let set = Term::name(sink.namer.iri(&word("coreSet")));
                     let subject = sink.namer.term(&node);
-                    sink.link(Duplet::new(subject, set, nest(members)));
+                    sink.link(Term::pair(subject, Term::pair(set, nest(members))).to_duplet());
                 }
             }
             "frameRelation" => {
@@ -393,35 +392,35 @@ mod tests {
         assert_eq!(
             links(FRAME),
             [
-                "framenet.frame/Abandonment: rdf.type framenet.Frame",
-                "framenet.frame/Abandonment: framenet.definition (xsd.string '<def-root>An <fex name=\"Agent\">Agent</fex> leaves behind a Theme.</def-root>')",
-                "framenet.frame/Abandonment: framenet.semType framenet.semType/Non-perspectivalized_frame",
-                "framenet.frame/Abandonment: framenet.frameElement framenet.fe/Abandonment/Agent",
-                "framenet.fe/Abandonment/Agent: rdf.type framenet.FrameElement",
-                "framenet.fe/Abandonment/Agent: framenet.coreType framenet.coreType/Core",
-                "framenet.fe/Abandonment/Agent: framenet.definition (xsd.string 'The one who leaves.')",
-                "framenet.fe/Abandonment/Agent: framenet.semType framenet.semType/Sentient",
-                "framenet.fe/Abandonment/Agent: framenet.excludes framenet.fe/Abandonment/Cause",
-                "framenet.frame/Abandonment: framenet.frameElement framenet.fe/Abandonment/Cause",
-                "framenet.fe/Abandonment/Cause: rdf.type framenet.FrameElement",
-                "framenet.fe/Abandonment/Cause: framenet.coreType framenet.coreType/Core",
-                "framenet.fe/Abandonment/Cause: framenet.requires framenet.fe/Abandonment/Theme",
-                "framenet.frame/Abandonment: framenet.frameElement framenet.fe/Abandonment/Theme",
-                "framenet.fe/Abandonment/Theme: rdf.type framenet.FrameElement",
-                "framenet.fe/Abandonment/Theme: framenet.coreType framenet.coreType/Peripheral",
-                "framenet.frame/Abandonment: framenet.coreSet (framenet.fe/Abandonment/Agent framenet.fe/Abandonment/Cause)",
-                "framenet.frame/Abandonment: framenet.Inheritance framenet.frame/Intentionally_affect",
-                "framenet.frame/Regret: framenet.Precedes framenet.frame/Abandonment",
-                "framenet.frame/Abandonment: framenet.Precedes framenet.frame/Possession",
-                "framenet.frame/Abandonment: framenet.seeAlso framenet.frame/Quitting_a_place",
-                "framenet.frame/Abandonment: framenet.Resembles framenet.frame/Departing",
-                "framenet.frame/Abandonment: framenet.lexicalUnit 'framenet.lu/Abandonment/give up.v'",
-                "'framenet.lu/Abandonment/give up.v': rdf.type framenet.LexicalUnit",
-                "'framenet.lu/Abandonment/give up.v': framenet.partOfSpeech framenet.pos/V",
-                "'framenet.lu/Abandonment/give up.v': framenet.definition (xsd.string 'FN: leave behind')",
-                "'framenet.lu/Abandonment/give up.v': framenet.lexeme (xsd.string give)",
-                "'framenet.lu/Abandonment/give up.v': framenet.lexeme (xsd.string up)",
-                "'framenet.lu/Abandonment/give up.v': framenet.semType framenet.semType/Intentional_act",
+                "(framenet.frame/Abandonment (rdf.type framenet.Frame))",
+                "(framenet.frame/Abandonment (framenet.definition (xsd.string '<def-root>An <fex name=\"Agent\">Agent</fex> leaves behind a Theme.</def-root>')))",
+                "(framenet.frame/Abandonment (framenet.semType framenet.semType/Non-perspectivalized_frame))",
+                "(framenet.frame/Abandonment (framenet.frameElement framenet.fe/Abandonment/Agent))",
+                "(framenet.fe/Abandonment/Agent (rdf.type framenet.FrameElement))",
+                "(framenet.fe/Abandonment/Agent (framenet.coreType framenet.coreType/Core))",
+                "(framenet.fe/Abandonment/Agent (framenet.definition (xsd.string 'The one who leaves.')))",
+                "(framenet.fe/Abandonment/Agent (framenet.semType framenet.semType/Sentient))",
+                "(framenet.fe/Abandonment/Agent (framenet.excludes framenet.fe/Abandonment/Cause))",
+                "(framenet.frame/Abandonment (framenet.frameElement framenet.fe/Abandonment/Cause))",
+                "(framenet.fe/Abandonment/Cause (rdf.type framenet.FrameElement))",
+                "(framenet.fe/Abandonment/Cause (framenet.coreType framenet.coreType/Core))",
+                "(framenet.fe/Abandonment/Cause (framenet.requires framenet.fe/Abandonment/Theme))",
+                "(framenet.frame/Abandonment (framenet.frameElement framenet.fe/Abandonment/Theme))",
+                "(framenet.fe/Abandonment/Theme (rdf.type framenet.FrameElement))",
+                "(framenet.fe/Abandonment/Theme (framenet.coreType framenet.coreType/Peripheral))",
+                "(framenet.frame/Abandonment (framenet.coreSet (framenet.fe/Abandonment/Agent framenet.fe/Abandonment/Cause)))",
+                "(framenet.frame/Abandonment (framenet.Inheritance framenet.frame/Intentionally_affect))",
+                "(framenet.frame/Regret (framenet.Precedes framenet.frame/Abandonment))",
+                "(framenet.frame/Abandonment (framenet.Precedes framenet.frame/Possession))",
+                "(framenet.frame/Abandonment (framenet.seeAlso framenet.frame/Quitting_a_place))",
+                "(framenet.frame/Abandonment (framenet.Resembles framenet.frame/Departing))",
+                "(framenet.frame/Abandonment (framenet.lexicalUnit 'framenet.lu/Abandonment/give up.v'))",
+                "('framenet.lu/Abandonment/give up.v' (rdf.type framenet.LexicalUnit))",
+                "('framenet.lu/Abandonment/give up.v' (framenet.partOfSpeech framenet.pos/V))",
+                "('framenet.lu/Abandonment/give up.v' (framenet.definition (xsd.string 'FN: leave behind')))",
+                "('framenet.lu/Abandonment/give up.v' (framenet.lexeme (xsd.string give)))",
+                "('framenet.lu/Abandonment/give up.v' (framenet.lexeme (xsd.string up)))",
+                "('framenet.lu/Abandonment/give up.v' (framenet.semType framenet.semType/Intentional_act))",
                 "framenet: namespace 'http://framenet.icsi.berkeley.edu/'",
                 "rdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'",
                 "xsd: namespace 'http://www.w3.org/2001/XMLSchema#'",
@@ -452,15 +451,15 @@ mod tests {
         assert_eq!(
             links(text),
             [
-                "framenet.Inheritance: rdf.type framenet.FrameRelationType",
-                "framenet.Inheritance: framenet.subFrameName (xsd.string Child)",
-                "framenet.Inheritance: framenet.superFrameName (xsd.string Parent)",
-                "framenet.frame/Abandonment: framenet.Inheritance framenet.frame/Intentionally_affect",
-                "framenet.fe/Abandonment/Agent: framenet.Inheritance framenet.fe/Intentionally_affect/Agent",
-                "framenet.fe/Abandonment/Theme: framenet.Inheritance framenet.fe/Intentionally_affect/Patient",
-                "framenet.Precedes: rdf.type framenet.FrameRelationType",
-                "framenet.Precedes: framenet.subFrameName (xsd.string Later)",
-                "framenet.Precedes: framenet.superFrameName (xsd.string Earlier)",
+                "(framenet.Inheritance (rdf.type framenet.FrameRelationType))",
+                "(framenet.Inheritance (framenet.subFrameName (xsd.string Child)))",
+                "(framenet.Inheritance (framenet.superFrameName (xsd.string Parent)))",
+                "(framenet.frame/Abandonment (framenet.Inheritance framenet.frame/Intentionally_affect))",
+                "(framenet.fe/Abandonment/Agent (framenet.Inheritance framenet.fe/Intentionally_affect/Agent))",
+                "(framenet.fe/Abandonment/Theme (framenet.Inheritance framenet.fe/Intentionally_affect/Patient))",
+                "(framenet.Precedes (rdf.type framenet.FrameRelationType))",
+                "(framenet.Precedes (framenet.subFrameName (xsd.string Later)))",
+                "(framenet.Precedes (framenet.superFrameName (xsd.string Earlier)))",
                 "framenet: namespace 'http://framenet.icsi.berkeley.edu/'",
                 "rdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'",
                 "xsd: namespace 'http://www.w3.org/2001/XMLSchema#'",
@@ -480,9 +479,9 @@ mod tests {
         assert_eq!(
             links(text),
             [
-                "framenet.semType/Body_of_water: rdf.type framenet.SemanticType",
-                "framenet.semType/Body_of_water: framenet.definition (xsd.string \"Labels LU's which designate bodies of water.\")",
-                "framenet.semType/Body_of_water: framenet.superType framenet.semType/Region",
+                "(framenet.semType/Body_of_water (rdf.type framenet.SemanticType))",
+                "(framenet.semType/Body_of_water (framenet.definition (xsd.string \"Labels LU's which designate bodies of water.\")))",
+                "(framenet.semType/Body_of_water (framenet.superType framenet.semType/Region))",
                 "framenet: namespace 'http://framenet.icsi.berkeley.edu/'",
                 "rdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'",
                 "xsd: namespace 'http://www.w3.org/2001/XMLSchema#'",

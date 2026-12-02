@@ -349,8 +349,17 @@ impl Namer {
                 }
             };
             check(context);
-            for term in [&duplet.id, &duplet.source, &duplet.target] {
-                iris_of(term, &mut check);
+            if duplet.is_anonymous() {
+                // A description `(s (p o))`: the object of a property is a
+                // resource, where the second name of a literal is its text.
+                iris_of(&duplet.source, &mut check);
+                for term in duplet.target.flatten_list() {
+                    iris_of(term, &mut check);
+                }
+            } else {
+                for term in [&duplet.id, &duplet.source, &duplet.target] {
+                    iris_of(term, &mut check);
+                }
             }
         }
         let mut out = BTreeMap::new();
@@ -543,12 +552,20 @@ impl Sink {
     /// Write the triple `subject predicate object`, in the named graph
     /// `graph` when there is one. The subject of a triple is an IRI or a
     /// blank node; anything else is reported by the caller.
+    ///
+    /// A triple *describes* its subject: it is the anonymous link from the
+    /// subject to the pair of predicate and object, `(s (p o))`. It is not
+    /// a definition of the subject: a document may state any number of
+    /// triples about one resource, and the resource exists without each.
     pub fn triple(&mut self, subject: &Node, predicate: &str, object: &Node, graph: Option<&Node>) {
-        let duplet = Duplet::new(
+        let duplet = Term::pair(
             self.namer.term(subject),
-            Term::name(self.namer.iri(predicate)),
-            self.namer.term(object),
-        );
+            Term::pair(
+                Term::name(self.namer.iri(predicate)),
+                self.namer.term(object),
+            ),
+        )
+        .to_duplet();
         match graph {
             Some(node) => {
                 // A context is a name, not notation: it is not quoted.
@@ -933,8 +950,8 @@ mod tests {
         assert_eq!(
             written,
             [
-                "doc | schema.Person: rdf.type rdfs.Class",
-                "http://example.org/g | schema.Person: rdf.type rdfs.Class",
+                "doc | (schema.Person (rdf.type rdfs.Class))",
+                "http://example.org/g | (schema.Person (rdf.type rdfs.Class))",
                 "doc | rdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'",
                 "doc | rdfs: namespace 'http://www.w3.org/2000/01/rdf-schema#'",
                 "doc | schema: namespace 'https://schema.org/'",

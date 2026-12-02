@@ -7,12 +7,12 @@
 //!
 //! | JSON | link |
 //! |---|---|
-//! | item `Q42` | `wd.Q42: rdf.type wikibase.Item` |
-//! | label `en: Douglas Adams` | `wd.Q42: rdfs.label (@en 'Douglas Adams')` |
-//! | description | `wd.Q42: schema.description (@en ...)` |
-//! | alias | `wd.Q42: skos.altLabel (@en ...)` |
-//! | claim `P31: Q5` | `wd.Q42: wdt.P31 wd.Q5` |
-//! | property `P31` | `wd.P31: wikibase.directClaim wdt.P31` and its `wikibase.propertyType` |
+//! | item `Q42` | `(wd.Q42 (rdf.type wikibase.Item))` |
+//! | label `en: Douglas Adams` | `(wd.Q42 (rdfs.label (@en 'Douglas Adams')))` |
+//! | description | `(wd.Q42 (schema.description (@en ...)))` |
+//! | alias | `(wd.Q42 (skos.altLabel (@en ...)))` |
+//! | claim `P31: Q5` | `(wd.Q42 (wdt.P31 wd.Q5))` |
+//! | property `P31` | `(wd.P31 (wikibase.directClaim wdt.P31))` and its `wikibase.propertyType` |
 //!
 //! Only the best statements of a property are read (the preferred ones if
 //! there are any, the normal ones otherwise, never a deprecated one), which
@@ -434,26 +434,26 @@ mod tests {
         assert_eq!(
             links(&imported),
             [
-                "wd.P31: rdf.type wikibase.Property",
-                "wd.P31: wikibase.propertyType wikibase.WikibaseItem",
-                "wd.P31: wikibase.directClaim wdt.P31",
-                "wd.P31: rdfs.label (@en 'instance of')",
-                "wd.Q42: rdf.type wikibase.Item",
-                "wd.Q42: rdfs.label (@en 'Douglas Adams')",
-                "wd.Q42: schema.description (@en 'English writer and humorist')",
-                "wd.Q42: skos.altLabel (@en 'Douglas Noel Adams')",
-                "wd.Q42: skos.altLabel (@en DNA)",
+                "(wd.P31 (rdf.type wikibase.Property))",
+                "(wd.P31 (wikibase.propertyType wikibase.WikibaseItem))",
+                "(wd.P31 (wikibase.directClaim wdt.P31))",
+                "(wd.P31 (rdfs.label (@en 'instance of')))",
+                "(wd.Q42 (rdf.type wikibase.Item))",
+                "(wd.Q42 (rdfs.label (@en 'Douglas Adams')))",
+                "(wd.Q42 (schema.description (@en 'English writer and humorist')))",
+                "(wd.Q42 (skos.altLabel (@en 'Douglas Noel Adams')))",
+                "(wd.Q42 (skos.altLabel (@en DNA)))",
                 // Only the preferred occupation, never the deprecated one.
-                "wd.Q42: wdt.P106 wd.Q36180",
-                "wd.Q42: wdt.P1477 (@en 'Douglas Noël Adams')",
-                "wd.Q42: wdt.P18 'http://commons.wikimedia.org/wiki/Special:FilePath/Douglas_adams_portrait.jpg'",
-                "wd.Q42: wdt.P2048 (xsd.decimal 1.96)",
-                "wd.Q42: wdt.P214 (xsd.string 113230702)",
-                "wd.Q42: wdt.P31 wd.Q5",
-                "wd.Q42: wdt.P569 (xsd.dateTime '1952-03-11T00:00:00Z')",
-                "wd.Q42: wdt.P570 (xsd.dateTime '2001-01-01T00:00:00Z')",
-                "wd.Q42: wdt.P625 (geo.wktLiteral 'Point(0.12 52.2)')",
-                "wd.Q42: wdt.P856 'https://douglasadams.com/'",
+                "(wd.Q42 (wdt.P106 wd.Q36180))",
+                "(wd.Q42 (wdt.P1477 (@en 'Douglas Noël Adams')))",
+                "(wd.Q42 (wdt.P18 'http://commons.wikimedia.org/wiki/Special:FilePath/Douglas_adams_portrait.jpg'))",
+                "(wd.Q42 (wdt.P2048 (xsd.decimal 1.96)))",
+                "(wd.Q42 (wdt.P214 (xsd.string 113230702)))",
+                "(wd.Q42 (wdt.P31 wd.Q5))",
+                "(wd.Q42 (wdt.P569 (xsd.dateTime '1952-03-11T00:00:00Z')))",
+                "(wd.Q42 (wdt.P570 (xsd.dateTime '2001-01-01T00:00:00Z')))",
+                "(wd.Q42 (wdt.P625 (geo.wktLiteral 'Point(0.12 52.2)')))",
+                "(wd.Q42 (wdt.P856 'https://douglasadams.com/'))",
             ]
         );
         assert_eq!(
@@ -476,7 +476,7 @@ mod tests {
     fn every_language_is_kept_unless_some_are_asked_for() {
         let all = links(&read(DOUGLAS, &[]));
         assert!(
-            all.contains(&"wd.Q42: rdfs.label (@ru 'Дуглас Адамс')".to_owned()),
+            all.contains(&"(wd.Q42 (rdfs.label (@ru 'Дуглас Адамс')))".to_owned()),
             "{all:?}"
         );
         let english = links(&read(DOUGLAS, &["en"]));
@@ -488,8 +488,8 @@ mod tests {
         let entity =
             r#"{"type":"item","id":"Q5","labels":{"en":{"language":"en","value":"human"}}}"#;
         let expected = [
-            "wd.Q5: rdf.type wikibase.Item",
-            "wd.Q5: rdfs.label (@en human)",
+            "(wd.Q5 (rdf.type wikibase.Item))",
+            "(wd.Q5 (rdfs.label (@en human)))",
         ];
         assert_eq!(links(&read(entity, &[])), expected);
         assert_eq!(links(&read(&format!("[{entity}]"), &[])), expected);

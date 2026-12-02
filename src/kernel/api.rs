@@ -521,11 +521,11 @@ mod tests {
     #[test]
     fn prove_merge_render_conformance() {
         let r = run_value(
-            &json!({"command":"prove","network":{"t":"rdfs9:\n  and\n    rule rdfs9\n    (($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\n"},"goal":"a: c a"}),
+            &json!({"command":"prove","network":{"t":"rdfs9: rule (and ($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\n"},"goal":"a: c a"}),
         );
         assert_eq!(r["verdict"], "proven");
         let r = run_value(
-            &json!({"command":"merge","inputs":[{"name":"zfc","text":"f: axiom f\n"},{"name":"afa","text":"g: axiom g\n"}],"policy":"exclusive: f g\n"}),
+            &json!({"command":"merge","inputs":[{"name":"zfc","text":"f: axiom f\n"},{"name":"afa","text":"g: axiom g\n"}],"policy":"exclusive\n  f g\n"}),
         );
         assert_eq!(r["conflicts"].as_array().unwrap().len(), 1);
         assert!(r["lino"].as_str().unwrap().contains("zfc.f: axiom zfc.f"));
@@ -550,7 +550,7 @@ mod tests {
         assert_eq!(r["value"], "true");
     }
 
-    const CLOSED: &str = "closed:\n  and\n    foundation closed\n    extends core\n    negation no\n    evidence-none absent\n    verdict-none refuted\n";
+    const CLOSED: &str = "closed: foundation closed\n  extends core\n  negation no\n  evidence-none absent\n  verdict-none refuted\n";
 
     #[test]
     fn a_request_selects_its_foundation() {
@@ -585,7 +585,7 @@ mod tests {
             .contains("foundation `nope` is not declared"));
         // The default itself is redefinable.
         let r = run_value(
-            &json!({"command":"foundation","foundations":"core:\n  and\n    foundation core\n    max-depth 4\n"}),
+            &json!({"command":"foundation","foundations":"core: foundation core\n  max-depth 4\n"}),
         );
         assert_eq!(r["name"], "core");
         assert!(r["report"]
@@ -602,9 +602,9 @@ mod tests {
 
     #[test]
     fn a_foundation_renames_the_notation_keywords() {
-        let ru = "ru:\n  and\n    foundation ru\n    conjunction и\n    disjunction или\n    rule правило\n";
+        let ru = "ru: foundation ru\n  conjunction и\n  disjunction или\n  rule правило\n";
         let r = run_value(
-            &json!({"command":"prove","foundation":"ru","foundations":ru,"network":"r:\n  и\n    правило r\n    (($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\n","goal":"a: c a"}),
+            &json!({"command":"prove","foundation":"ru","foundations":ru,"network":"r: правило (и ($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\n","goal":"a: c a"}),
         );
         assert_eq!(r["verdict"], "proven", "{r}");
         let r = run_value(
@@ -626,21 +626,24 @@ mod tests {
         );
         let r = run_value(&json!({"command":"lint","network":"x:\n  and\n    a x\n    b x\n"}));
         assert_eq!(r["clean"], true);
+        // A description is not a second definition.
+        let r = run_value(&json!({"command":"lint","network":"x: a x\n  b x\nx\n  p o\n"}));
+        assert_eq!(r["clean"], true);
     }
 
     #[test]
     fn rendering_reports_the_foundation_of_the_rendered_text() {
         let r = run_value(
-            &json!({"command":"render","network":"m:\n  and\n    rule m\n    ($x: man $x) ($x: mortal $x)\n","lexicon":"ru: lexicon ru\nru.rule: правило rule\nru.and: и and\n","base":"ru"}),
+            &json!({"command":"render","network":"m: rule (and ($x: man $x) (alive $x)) ($x: mortal $x)\n","lexicon":"ru: lexicon ru\nru.rule: правило rule\nru.and: и and\n","base":"ru"}),
         );
         assert_eq!(r["lossless"], true, "{r}");
         assert_eq!(r["foundation"], "core.ru");
         assert_eq!(
             r["lino"],
-            "m:\n  и\n    правило m\n    ($x: man $x) ($x: mortal $x)\n"
+            "m: правило (и ($x: man $x) (alive $x)) ($x: mortal $x)\n"
         );
         let back = run_value(
-            &json!({"command":"prove","foundation":"core.ru","foundations":r["foundation_lino"],"network":{"k":r["lino"],"facts":"socrates: man socrates\n"},"goal":"socrates: mortal socrates"}),
+            &json!({"command":"prove","foundation":"core.ru","foundations":r["foundation_lino"],"network":{"k":r["lino"],"facts":"socrates: man socrates\n(alive socrates)\n"},"goal":"socrates: mortal socrates"}),
         );
         assert_eq!(back["verdict"], "proven", "{back}");
     }

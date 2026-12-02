@@ -82,6 +82,14 @@ fn hash_of(duplet: &Duplet) -> u64 {
     hasher.finish()
 }
 
+/// The first word of the property of a description: `p` in the anonymous
+/// link `(x (p o))`. A named link, and an anonymous one whose target is a
+/// single name, has none.
+#[must_use]
+pub fn property_of(duplet: &Duplet) -> Option<&Term> {
+    (duplet.is_anonymous() && matches!(duplet.target, Term::Pair(..))).then(|| duplet.target.head())
+}
+
 /// An indexed set of duplets with provenance, read under a foundation.
 #[derive(Clone, Debug)]
 pub struct Network {
@@ -90,6 +98,9 @@ pub struct Network {
     by_source: BTreeMap<Term, Vec<usize>>,
     by_target: BTreeMap<Term, Vec<usize>>,
     by_head: BTreeMap<Term, Vec<usize>>,
+    /// The descriptions `(x (p o))`, found by the first word `p` of the
+    /// property.
+    by_property: BTreeMap<Term, Vec<usize>>,
     /// The facts of a duplet, found by its hash: the duplet itself is kept
     /// once, in its fact.
     by_duplet: BTreeMap<u64, Vec<usize>>,
@@ -120,6 +131,7 @@ impl Network {
             by_source: BTreeMap::new(),
             by_target: BTreeMap::new(),
             by_head: BTreeMap::new(),
+            by_property: BTreeMap::new(),
             by_duplet: BTreeMap::new(),
             contexts: Vec::new(),
             next_ordinal: BTreeMap::new(),
@@ -199,6 +211,12 @@ impl Network {
             .entry(fact.duplet.id.head().clone())
             .or_default()
             .push(idx);
+        if let Some(property) = property_of(&fact.duplet) {
+            self.by_property
+                .entry(property.clone())
+                .or_default()
+                .push(idx);
+        }
         self.by_duplet.entry(hash).or_default().push(idx);
         self.facts.push(fact);
         true
@@ -328,6 +346,12 @@ impl Network {
     /// lists `(head ...)`, plus the named facts of `head` itself.
     pub fn with_head<'a>(&'a self, head: &'a Term) -> impl Iterator<Item = &'a Fact> + 'a {
         self.lookup(&self.by_head, head)
+    }
+
+    /// The descriptions whose property starts with `property`: the
+    /// anonymous links `(x (property ...))`, whatever they describe.
+    pub fn with_property<'a>(&'a self, property: &'a Term) -> impl Iterator<Item = &'a Fact> + 'a {
+        self.lookup(&self.by_property, property)
     }
 
     /// True when the exact duplet is asserted in any context.
@@ -515,7 +539,7 @@ mod tests {
     fn desugars_every_shape_into_duplets() {
         let net = Network::from_lino(
             "t",
-            "type: type type\nx: a b c\n(a b)\nsolo\nu: v\nr: (($x: $c $x) ($c: $d $c)) ($x: $d $x)\n",
+            "type: type type\nx: a b c\n(a b)\nsolo\nu: v\nr: rule (and ($x: $c $x) ($c: $d $c)) ($x: $d $x)\nu\n  p o\n",
         )
         .unwrap();
         let lines: Vec<String> = net.facts().iter().map(|f| f.duplet.to_string()).collect();
@@ -525,9 +549,10 @@ mod tests {
                 "type: type type",
                 "x: a (b c)",
                 "(a b)",
-                "solo: solo solo",
+                // A name alone only refers; it is not a link.
                 "u: v v",
-                "r: (($x: $c $x) ($c: $d $c)) ($x: $d $x)",
+                "r: rule (and ($x: $c $x) ($c: $d $c) ($x: $d $x))",
+                "(u (p o))",
             ]
         );
         assert_eq!(net.len(), 6);
@@ -555,14 +580,18 @@ mod tests {
     fn indexes_answer_by_position() {
         let net = Network::from_lino(
             "t",
-            "child:\n  and\n    parent-a child\n    parent-b child\n",
+            "child: parent-a child\n  parent-b child\n  label a child\n",
         )
         .unwrap();
         let child = Term::name("child");
-        assert_eq!(net.with_id(&child).count(), 2);
-        assert_eq!(net.with_target(&child).count(), 2);
+        assert_eq!(net.with_id(&child).count(), 1);
+        assert_eq!(net.with_target(&child).count(), 1);
         assert_eq!(net.with_source(&Term::name("parent-a")).count(), 1);
-        assert_eq!(net.names().len(), 3);
+        // The descriptions of a link are found from it and by property.
+        assert_eq!(net.with_source(&child).count(), 2);
+        assert_eq!(net.with_property(&Term::name("parent-b")).count(), 1);
+        assert_eq!(net.with_property(&Term::name("label")).count(), 1);
+        assert_eq!(net.names().len(), 5);
     }
 
     #[test]

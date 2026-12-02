@@ -295,7 +295,7 @@ mod tests {
         let ru = lexicons.lexicon("ru");
         let net = Network::from_lino(
             "k",
-            "mortality:\n  and\n    rule mortality\n    ($x: human $x) ($x: mortal $x)\nsocrates: human socrates\n",
+            "mortality: rule ($x: human $x) ($x: mortal $x)\nsocrates: human socrates\n  label a man\n",
         )
         .unwrap();
         let goal = parse_duplet_in("socrates: mortal socrates", net.foundation()).unwrap();
@@ -315,7 +315,7 @@ mod tests {
         // reads back to the rendered links under the rendered foundation ...
         let text = rendered.to_lino();
         assert!(
-            text.contains("mortality:\n  и\n    правило mortality\n"),
+            text.contains("mortality: правило ($x: человек $x) ($x: смертный $x)\n"),
             "{text}"
         );
         let reread = Network::from_lino_in("k", &text, rendered.foundation_handle()).unwrap();

@@ -710,7 +710,7 @@ pub fn run_document(name: &str, text: &str, base: &Network) -> Result<Report, Ke
 mod tests {
     use super::*;
 
-    const SUITE: &str = "case self-loops\n  given k\n    a: a a\n    b: b b\n  expect (equivalent a b) proven\n  expect (equivalent a b named) refuted\n  expect (count k) 2\n  expect (count) 2\ncase rules\n  given t\n    rdfs9:\n      and\n        rule rdfs9\n        (($x: $c $x) ($c: $d $c)) ($x: $d $x)\n    a: b a\n    b: c b\n  expect (prove (a: c a)) proven\n  expect (prove (c: a c)) unknown\n  expect (reason (c: a c)) not-derivable-within-axioms\n  expect (is-a a c) true\n  expect (derived) 1\n";
+    const SUITE: &str = "case self-loops\n  given k\n    a: a a\n    b: b b\n  expect (equivalent a b) proven\n  expect (equivalent a b named) refuted\n  expect (count k) 2\n  expect (count) 2\ncase rules\n  given t\n    rdfs9: rule (and ($x: $c $x) ($c: $d $c)) ($x: $d $x)\n    a: b a\n    b: c b\n  expect (prove (a: c a)) proven\n  expect (prove (c: a c)) unknown\n  expect (reason (c: a c)) not-derivable-within-axioms\n  expect (is-a a c) true\n  expect (derived) 1\n";
 
     #[test]
     fn parses_and_runs() {
@@ -746,7 +746,7 @@ mod tests {
 
     #[test]
     fn merge_and_render_queries() {
-        let text = "case m\n  given policy\n    exclusive: foundation anti-foundation\n    ru: lexicon ru\n    ru.set: множество set\n    ru.type: тип type\n  given zfc\n    set: type set\n    foundation: axiom foundation\n  given afa\n    set: type set\n    anti-foundation: axiom anti-foundation\n  expect (merge-conflicts zfc afa) 1\n  expect (merge-contains zfc afa (zfc.foundation: axiom zfc.foundation)) true\n  expect (merge-contains zfc afa (set: type set)) true\n  expect (render ru (set: type set)) (множество: тип множество)\n  expect (lossless ru zfc) true\n  expect (missing ru zfc) 2\n  expect (same-shape zfc afa) true\n";
+        let text = "case m\n  given policy\n    exclusive\n      foundation anti-foundation\n    ru: lexicon ru\n    ru.set: множество set\n    ru.type: тип type\n  given zfc\n    set: type set\n    foundation: axiom foundation\n  given afa\n    set: type set\n    anti-foundation: axiom anti-foundation\n  expect (merge-conflicts zfc afa) 1\n  expect (merge-contains zfc afa (zfc.foundation: axiom zfc.foundation)) true\n  expect (merge-contains zfc afa (set: type set)) true\n  expect (render ru (set: type set)) (множество: тип множество)\n  expect (lossless ru zfc) true\n  expect (missing ru zfc) 2\n  expect (same-shape zfc afa) true\n";
         let report = run_document("t", text, &Network::new()).unwrap();
         assert!(report.ok(), "{}", report.summary());
     }
@@ -768,7 +768,7 @@ mod tests {
 
     #[test]
     fn a_case_selects_and_declares_its_foundation() {
-        let text = "case closed-world\n  given foundations\n    closed:\n      and\n        foundation closed\n        extends core\n        negation no\n        evidence-none absent\n        verdict-none refuted\n  expect (foundation) core\n  expect (prove (q: true q)) unknown\ncase closed-world-selected\n  given foundations\n    closed:\n      and\n        foundation closed\n        extends core\n        negation no\n        evidence-none absent\n        verdict-none refuted\n  foundation closed\n  given facts\n    p: true p\n    (no (r: true r))\n  expect (foundation) closed\n  expect (word negation) no\n  expect (status negation) user-overridden\n  expect (status rule) host-seed\n  expect (value (q: true q)) absent\n  expect (prove (q: true q)) refuted\n  expect (reason (q: true q)) not-derivable-within-axioms\n  expect (prove (r: true r)) refuted\n  expect (reason (r: true r)) negation-derived\n  expect (prove (p: true p)) proven\n";
+        let text = "case closed-world\n  given foundations\n    closed: foundation closed\n      extends core\n      negation no\n      evidence-none absent\n      verdict-none refuted\n  expect (foundation) core\n  expect (prove (q: true q)) unknown\ncase closed-world-selected\n  given foundations\n    closed: foundation closed\n      extends core\n      negation no\n      evidence-none absent\n      verdict-none refuted\n  foundation closed\n  given facts\n    p: true p\n    (no (r: true r))\n  expect (foundation) closed\n  expect (word negation) no\n  expect (status negation) user-overridden\n  expect (status rule) host-seed\n  expect (value (q: true q)) absent\n  expect (prove (q: true q)) refuted\n  expect (reason (q: true q)) not-derivable-within-axioms\n  expect (prove (r: true r)) refuted\n  expect (reason (r: true r)) negation-derived\n  expect (prove (p: true p)) proven\n";
         let report = run_document("t", text, &Network::new()).unwrap();
         assert!(report.ok(), "{}", report.summary());
         let err = run_document("t", "case x\n  foundation nope\n", &Network::new()).unwrap_err();
@@ -777,9 +777,10 @@ mod tests {
 
     #[test]
     fn statements_nest_under_given_statements() {
-        // The maintainer's nested spelling of an additional parent: the
-        // indented line is the anonymous link `((x: a x) (b x))`.
-        let text = "case nested\n  given k\n    x: a x\n      b x\n  expect (count) 2\n  expect (contains ((x: a x) (b x))) true\n  expect (reads 'x: (a x) and (b x)') 2\n  expect (reads 'x: (a x) and b') invalid\n  expect (reads-as 'x: a x' k) false\n";
+        // A line indented under a definition describes the defined link: the
+        // additional parent `b x` is the anonymous link `(x (b x))`, and the
+        // definition of `x` stays the one link `x: a x`.
+        let text = "case nested\n  given k\n    x: a x\n      b x\n  expect (count) 2\n  expect (contains (x (b x))) true\n  expect (contains (x: a x)) true\n  expect (is-a x a) true\n  expect (is-a x b) true\n  expect (reads 'x: (a x) and (b x)') 2\n  expect (reads 'x: (a x) and b') invalid\n  expect (reads-as 'x: a x' k) false\n";
         let report = run_document("t", text, &Network::new()).unwrap();
         assert!(report.ok(), "{}", report.summary());
     }

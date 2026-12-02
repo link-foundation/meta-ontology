@@ -260,11 +260,12 @@ impl fmt::Display for Term {
 }
 
 impl fmt::Display for Duplet {
-    /// Top-level, low-parentheses Links Notation: `id: source target`, or
-    /// `(source target)` for anonymous duplets.
+    /// Top-level, low-parentheses Links Notation: `id: source target`. An
+    /// anonymous duplet is written as the list that names it, so
+    /// `((a b) c)` is the flat `(a b c)` the reader nests the same way.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.is_anonymous() {
-            write!(f, "({} {})", self.source, self.target)
+            write!(f, "{}", self.id)
         } else {
             write!(f, "{}: {} {}", self.id, self.source, self.target)
         }
@@ -311,7 +312,8 @@ mod tests {
         )
         .normalized();
         assert!(d.is_anonymous());
-        assert_eq!(d.to_string(), "((s zero) (nat (s zero)))");
+        // Written as the list that names it: `((s zero) (nat (s zero)))`.
+        assert_eq!(d.to_string(), "(s zero (nat (s zero)))");
         assert_eq!(Duplet::point("a").normalized(), Duplet::point("a"));
     }
 

@@ -2,11 +2,12 @@
 //!
 //! A line of the table is
 //! `assertion-uri <tab> relation <tab> start <tab> end <tab> json`, and an
-//! edge is one link named by its start:
+//! edge is one link that describes its start:
 //!
 //! ```text
 //! /a/[/r/IsA/,/c/en/cat/,/c/en/animal/]  /r/IsA  /c/en/cat  /c/en/animal  {"weight": 2.0}
-//! cn.c/en/cat: cn.r/IsA cn.c/en/animal
+//! cn.c/en/cat
+//!   cn.r/IsA cn.c/en/animal
 //! ```
 //!
 //! A table of only `relation`, `start` and `end` is read the same way. A
@@ -71,7 +72,7 @@ mod tests {
     use super::super::{import, Format, Options};
 
     #[test]
-    fn an_edge_is_a_link_named_by_its_start() {
+    fn an_edge_is_a_link_that_describes_its_start() {
         let text = "/a/[/r/IsA/,/c/en/cat/,/c/en/animal/]\t/r/IsA\t/c/en/cat\t/c/en/animal\t{\"weight\": 2.0}\n\
                     \n\
                     /r/RelatedTo\t/c/en/cat\t/c/fr/chat\r\n\
@@ -82,9 +83,9 @@ mod tests {
         assert_eq!(
             links,
             [
-                "cn.c/en/cat: cn.r/IsA cn.c/en/animal",
-                "cn.c/en/cat: cn.r/RelatedTo cn.c/fr/chat",
-                "cn.c/en/cat: cn.r/ExternalURL dbr.Cat",
+                "(cn.c/en/cat (cn.r/IsA cn.c/en/animal))",
+                "(cn.c/en/cat (cn.r/RelatedTo cn.c/fr/chat))",
+                "(cn.c/en/cat (cn.r/ExternalURL dbr.Cat))",
                 "cn: namespace 'http://conceptnet.io/'",
                 "dbr: namespace 'http://dbpedia.org/resource/'",
             ]

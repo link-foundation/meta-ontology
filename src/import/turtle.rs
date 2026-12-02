@@ -590,26 +590,26 @@ lines with a "quote" and a tab\t""" ;
         assert_eq!(
             links(Format::Turtle, text),
             [
-                "ex.Dog: rdf.type rdfs.Class",
-                "ex.Dog: rdfs.subClassOf ex.Animal",
-                "ex.Dog: rdfs.subClassOf ex.Pet",
-                "ex.Dog: rdfs.label (@en dog)",
-                "ex.Dog: rdfs.label (@de Hund)",
-                "ex.Dog: rdfs.label (xsd.string plain)",
-                "ex.Dog: ex.legs (xsd.integer 4)",
-                "ex.Dog: ex.weight (xsd.decimal 12.5)",
-                "ex.Dog: ex.speed (xsd.double 1.2e1)",
-                "ex.Dog: ex.tame (xsd.boolean true)",
-                "ex.Dog: ex.born (xsd.date 2020-01-02)",
+                "(ex.Dog (rdf.type rdfs.Class))",
+                "(ex.Dog (rdfs.subClassOf ex.Animal))",
+                "(ex.Dog (rdfs.subClassOf ex.Pet))",
+                "(ex.Dog (rdfs.label (@en dog)))",
+                "(ex.Dog (rdfs.label (@de Hund)))",
+                "(ex.Dog (rdfs.label (xsd.string plain)))",
+                "(ex.Dog (ex.legs (xsd.integer 4)))",
+                "(ex.Dog (ex.weight (xsd.decimal 12.5)))",
+                "(ex.Dog (ex.speed (xsd.double 1.2e1)))",
+                "(ex.Dog (ex.tame (xsd.boolean true)))",
+                "(ex.Dog (ex.born (xsd.date 2020-01-02)))",
                 format!(
-                    "ex.Dog: ex.note (xsd.string {})",
+                    "(ex.Dog (ex.note (xsd.string {})))",
                     links_notation::quote_reference("two\nlines with a \"quote\" and a tab\t")
                 )
                 .as_str(),
-                "doc.local: ex.sees ex.base/relative",
-                "doc.local: ex.sees ex.base/#fragment",
-                "doc.local: ex.sees ex.a.b",
-                "doc.local: ex.sees ex.with,comma",
+                "(doc.local (ex.sees ex.base/relative))",
+                "(doc.local (ex.sees ex.base/#fragment))",
+                "(doc.local (ex.sees ex.a.b))",
+                "(doc.local (ex.sees ex.with,comma))",
             ]
         );
     }
@@ -625,18 +625,18 @@ _:c ex:items ( ex:x 2 ( ) ) .
         assert_eq!(
             links(Format::Turtle, text),
             [
-                "_.doc.g.1: ex.name (xsd.string Bob)",
-                "_.doc.g.1: ex.knows _.doc.b.c",
-                "ex.a: ex.knows _.doc.g.1",
-                "ex.a: ex.knows _.doc.g.2",
-                "_.doc.g.3: rdf.first ex.x",
-                "_.doc.g.3: rdf.rest _.doc.g.4",
-                "_.doc.g.4: rdf.first (xsd.integer 2)",
-                "_.doc.g.4: rdf.rest _.doc.g.5",
-                "_.doc.g.5: rdf.first rdf.nil",
-                "_.doc.g.5: rdf.rest rdf.nil",
-                "_.doc.b.c: ex.items _.doc.g.3",
-                "_.doc.g.6: ex.p ex.o",
+                "(_.doc.g.1 (ex.name (xsd.string Bob)))",
+                "(_.doc.g.1 (ex.knows _.doc.b.c))",
+                "(ex.a (ex.knows _.doc.g.1))",
+                "(ex.a (ex.knows _.doc.g.2))",
+                "(_.doc.g.3 (rdf.first ex.x))",
+                "(_.doc.g.3 (rdf.rest _.doc.g.4))",
+                "(_.doc.g.4 (rdf.first (xsd.integer 2)))",
+                "(_.doc.g.4 (rdf.rest _.doc.g.5))",
+                "(_.doc.g.5 (rdf.first rdf.nil))",
+                "(_.doc.g.5 (rdf.rest rdf.nil))",
+                "(_.doc.b.c (ex.items _.doc.g.3))",
+                "(_.doc.g.6 (ex.p ex.o))",
             ]
         );
     }
@@ -648,8 +648,8 @@ _:c ex:items ( ex:x 2 ( ) ) .
         assert_eq!(
             links(Format::NTriples, nt),
             [
-                "'http://example.org/a': 'http://example.org/p' (@fr café)",
-                "_.doc.b.b1: 'http://example.org/p' (xsd.integer 1)"
+                "('http://example.org/a' ('http://example.org/p' (@fr café)))",
+                "(_.doc.b.b1 ('http://example.org/p' (xsd.integer 1)))"
             ]
         );
         let nq = "<http://example.org/a> <http://example.org/p> <http://example.org/o> <http://example.org/g> .\n\
@@ -658,9 +658,9 @@ _:c ex:items ( ex:x 2 ( ) ) .
         assert_eq!(
             links(Format::NQuads, nq),
             [
-                "'http://example.org/a': 'http://example.org/p' 'http://example.org/o' @ http://example.org/g",
-                "'http://example.org/a': 'http://example.org/p' 'http://example.org/o' @ _.doc.b.g",
-                "'http://example.org/a': 'http://example.org/p' 'http://example.org/o'",
+                "('http://example.org/a' ('http://example.org/p' 'http://example.org/o')) @ http://example.org/g",
+                "('http://example.org/a' ('http://example.org/p' 'http://example.org/o')) @ _.doc.b.g",
+                "('http://example.org/a' ('http://example.org/p' 'http://example.org/o'))",
             ]
         );
     }
@@ -733,14 +733,14 @@ _:c ex:items ( ex:x 2 ( ) ) .
         assert_eq!(
             links(Format::Turtle, text),
             [
-                "e.a: e.p (xsd.integer 1)",
-                "e.a: e.p (xsd.decimal -2.50)",
-                "e.a: e.p (xsd.double +3E-2)",
-                "e.a: e.p (xsd.decimal .5)",
-                "e.a: e.p (xsd.double 7.e1)",
-                "e.b: e.p (xsd.integer 8)",
-                "e.c: e.p (xsd.boolean false)",
-                "e.c: e.p e.trueish",
+                "(e.a (e.p (xsd.integer 1)))",
+                "(e.a (e.p (xsd.decimal -2.50)))",
+                "(e.a (e.p (xsd.double +3E-2)))",
+                "(e.a (e.p (xsd.decimal .5)))",
+                "(e.a (e.p (xsd.double 7.e1)))",
+                "(e.b (e.p (xsd.integer 8)))",
+                "(e.c (e.p (xsd.boolean false)))",
+                "(e.c (e.p e.trueish))",
             ]
         );
     }

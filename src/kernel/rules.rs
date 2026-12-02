@@ -1,9 +1,10 @@
 //! Rule interpretation with coinductive tabling.
 //!
-//! Inference rules are data (a definition that lists `rule r` and a shape
-//! `(premises) (conclusions)`), and the kernel only knows how to match
-//! premises and instantiate conclusions until a fixed point or a resource
-//! bound is reached. It never hangs: cycles are tabled and open-ended term
+//! Inference rules are data. A rule cannot exist without its premises and
+//! its conclusions, so they are its definition,
+//! `name: rule (premises) (conclusions)`, and the kernel only knows how to
+//! match premises and instantiate conclusions until a fixed point or a
+//! resource bound is reached. It never hangs: cycles are tabled and open-ended term
 //! growth is cut by the bound with an explicit `unknown` verdict.
 //!
 //! The words involved (the rule marker, the conjunction of premises, the
@@ -174,42 +175,40 @@ pub fn negation(d: &Duplet, foundation: &Foundation) -> Duplet {
 }
 
 impl Network {
-    /// Rules declared in the network: names `r` with `r: rule r` and shape
-    /// facts `r: (premises) (conclusions)` whose two sides are compound
-    /// terms. Rules without variables (ground implications) are allowed.
+    /// Rules declared in the network: every link defined
+    /// `r: rule (premises) (conclusions)`, `rule` being the rule word of
+    /// the foundation. Rules without variables (ground implications) are
+    /// allowed.
     #[must_use]
     pub fn rules(&self) -> Vec<Rule> {
         self.marked(&self.foundation().term(role::RULE))
     }
 
-    /// Statements of rule shape carried by the names typed by `marker`:
-    /// names `t` with `t: marker t` and a shape fact
-    /// `t: (premises) (conclusions)`.
+    /// Statements of rule shape defined under `marker`: every link
+    /// `t: marker (premises) (conclusions)`, stored with `marker` as its
+    /// source and the pair of both sides as its target.
     ///
     /// With the foundation's rule word these are the rules that derive;
     /// with any other word (`theorem`, `lemma`, `conjecture`, ...) they are
     /// statements stored as data, to be checked by
     /// [`Derivation::entails`](super::rules::Derivation) and never applied.
+    /// A link `t: marker t` only types `t` and carries no statement.
     #[must_use]
     pub fn marked(&self, marker: &Term) -> Vec<Rule> {
         let foundation = self.foundation();
         let mut out = Vec::new();
-        let names: Vec<Term> = self.instances_of(marker);
-        for name in names {
-            for f in self.with_id(&name) {
-                if f.duplet.source == *marker && f.duplet.target == name {
-                    continue;
-                }
-                let shaped = |t: &Term| matches!(t, Term::Pair(..) | Term::Link(_));
-                if !shaped(&f.duplet.source) || !shaped(&f.duplet.target) {
-                    continue;
-                }
-                out.push(Rule {
-                    name: name.clone(),
-                    premises: patterns_of(&f.duplet.source, foundation),
-                    conclusions: patterns_of(&f.duplet.target, foundation),
-                });
+        for f in self.with_source(marker) {
+            let Term::Pair(premises, conclusions) = &f.duplet.target else {
+                continue;
+            };
+            if f.duplet.is_anonymous() || !matches!(f.duplet.id, Term::Name(_)) {
+                continue;
             }
+            out.push(Rule {
+                name: f.duplet.id.clone(),
+                premises: patterns_of(premises, foundation),
+                conclusions: patterns_of(conclusions, foundation),
+            });
         }
         out
     }
@@ -347,9 +346,7 @@ mod tests {
 
     #[test]
     fn transitivity_rule_reaches_fixed_point_on_cycles() {
-        let n = net(
-            "rdfs9:\n  and\n    rule rdfs9\n    (($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\nc: a c\n",
-        );
+        let n = net("rdfs9: rule (($x: $c $x) ($c: $d $c)) ($x: $d $x)\na: b a\nb: c b\nc: a c\n");
         let d = n.saturate(Bounds::default());
         assert_eq!(d.stop, Stop::FixedPoint);
         assert!(d.holds(&Duplet::new(
@@ -372,7 +369,7 @@ mod tests {
 
     #[test]
     fn unbounded_growth_stops_at_bound() {
-        let n = net("succ:\n  and\n    rule succ\n    (nat $n) (nat (s $n))\n(nat zero)\n");
+        let n = net("succ: rule (nat $n) (nat (s $n))\n(nat zero)\n");
         let d = n.saturate(Bounds {
             max_facts: 5,
             max_rounds: 64,
@@ -387,8 +384,7 @@ mod tests {
 
     #[test]
     fn negative_premises_and_conclusions() {
-        let n =
-            net("r:\n  and\n    rule r\n    ($x: dead $x) (not ($x: alive $x))\nbob: dead bob\n");
+        let n = net("r: rule ($x: dead $x) (not ($x: alive $x))\nbob: dead bob\n");
         let d = n.saturate(Bounds::default());
         let alive = Duplet::new(Term::name("bob"), Term::name("alive"), Term::name("bob"));
         let core = Foundation::core();
