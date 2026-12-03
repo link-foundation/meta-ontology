@@ -427,6 +427,55 @@ mod tests {
     }
 
     #[test]
+    fn rdfs_entailment_survives_a_dataset_round_trip_with_scoped_blank_nodes() {
+        let network = json!([
+            { "name": "course", "format": "turtle", "text": concat!(
+                "@prefix ex: <https://example.org/class/> .\n",
+                "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n",
+                "ex:Student rdfs:subClassOf ex:Person .\n",
+                "ex:Person rdfs:subClassOf ex:Thing .\n",
+                "_:learner a ex:Student .\n",
+            ) },
+            { "name": "catalog", "format": "turtle", "text": concat!(
+                "@prefix ex: <https://example.org/class/> .\n",
+                "_:learner a ex:Document .\n",
+            ) },
+        ]);
+        let exported = run(&json!({"command":"export","format":"nquads",
+            "context":"course","network":network}));
+        assert_eq!(exported["ok"], true, "{exported}");
+        let imported = json!([{"name":"course","format":"nquads","text":exported["text"]}]);
+        let hash = |network| {
+            let result = run(&json!({"command":"hash","mode":"named","network":network}));
+            assert_eq!(result["ok"], true, "{result}");
+            result["hash"].clone()
+        };
+        assert_eq!(hash(&network), hash(&imported));
+
+        let mut documents = imported.as_array().unwrap().clone();
+        documents.push(json!({"name":"theories.rdf",
+            "text":include_str!("../../networks/theories/rdf.lino")}));
+        let prove = |goal| {
+            let result = run(&json!({"command":"prove","network":documents,"goal":goal}));
+            assert_eq!(result["ok"], true, "{result}");
+            result["verdict"].clone()
+        };
+        assert_eq!(prove("('https://example.org/class/Student' (rdfs.subClassOf 'https://example.org/class/Thing'))"), "proven");
+        assert_eq!(
+            prove("(_.course.b.learner (rdf.type 'https://example.org/class/Thing'))"),
+            "proven"
+        );
+        assert_eq!(
+            prove("(_.catalog.b.learner (rdf.type 'https://example.org/class/Document'))"),
+            "proven"
+        );
+        assert_eq!(
+            prove("(_.catalog.b.learner (rdf.type 'https://example.org/class/Thing'))"),
+            "unknown"
+        );
+    }
+
+    #[test]
     fn a_document_is_imported_by_format_or_by_file_name() {
         let by_format = run(&json!({
             "command": "import", "format": "turtle", "text": TURTLE, "context": "zoo",

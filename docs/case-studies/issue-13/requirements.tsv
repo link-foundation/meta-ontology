@@ -50,8 +50,8 @@ S6	partial	Whole translator semantics remain open	docs/case-studies/issue-13/ver
 S7	partial	Full ecosystem migrations and executable parity remain open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
 W1	verified	Representative upper roots and actual proof comparison	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
 W2	verified	Default root plus replaceable application interface	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
-W3	partial	Finite descriptions verified, full semantic self-hosting open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
-W4	partial	Scoped union and explicit alignment verified, general semantic merge open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+W3	partial	Every tested foundation recovers the complete eleven-basis catalog, full semantic self-hosting open	experiments/issue-13/describe.mjs
+W4	partial	All eleven applications prove in one scoped union, general semantic merge open	experiments/issue-13/foundations.mjs; js/test/grounded.test.mjs
 W5	partial	Actual link counts measured, global lower bound open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
 W6	partial	Syntax and data round trips verified, universal semantics open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
 W7	partial	Typed translator witness verified, full graph translator open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
