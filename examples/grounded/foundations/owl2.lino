@@ -1,0 +1,4 @@
+owl.Thing: owl.Class owl.Thing
+owl.Class: type owl.Class
+owl.Nothing: owl.Class owl.Nothing
+type: type type

@@ -24,6 +24,7 @@ pub mod api;
 pub mod bisimulation;
 pub mod conformance;
 pub mod foundation;
+mod grounded;
 pub mod merge;
 pub mod network;
 pub mod notation;

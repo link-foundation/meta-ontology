@@ -1,0 +1,3 @@
+sumo.Entity: sumo.Entity sumo.Entity
+sumo.Physical: sumo.Entity sumo.Physical
+sumo.Abstract: sumo.Entity sumo.Abstract

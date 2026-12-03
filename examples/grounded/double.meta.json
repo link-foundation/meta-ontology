@@ -1,0 +1,64 @@
+{
+  "kind": "Program",
+  "comments": [],
+  "imports": [],
+  "functions": [
+    {
+      "kind": "Function",
+      "name": "double",
+      "parameters": [
+        {
+          "name": "n",
+          "type": "integer"
+        }
+      ],
+      "returnType": "integer",
+      "body": {
+        "kind": "Block",
+        "statements": [
+          {
+            "kind": "Return",
+            "value": {
+              "kind": "Binary",
+              "operator": "multiply",
+              "left": {
+                "kind": "Name",
+                "name": "n",
+                "type": "integer"
+              },
+              "right": {
+                "kind": "Number",
+                "value": 2,
+                "type": "integer"
+              },
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "comments": [],
+      "blankAfter": true
+    }
+  ],
+  "main": {
+    "kind": "Block",
+    "statements": [
+      {
+        "kind": "Print",
+        "value": {
+          "kind": "Call",
+          "callee": "double",
+          "arguments": [
+            {
+              "kind": "Number",
+              "value": 21,
+              "type": "integer"
+            }
+          ],
+          "type": "integer"
+        },
+        "newline": true
+      }
+    ]
+  }
+}

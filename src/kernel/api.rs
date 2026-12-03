@@ -234,6 +234,11 @@ fn execute(req: &Map<String, Value>) -> Result<Value, KernelError> {
             "host": env!("CARGO_PKG_VERSION"),
         }));
     }
+    if command == "pattern-equivalent" {
+        let equivalent =
+            super::grounded::pattern_equivalent(str_arg(req, "a")?, str_arg(req, "b")?)?;
+        return Ok(json!({ "equivalent": equivalent }));
+    }
     let selection = Selection::of(req)?;
     let network_arg = |req: &Map<String, Value>, key: &str| selection.network(req, key);
     Ok(match command {
@@ -495,6 +500,9 @@ pub fn run_value(request: &Value) -> Value {
     let Some(obj) = request.as_object() else {
         return json!({ "ok": false, "error": "request must be a JSON object" });
     };
+    if obj.get("command").and_then(Value::as_str) == Some("grounded") {
+        return super::grounded::run(obj);
+    }
     match execute(obj) {
         Ok(mut result) => {
             if let Some(map) = result.as_object_mut() {

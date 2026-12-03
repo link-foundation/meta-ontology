@@ -1,0 +1,60 @@
+requirement	status	observation	evidence
+F01	verified	Five distinct exact and grounded forms	src/kernel/grounded/tests.rs#grounded_form_is_distinct_from_occurrence_bisimulation_and_exact_graph
+F02	verified	Rename and reorder without changing exact tables	src/kernel/grounded/tests.rs#recursion_materialization_and_renaming_are_explicit
+F03	verified	Opposite orientation markers with one anchor	src/kernel/grounded/tests.rs#marker_orientation_and_recursive_mirror
+F04	verified	Mirror all poles and marker with equal local tables	src/kernel/grounded/tests.rs#marker_orientation_and_recursive_mirror
+F04b	verified	Executable R1 proof and receipt preserved by mutual mirroring	src/kernel/grounded/tests.rs#admitted_meaning_membership_and_independent_receipts
+F05	verified	Reject nonorienting self-incidence patterns	src/kernel/grounded/tests.rs#marker_orientation_and_recursive_mirror
+F06	verified	Legacy unlabeled bisimulation collapses the MTS witness	src/kernel/grounded/tests.rs#grounded_form_is_distinct_from_occurrence_bisimulation_and_exact_graph
+F07	verified	Separate self-closed occurrences share grounded form	src/kernel/grounded/tests.rs#grounded_form_is_distinct_from_occurrence_bisimulation_and_exact_graph
+M01	verified	Admitted bindings give structural root and role meanings	src/kernel/grounded/tests.rs#admitted_meaning_membership_and_independent_receipts
+M02	verified	Remove admission while leaving binding topology and report UNBOUND	src/kernel/grounded/tests.rs#admitted_meaning_membership_and_independent_receipts
+M03	verified	Presented labels and names do not choose roles or verdicts	examples/grounded/requests.mjs; networks/conformance/lexicons.lino
+M04	verified	Two contexts bind one link differently	src/kernel/grounded/tests.rs#separate_contexts_can_bind_different_meanings_and_redefine_roles
+T01	verified	Derive both parent memberships with distinct subtype facts	src/kernel/grounded/tests.rs#admitted_meaning_membership_and_independent_receipts
+T02	verified	Remove rule admission and observe fewer memberships	src/kernel/grounded/tests.rs#admitted_meaning_membership_and_independent_receipts
+T03	verified	Changing the role binding changes the proof	src/kernel/grounded/tests.rs#separate_contexts_can_bind_different_meanings_and_redefine_roles
+T04	verified	Reject conflicting definitions before publication	src/kernel/grounded/tests.rs#recursion_materialization_and_renaming_are_explicit
+P01	verified	Give a finite table for a mutually recursive carrier	src/kernel/grounded/tests.rs#recursion_materialization_and_renaming_are_explicit
+P02	verified	Reject a rule with an output-only variable	src/kernel/grounded/tests.rs#type_errors_and_search_limits_are_transactional
+P03	verified	Bound a rule that keeps growing a term	src/kernel/grounded/tests.rs#open_search_that_grows_a_term_respects_round_and_work_limits
+E01	verified	Scoped source occurrences and policy-isolated theory conflicts	src/kernel/grounded/tests.rs; js/test/grounded.test.mjs; networks/conformance/merge.lino
+E02	verified	Rust and WASM/JS parity with English, Russian and Spanish labels	js/parity.mjs; networks/conformance/lexicons.lino
+C01	verified	Distinguish occurrence, exact, observed and grounded identities	src/kernel/grounded/tests.rs#grounded_form_is_distinct_from_occurrence_bisimulation_and_exact_graph
+C02	verified	Rename a graph and execute a renamed proof fixture	src/kernel/grounded/tests.rs; examples/grounded/requests.mjs
+C03	verified	Preserve two occurrences with one rooted form	src/kernel/grounded/tests.rs#grounded_form_is_distinct_from_occurrence_bisimulation_and_exact_graph
+C04	verified	Mutual recursion remains occurrence data and is ungrounded	src/kernel/grounded/tests.rs#recursion_materialization_and_renaming_are_explicit
+C05	verified	Opposite frames established by the chosen marker	src/kernel/grounded/tests.rs#marker_orientation_and_recursive_mirror
+C06	verified	Explicit bindings and observable withdrawal of admission	src/kernel/grounded/tests.rs#admitted_meaning_membership_and_independent_receipts
+C07	verified	Preserve two parent types as distinct facts	src/kernel/grounded/tests.rs#admitted_meaning_membership_and_independent_receipts
+C08	verified	Label rename preserves verdict and changing executable role changes verdict	src/kernel/grounded/tests.rs; examples/grounded/requests.mjs
+C09	verified	Separate operational descriptions from the executable registry and role grammar	experiments/issue-13/operational.mjs; src/kernel/grounded/tests.rs
+C10	verified	Repeat the exercises in native Rust and WASM/JS	src/kernel/grounded/tests.rs; js/test/grounded.test.mjs; js/parity.mjs
+R01	verified	Five full self-loops are five occurrences with one grounded form	src/kernel/grounded/tests.rs#grounded_form_is_distinct_from_occurrence_bisimulation_and_exact_graph
+R02	verified	Five MTS forms and one naked bisimulation class	src/kernel/grounded/tests.rs#grounded_form_is_distinct_from_occurrence_bisimulation_and_exact_graph
+R03	verified	Grounded comparisons and programs survive rename	src/kernel/grounded/tests.rs; examples/grounded/requests.mjs
+R04	verified	Store three-link recursion without a finite grounded witness	src/kernel/grounded/tests.rs#recursion_materialization_and_renaming_are_explicit
+R05	verified	Materialize an identified nested term only by request	src/kernel/grounded/tests.rs#recursion_materialization_and_renaming_are_explicit
+R06	verified	Retain repetitions under alpha renaming and compare actual match counts	src/kernel/grounded/tests.rs#patterns_preserve_variable_repetition_positions_and_match_sets
+R07	verified	No type relation based solely on a self-closed shape	src/kernel/grounded/tests.rs#admitted_meaning_membership_and_independent_receipts
+R08	verified	Separate membership and subtyping with checked declaration admission	src/kernel/grounded/tests.rs#admitted_meaning_membership_and_independent_receipts
+R09	verified	Context-relative local poles and mirror covariance	src/kernel/grounded/tests.rs#marker_orientation_and_recursive_mirror
+R10	verified	Application equivalence across structurally different anchors	experiments/issue-13/foundations.mjs
+S0	verified	Issue and baseline archive	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+S1	verified	Finite occurrence graph and strict loading	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+S2	verified	Finite identity and orientation observations	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+S3	verified	Bounded R1 admission and inheritance	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+S4	verified	Independent finite proof replay	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+S5	partial	Formal external-profile embeddings and replay remain open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+S6	partial	Whole translator semantics remain open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+S7	partial	Full ecosystem migrations and executable parity remain open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+W1	verified	Representative upper roots and actual proof comparison	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+W2	verified	Default root plus replaceable application interface	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+W3	partial	Every tested foundation recovers the complete eleven-basis catalog, full semantic self-hosting open	experiments/issue-13/describe.mjs
+W4	partial	All eleven applications prove in one scoped union, general semantic merge open	experiments/issue-13/foundations.mjs; js/test/grounded.test.mjs
+W5	partial	Actual link counts measured, global lower bound open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+W6	partial	Syntax and data round trips verified, universal semantics open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+W7	partial	Typed translator witness verified, full graph translator open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+W8	partial	Topology-only recognition under an explicit protocol, universal recovery open	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+W9	verified	Research, requirement register and verification evidence	docs/case-studies/issue-13/verification.md#stage-and-additional-scope
+W10	blocked	Issue-wide completion	docs/case-studies/issue-13/verification.md#stage-and-additional-scope

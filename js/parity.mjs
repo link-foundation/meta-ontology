@@ -10,6 +10,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+import { groundingRequests, mergedProofRequests } from '../examples/grounded/requests.mjs';
 import { loadKernel } from './kernel.mjs';
 import { loadSpecs, suiteFiles } from './networks.mjs';
 
@@ -51,6 +52,7 @@ export function parityRequests() {
   const policy = readFileSync(path.join(root, 'networks', 'policies', 'merge.lino'), 'utf8');
   const requests = [
     { command: 'version' },
+    ...groundingRequests(),
     { command: 'normalize', network: bootstrap },
     { command: 'hash', network: bootstrap },
     { command: 'hash', network: bootstrap, mode: 'named' },
@@ -159,6 +161,23 @@ export async function checkParity({ bin = DEFAULT_BIN, wasm } = {}) {
   const requests = parityRequests();
   const kernel = await loadKernel(wasm);
   const native = runNative(bin, requests);
+  const followUps = requests.flatMap((request, i) => {
+    const result = native[i];
+    if (request.command !== 'grounded' || !result.ok) return [];
+    switch (request.operation) {
+      case 'prove':
+        return [{ ...request, operation: 'verify', receipt: result.receipt }];
+      case 'encode-document':
+        return [{ command: 'grounded', operation: 'decode-document',
+          network: result.network, entry: result.entry }];
+      case 'merge':
+        return mergedProofRequests(result.network);
+      default:
+        return [];
+    }
+  });
+  requests.push(...followUps);
+  native.push(...runNative(bin, followUps));
   const differences = [];
   requests.forEach((request, i) => {
     const js = kernel.run(request);

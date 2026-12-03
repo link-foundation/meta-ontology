@@ -1,0 +1,3 @@
+wb.Entity: wb.Entity wb.Entity
+wb.Item: wb.Entity wb.Item
+wb.Property: wb.Entity wb.Property
