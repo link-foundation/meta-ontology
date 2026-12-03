@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { groundingRequests, mergedProofRequests } from '../examples/grounded/requests.mjs';
+import { groundingRequests, mergedProofRequests, semanticRequests } from '../examples/grounded/requests.mjs';
 import { loadKernel } from './kernel.mjs';
 import { loadSpecs, suiteFiles } from './networks.mjs';
 
@@ -53,6 +53,7 @@ export function parityRequests() {
   const requests = [
     { command: 'version' },
     ...groundingRequests(),
+    ...semanticRequests(),
     { command: 'normalize', network: bootstrap },
     { command: 'hash', network: bootstrap },
     { command: 'hash', network: bootstrap, mode: 'named' },
@@ -165,8 +166,14 @@ export async function checkParity({ bin = DEFAULT_BIN, wasm } = {}) {
     const result = native[i];
     if (request.command !== 'grounded' || !result.ok) return [];
     switch (request.operation) {
-      case 'prove':
-        return [{ ...request, operation: 'verify', receipt: result.receipt }];
+      case 'prove': {
+        const replay = { ...request, operation: 'verify', receipt: result.receipt };
+        if (request.identity === 'semantic') {
+          return [replay, { ...replay, receipt: { ...result.receipt,
+            profile: { ...result.receipt.profile, normalization: 'forged' } } }];
+        }
+        return [replay];
+      }
       case 'encode-document':
         return [{ command: 'grounded', operation: 'decode-document',
           network: result.network, entry: result.entry }];

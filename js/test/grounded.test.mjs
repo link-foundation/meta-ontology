@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { foundationCases, groundingDiagnostics, groundingRequests, mergedProofRequests,
-  mergeRequest } from '../../examples/grounded/requests.mjs';
+  mergeRequest, semanticRequests } from '../../examples/grounded/requests.mjs';
 import { loadKernel } from '../kernel.mjs';
 
 test('grounded proofs run over replaceable foundations and replay in WebAssembly', async () => {
@@ -56,4 +56,36 @@ test('grounded diagnostics distinguish missing admission, malformed inputs and b
       assert.equal(result[field], value, JSON.stringify(result));
     }
   }
+});
+
+test('semantic execution shares finite classes and replays only the admitted scope', async () => {
+  const kernel = await loadKernel();
+  const requests = semanticRequests();
+  const [inspect, original, alternate, occurrence, mirror, memberships, limit, cyclic,
+    merged, admitted, foreign] = requests.map((request) => kernel.run(request));
+  assert.equal(inspect.links, 104);
+  assert.equal(inspect.grounded_classes, 103);
+  assert.equal(inspect.comparison.occurrence, false);
+  assert.equal(inspect.comparison.grounded, true);
+  assert.equal(original.relation_status, 'BOUND');
+  assert.equal(occurrence.relation_status, 'UNBOUND');
+  assert.deepEqual(alternate, original);
+  assert.deepEqual(mirror, original);
+  assert.equal(memberships.objects.length, 3);
+  assert.equal(limit.status, 'RESOURCE_LIMIT');
+  assert.equal(cyclic.status, 'UNGROUNDED_VALUE');
+  assert.equal(merged.links, 207);
+  assert.equal(merged.grounded_classes, 103);
+  assert.deepEqual(merged.projection.classes[original.objects[0].class].occurrences, [
+    { source: 'a', ordinal: 0, name: 'a::type', original: 'type' },
+    { source: 'b', ordinal: 103, name: 'b::another-root', original: 'another-root' },
+    { source: 'b', ordinal: 0, name: 'b::type', original: 'type' },
+  ]);
+  assert.deepEqual(admitted.objects, original.objects);
+  assert.equal(foreign.status, 'INVALID_PROGRAM');
+  const replay = { ...requests[1], operation: 'verify', receipt: original.receipt };
+  assert.equal(kernel.run(replay).status, 'VALID');
+  assert.equal(kernel.run({ ...replay, identity: 'occurrence' }).status, 'INVALID_PROOF');
+  replay.receipt.steps[0].binding = {};
+  assert.equal(kernel.run(replay).status, 'INVALID_PROOF');
 });

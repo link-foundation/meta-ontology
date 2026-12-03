@@ -1,0 +1,14 @@
+{
+  "links": 104,
+  "groundedClasses": 103,
+  "comparison": {
+    "exact": true,
+    "grounded": true,
+    "observed": true,
+    "occurrence": false
+  },
+  "relationStatuses": [
+    "BOUND",
+    "UNBOUND"
+  ]
+}
