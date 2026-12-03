@@ -32,7 +32,7 @@
     "generated": "5985ba9b5e1b631379578e07ae37abc012ce3bddb71c6b42a64dc6ad0daf48c2",
     "receipt": "VALID"
   },
-  "links": 4524,
+  "links": 4525,
   "models": [
     {
       "scope": [
@@ -321,6 +321,24 @@
     [
       3,
       2
+    ]
+  ],
+  "rootOccurrences": [
+    [
+      1,
+      1,
+      [
+        1,
+        1
+      ]
+    ],
+    [
+      2,
+      1,
+      [
+        2,
+        2
+      ]
     ]
   ],
   "mappings": [

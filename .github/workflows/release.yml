@@ -328,6 +328,10 @@ jobs:
           git show -s --format='{"head":"%H","tree":"%T"}' "$SOURCE_HEAD" > "$RUNNER_TEMP/theory-fragments/source-revision.json"
           git show -s --format='{"head":"%H","tree":"%T"}' HEAD > "$RUNNER_TEMP/theory-fragments/tested-revision.json"
           node examples/theory-fragment/verify.mjs --out "$RUNNER_TEMP/theory-fragments" | tee "$RUNNER_TEMP/theory-fragments/report.json"
+          evidence=docs/case-studies/issue-17/data
+          cmp "$evidence/report.json" "$RUNNER_TEMP/theory-fragments/report.json"
+          cmp "$evidence/entry.json" "$RUNNER_TEMP/theory-fragments/entry.json"
+          gzip -dc "$evidence/theories.lino.gz" | cmp - "$RUNNER_TEMP/theory-fragments/theories.lino"
         shell: bash
 
       - name: Publish theory verification evidence

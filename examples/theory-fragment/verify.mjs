@@ -87,7 +87,9 @@ function verify(run) {
   const decode = ({ network, entry }) => request('decode-document', { network, entry }).document;
   const carrier = encode(spec);
   const recover = (data) => readFragment(decode(encode(data)));
-  const decoded = readFragment(decode(carrier));
+  const recovered = decode(carrier);
+  assert.deepEqual(recovered, spec);
+  const decoded = readFragment(recovered);
   const baseline = checkBaseline(run); // OI01
   const S = inspect(decoded, 1, 1);
   const M = inspect(decoded, 2, 2);
@@ -127,6 +129,8 @@ function verify(run) {
   assert.equal(modelS.evaluate(['forall', [1, 1], guarded[2][2]]), false);
   assert.equal(modelM.evaluate(M.shared.get(1).ast), rM); // OI05
   assert.deepEqual(M.models.get(1).domains[0].values, [rM]);
+  const rootOccurrences = M.models.get(1).occurrences.map(({ id, value, poles }) => [id, value, poles]);
+  assert.deepEqual(rootOccurrences, [[1, rM, [1, 1]], [2, rM, [2, 2]]]);
   assert.equal(M.laws.get(9).status, 'assumption');
   assert.equal(M.laws.get(10).status, 'consequence');
   const five = interpreted(M, 2);
@@ -262,7 +266,7 @@ function verify(run) {
 
   const models = checkModels(decoded);
   for (const model of models) assert.ok(model.laws.every(({ holds }) => holds));
-  return { carrier, report: { baseline, links: carrier.links, models, poles, mappings, arities } };
+  return { carrier, report: { baseline, links: carrier.links, models, poles, rootOccurrences, mappings, arities } };
 }
 
 const results = hosts.map(([name, run]) => [name, verify(run)]);

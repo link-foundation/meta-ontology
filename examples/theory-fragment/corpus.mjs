@@ -156,8 +156,12 @@ function modelM(id, entries, formRows) {
       table(compose, pairsOf(values).map(([left, right]) => [left, right,
         entries.find(([, a, b]) => a === left && b === right)?.[0] ?? R])),
     ],
-    occurrences: entries.map(([value, left, right]) =>
-      occurrence(value, ['R', 'O', 'C', 'L', 'U'][value - 1], value, [left, right], issue)),
+    occurrences: [
+      ...entries.map(([value, left, right]) =>
+        occurrence(value, ['R', 'O', 'C', 'L', 'U'][value - 1], value, [left, right], issue)),
+      // The singleton carrier has a second occurrence of the same root value.
+      ...(id === 1 ? [occurrence(2, 'another-root', R, [2, 2], issue)] : []),
+    ],
     checks: lawsM.map(({ id }) => id),
   };
 }
