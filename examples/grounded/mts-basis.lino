@@ -1,0 +1,5 @@
+type: type type
+first-form: first-form type
+second-form: type second-form
+forward-link: first-form second-form
+reverse-link: second-form first-form

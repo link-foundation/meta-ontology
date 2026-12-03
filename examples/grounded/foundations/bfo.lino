@@ -1,0 +1,3 @@
+bfo.Entity: bfo.Entity bfo.Entity
+bfo.Continuant: bfo.Entity bfo.Continuant
+bfo.Occurrent: bfo.Entity bfo.Occurrent

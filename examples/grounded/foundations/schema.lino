@@ -1,0 +1,3 @@
+schema.Thing: schema.Thing schema.Thing
+schema.Person: schema.Thing schema.Person
+schema.Organization: schema.Thing schema.Organization

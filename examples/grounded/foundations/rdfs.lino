@@ -1,0 +1,3 @@
+rdfs.Resource: rdfs.Class rdfs.Resource
+rdfs.Class: rdfs.Class rdfs.Class
+rdf.Property: rdfs.Class rdf.Property

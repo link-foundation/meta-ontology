@@ -1104,6 +1104,7 @@ name = "meta-ontology-kernel-wasm"
 version = "0.1.0"
 dependencies = [
  "links-notation 0.32.0",
+ "serde",
  "serde_json",
  "sha2",
  "tempfile",
