@@ -274,6 +274,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -317,6 +319,22 @@ jobs:
 
       - name: Rust/JS parity
         run: node js/parity.mjs
+
+      - name: Verify the scoped theory fragments
+        env:
+          SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/theory-fragments"
+          git show -s --format='{"head":"%H","tree":"%T"}' "$SOURCE_HEAD" > "$RUNNER_TEMP/theory-fragments/source-revision.json"
+          git show -s --format='{"head":"%H","tree":"%T"}' HEAD > "$RUNNER_TEMP/theory-fragments/tested-revision.json"
+          node examples/theory-fragment/verify.mjs --out "$RUNNER_TEMP/theory-fragments" | tee "$RUNNER_TEMP/theory-fragments/report.json"
+        shell: bash
+
+      - name: Publish theory verification evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: theory-fragments
+          path: ${{ runner.temp }}/theory-fragments
 
       - name: Pack the npm package and ask the packed kernel
         run: node js/pack-check.mjs

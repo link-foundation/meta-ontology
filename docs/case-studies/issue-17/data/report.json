@@ -1,0 +1,674 @@
+{
+  "protocol": "theory-fragment/1",
+  "hosts": [
+    "native",
+    "wasm"
+  ],
+  "checks": [
+    "OI01",
+    "OI02",
+    "OI03",
+    "OI04",
+    "OI05",
+    "OI06",
+    "OI07",
+    "OI08",
+    "OI09",
+    "OI10",
+    "OI11",
+    "OI12",
+    "OI13",
+    "OI14",
+    "OI15",
+    "OI16"
+  ],
+  "baseline": {
+    "root": "5cc97822404c45e4bf493a9a3e045f2001eda75079bbe68c253223623c9a6963",
+    "pair": "5985ba9b5e1b631379578e07ae37abc012ce3bddb71c6b42a64dc6ad0daf48c2",
+    "poles": [
+      "5cc97822404c45e4bf493a9a3e045f2001eda75079bbe68c253223623c9a6963",
+      "5cc97822404c45e4bf493a9a3e045f2001eda75079bbe68c253223623c9a6963"
+    ],
+    "generated": "5985ba9b5e1b631379578e07ae37abc012ce3bddb71c6b42a64dc6ad0daf48c2",
+    "receipt": "VALID"
+  },
+  "links": 4524,
+  "models": [
+    {
+      "scope": [
+        1,
+        1,
+        1
+      ],
+      "laws": [
+        {
+          "id": 1,
+          "status": "axiom",
+          "source": 1,
+          "holds": true
+        },
+        {
+          "id": 2,
+          "status": "axiom",
+          "source": 1,
+          "holds": true
+        },
+        {
+          "id": 3,
+          "status": "definition",
+          "source": 1,
+          "holds": true
+        },
+        {
+          "id": 4,
+          "status": "axiom",
+          "source": 1,
+          "holds": true
+        },
+        {
+          "id": 5,
+          "status": "axiom",
+          "source": 1,
+          "holds": true
+        },
+        {
+          "id": 6,
+          "status": "axiom",
+          "source": 1,
+          "holds": true
+        },
+        {
+          "id": 7,
+          "status": "definition",
+          "source": 1,
+          "holds": true
+        },
+        {
+          "id": 8,
+          "status": "observation",
+          "source": 3,
+          "holds": true
+        },
+        {
+          "id": 9,
+          "status": "observation",
+          "source": 3,
+          "holds": true
+        },
+        {
+          "id": 10,
+          "status": "axiom",
+          "source": 1,
+          "holds": true
+        },
+        {
+          "id": 11,
+          "status": "axiom",
+          "source": 1,
+          "holds": true
+        },
+        {
+          "id": 12,
+          "status": "assumption",
+          "source": 1,
+          "holds": true
+        }
+      ],
+      "outsideWitness": [
+        13
+      ],
+      "expressions": [
+        {
+          "id": 1,
+          "value": 2
+        }
+      ]
+    },
+    {
+      "scope": [
+        2,
+        2,
+        1
+      ],
+      "laws": [
+        {
+          "id": 1,
+          "status": "axiom",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 2,
+          "status": "axiom",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 3,
+          "status": "assumption",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 4,
+          "status": "assumption",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 5,
+          "status": "external-theorem",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 6,
+          "status": "assumption",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 7,
+          "status": "assumption",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 8,
+          "status": "assumption",
+          "source": 3,
+          "holds": true
+        },
+        {
+          "id": 9,
+          "status": "assumption",
+          "source": 3,
+          "holds": true
+        },
+        {
+          "id": 10,
+          "status": "consequence",
+          "source": 3,
+          "holds": true
+        },
+        {
+          "id": 11,
+          "status": "observation",
+          "source": 3,
+          "holds": true
+        },
+        {
+          "id": 12,
+          "status": "definition",
+          "source": 3,
+          "holds": true
+        }
+      ],
+      "outsideWitness": [],
+      "expressions": [
+        {
+          "id": 1,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "scope": [
+        2,
+        2,
+        2
+      ],
+      "laws": [
+        {
+          "id": 1,
+          "status": "axiom",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 2,
+          "status": "axiom",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 3,
+          "status": "assumption",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 4,
+          "status": "assumption",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 5,
+          "status": "external-theorem",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 6,
+          "status": "assumption",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 7,
+          "status": "assumption",
+          "source": 2,
+          "holds": true
+        },
+        {
+          "id": 8,
+          "status": "assumption",
+          "source": 3,
+          "holds": true
+        },
+        {
+          "id": 9,
+          "status": "assumption",
+          "source": 3,
+          "holds": true
+        },
+        {
+          "id": 10,
+          "status": "consequence",
+          "source": 3,
+          "holds": true
+        },
+        {
+          "id": 11,
+          "status": "observation",
+          "source": 3,
+          "holds": true
+        },
+        {
+          "id": 12,
+          "status": "definition",
+          "source": 3,
+          "holds": true
+        }
+      ],
+      "outsideWitness": [],
+      "expressions": [
+        {
+          "id": 1,
+          "value": 1
+        }
+      ]
+    }
+  ],
+  "poles": [
+    [
+      1,
+      1
+    ],
+    [
+      2,
+      1
+    ],
+    [
+      1,
+      3
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      3,
+      2
+    ]
+  ],
+  "mappings": [
+    {
+      "id": 1,
+      "from": [
+        1,
+        1,
+        1
+      ],
+      "to": [
+        2,
+        2,
+        1
+      ],
+      "values": [
+        1,
+        1,
+        [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ]
+      ],
+      "symbols": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          13,
+          14
+        ]
+      ],
+      "claims": [
+        {
+          "id": 1,
+          "property": "function",
+          "symbol": 1,
+          "status": "finite-check",
+          "holds": true,
+          "tested": 2,
+          "verified": true,
+          "counterexample": null
+        },
+        {
+          "id": 2,
+          "property": "function",
+          "symbol": 2,
+          "status": "finite-check",
+          "holds": true,
+          "tested": 2,
+          "verified": true,
+          "counterexample": null
+        },
+        {
+          "id": 3,
+          "property": "function",
+          "symbol": 3,
+          "status": "finite-check",
+          "holds": true,
+          "tested": 1,
+          "verified": true,
+          "counterexample": null
+        },
+        {
+          "id": 4,
+          "property": "predicate",
+          "symbol": 13,
+          "status": "finite-check",
+          "holds": false,
+          "tested": 2,
+          "verified": false,
+          "counterexample": {
+            "args": [
+              2
+            ],
+            "mappedArgs": [
+              1
+            ],
+            "sourceValue": false,
+            "mappedValue": false,
+            "targetValue": true
+          }
+        },
+        {
+          "id": 5,
+          "property": "predicate",
+          "symbol": 6,
+          "status": "finite-check",
+          "holds": true,
+          "tested": 2,
+          "verified": true,
+          "counterexample": null
+        },
+        {
+          "id": 6,
+          "property": "injective",
+          "status": "finite-check",
+          "holds": false,
+          "tested": 2,
+          "verified": false,
+          "counterexample": {
+            "distinctInputs": [
+              1,
+              2
+            ],
+            "commonImage": 1
+          }
+        },
+        {
+          "id": 7,
+          "property": "disequality",
+          "status": "finite-check",
+          "holds": false,
+          "tested": 2,
+          "verified": false,
+          "counterexample": {
+            "distinctInputs": [
+              1,
+              2
+            ],
+            "commonImage": 1
+          }
+        },
+        {
+          "id": 8,
+          "property": "equality-reflection",
+          "status": "finite-check",
+          "holds": false,
+          "tested": 2,
+          "verified": false,
+          "counterexample": {
+            "distinctInputs": [
+              1,
+              2
+            ],
+            "commonImage": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "from": [
+        2,
+        2,
+        1
+      ],
+      "to": [
+        1,
+        1,
+        1
+      ],
+      "values": [
+        1,
+        1,
+        [
+          [
+            1,
+            1
+          ]
+        ]
+      ],
+      "symbols": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          7,
+          6
+        ],
+        [
+          14,
+          13
+        ]
+      ],
+      "claims": [
+        {
+          "id": 1,
+          "property": "function",
+          "symbol": 1,
+          "status": "finite-check",
+          "holds": true,
+          "tested": 1,
+          "verified": true,
+          "counterexample": null
+        },
+        {
+          "id": 2,
+          "property": "function",
+          "symbol": 2,
+          "status": "finite-check",
+          "holds": true,
+          "tested": 1,
+          "verified": true,
+          "counterexample": null
+        },
+        {
+          "id": 3,
+          "property": "function",
+          "symbol": 3,
+          "status": "finite-check",
+          "holds": false,
+          "tested": 1,
+          "verified": false,
+          "counterexample": {
+            "args": [
+              1,
+              1
+            ],
+            "mappedArgs": [
+              1,
+              1
+            ],
+            "sourceValue": 1,
+            "mappedValue": 1,
+            "targetValue": 2
+          }
+        },
+        {
+          "id": 4,
+          "property": "predicate",
+          "symbol": 14,
+          "status": "finite-check",
+          "holds": true,
+          "tested": 1,
+          "verified": true,
+          "counterexample": null
+        },
+        {
+          "id": 5,
+          "property": "predicate",
+          "symbol": 7,
+          "status": "finite-check",
+          "holds": true,
+          "tested": 1,
+          "verified": true,
+          "counterexample": null
+        },
+        {
+          "id": 6,
+          "property": "injective",
+          "status": "finite-check",
+          "holds": true,
+          "tested": 1,
+          "verified": true,
+          "counterexample": null
+        },
+        {
+          "id": 7,
+          "property": "disequality",
+          "status": "finite-check",
+          "holds": true,
+          "tested": 1,
+          "verified": true,
+          "counterexample": null
+        },
+        {
+          "id": 8,
+          "property": "equality-reflection",
+          "status": "finite-check",
+          "holds": true,
+          "tested": 1,
+          "verified": true,
+          "counterexample": null
+        }
+      ]
+    }
+  ],
+  "arities": {
+    "and": {
+      "slots": 2,
+      "exact": false
+    },
+    "call": {
+      "slots": 2,
+      "exact": true
+    },
+    "eq": {
+      "slots": 2,
+      "exact": true
+    },
+    "forall": {
+      "slots": 2,
+      "exact": true
+    },
+    "iff": {
+      "slots": 2,
+      "exact": true
+    },
+    "implies": {
+      "slots": 2,
+      "exact": true
+    },
+    "lt": {
+      "slots": 2,
+      "exact": true
+    },
+    "nat": {
+      "slots": 2,
+      "exact": true
+    },
+    "neq": {
+      "slots": 2,
+      "exact": true
+    },
+    "not": {
+      "slots": 1,
+      "exact": true
+    },
+    "or": {
+      "slots": 2,
+      "exact": false
+    },
+    "use": {
+      "slots": 1,
+      "exact": true
+    },
+    "var": {
+      "slots": 1,
+      "exact": true
+    }
+  }
+}
