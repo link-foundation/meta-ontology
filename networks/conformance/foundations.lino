@@ -1,0 +1,129 @@
+case the-default-foundation-is-the-simple-core
+  expect (foundation) core
+  expect (word conjunction) and
+  expect (word disjunction) or
+  expect (word negation) not
+  expect (word rule) rule
+  expect (word max-depth) 16
+  expect (word evidence-none) neither
+  expect (word verdict-none) unknown
+case the-core-is-defined-as-links
+  include kernel.foundation
+  expect (self-defined core) true
+  expect (status rule) links-defined
+  expect (status conjunction) links-defined
+  expect (is-a core foundation) true
+  expect (is-a conjunction role.notation) true
+  expect (is-a negation role.word) true
+  expect (is-a max-depth role.bound) true
+  expect (is-a evidence-both role.value) true
+  expect (is-a verdict-none role.verdict) true
+  expect (supertypes role.verdict) role type
+  expect (contains (core (negation not))) true
+  expect (contains (core (verdict-both unknown))) true
+case a-foundation-redefines-what-counts-as-a-proof
+  include foundations.closed-world
+  given facts
+    p: true p
+  foundation closed-world
+  expect (foundation) closed-world
+  expect (status verdict-none) user-overridden
+  expect (status negation) links-defined
+  expect (prove (p: true p)) proven
+  expect (prove (q: true q)) refuted
+  expect (value (q: true q)) false
+  expect (reason (q: true q)) not-derivable-within-axioms
+case the-same-facts-under-the-default-stay-open
+  given facts
+    p: true p
+  expect (foundation) core
+  expect (prove (q: true q)) unknown
+  expect (value (q: true q)) neither
+case a-paraconsistent-foundation-accepts-a-contradiction-without-exploding
+  include foundations.paraconsistent
+  given facts
+    liar: true liar
+    (not (liar: true liar))
+    other: true other
+  foundation paraconsistent
+  expect (value (liar: true liar)) both
+  expect (prove (liar: true liar)) proven
+  expect (prove (other: true other)) proven
+  expect (prove (unrelated: true unrelated)) unknown
+case a-three-valued-foundation-names-gaps-and-gluts-alike
+  include foundations.kleene
+  given facts
+    liar: true liar
+    (not (liar: true liar))
+  foundation kleene
+  expect (value (liar: true liar)) unknown
+  expect (value (missing: true missing)) unknown
+  expect (prove (liar: true liar)) unknown
+case a-foundation-renames-the-notation
+  include foundations.symbolic
+  given facts
+    x: type x
+  foundation symbolic
+  expect (word conjunction) &
+  expect (reads 'y: (a y) & (b y)') 2
+  expect (reads 'y: (a y) | (b y)') 1
+  expect (reads 'y: (a y) and (b y)') 1
+  expect (reads-as 'x: type x' facts) true
+case a-foundation-bounds-the-work-of-a-proof
+  include foundations.small
+  given machine
+    (tape zero)
+    step: rule (tape $n) (tape (s $n))
+  foundation small
+  expect (word max-facts) 64
+  expect (word max-depth) 4
+  expect (status max-depth) user-overridden
+  expect (truncated) 1
+  expect (stop) fixed-point
+  expect (reason (tape (s (s zero)))) derived
+  expect (prove (halts machine)) unknown
+  expect (reason (halts machine)) resource-bound
+case a-word-of-the-same-name-does-not-rebind-a-foundation
+  include foundations.small
+  given words
+    (small (category adjective))
+    (small (max-facts 8))
+  foundation small
+  expect (foundation) small
+  expect (word max-facts) 64
+  expect (word max-depth) 4
+case another-network-rebinds-a-foundation-by-defining-it-again
+  include foundations.small
+  given mine
+    small: foundation small
+      max-facts 8
+  foundation small
+  expect (foundation) small
+  expect (word max-facts) 8
+  expect (word max-depth) 4
+case a-case-declares-its-own-foundation
+  given mine
+    strict: foundation strict
+      extends closed-world
+      max-rounds 2
+    closed-world: foundation closed-world
+      extends core
+      verdict-none refuted
+    p: true p
+  foundation strict
+  expect (foundation) strict
+  expect (word max-rounds) 2
+  expect (prove (absent: true absent)) refuted
+case the-default-itself-is-redefinable
+  given mine
+    core: foundation core
+      negation never
+    p: true p
+    (never (p: true p))
+  foundation core
+  expect (word negation) never
+  expect (status negation) user-overridden
+  expect (status rule) links-defined
+  expect (value (p: true p)) both
+  expect (prove (p: true p)) unknown
+  expect (reason (p: true p)) both

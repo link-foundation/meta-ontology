@@ -50,7 +50,10 @@ Concrete candidates we should ingest as primes alongside NSM:
 | `reference` | Links Notation | A reference *is* a kind of link to a name. |
 | `name` | Universal | A name is a reference to a thing. |
 
-Mapping table format in `data/concepts/mappings.lino` (Milestone **M2**):
+Mapping table format in `data/concepts/mappings.lino` (Milestone **M2**), as
+proposed at the time — the format in use is `mapping schema.Thing` inside the
+definition of the concept, see
+[`docs/plan/04-ontology-data.md`](../../plan/04-ontology-data.md):
 
 ```
 mapping (

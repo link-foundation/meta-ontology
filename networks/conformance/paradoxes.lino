@@ -1,0 +1,49 @@
+case liar-is-ungrounded-then-quarantined
+  given liar
+    liar-a: rule (liar: true liar) (not (liar: true liar))
+    liar-b: rule (not (liar: true liar)) (liar: true liar)
+    sky: blue sky
+  expect (value (liar: true liar)) neither
+  expect (value (sky: blue sky)) true
+  expect (reason (liar: true liar)) not-derivable-within-axioms
+case liar-asserted-becomes-both-without-explosion
+  given liar
+    liar-a: rule (liar: true liar) (not (liar: true liar))
+    liar-b: rule (not (liar: true liar)) (liar: true liar)
+    liar: true liar
+    sky: blue sky
+  expect (value (liar: true liar)) both
+  expect (value (sky: blue sky)) true
+  expect (value (sky: green sky)) neither
+  expect (stop) fixed-point
+case russell-set-is-relative-to-its-context
+  include rules.membership
+  given russell
+    russell-in: rule (not (in $x $x)) (in $x R)
+    russell-out: rule (in $x R) (not (in $x $x))
+    russell-self: rule (in $x $x) (not (in $x R))
+    russell-self-out: rule (not (in $x R)) (in $x $x)
+    (not (in a a))
+    (not (in R R))
+  expect (value (in a R)) true
+  expect (value (in R R)) both
+  expect (value (in a a)) false
+  expect (value-in rules.membership (in a R)) neither
+case goedel-and-turing-are-explicit
+  include theories.zfc
+  bounds 30 64 16
+  given g
+    (tape zero)
+    step: rule (tape $n) (tape (s $n))
+  expect (reason (zfc.continuum-hypothesis: axiom zfc.continuum-hypothesis)) resource-bound
+  expect (stop) bound
+case depth-cut-is-reported
+  bounds 10000 64 4
+  given g
+    (nat zero)
+    succ: rule (nat $n) (nat (s $n))
+  expect (prove (nat (s (s zero)))) proven
+  expect (prove (nat (s (s (s (s (s (s zero)))))))) unknown
+  expect (reason (nat (s (s (s (s (s (s zero)))))))) resource-bound
+  expect (truncated) 1
+  expect (stop) fixed-point

@@ -1,0 +1,84 @@
+case merge-isolates-conflicting-foundations-with-provenance
+  include policies.merge
+  include theories.zfc
+  include theories.afa
+  expect (merge-conflicts theories.zfc theories.afa) 1
+  expect (merge-contains theories.zfc theories.afa (zfc.extensionality: axiom zfc.extensionality)) true
+  expect (merge-contains theories.zfc theories.afa (zfc.regularity: axiom zfc.regularity)) false
+  expect (merge-contains theories.zfc theories.afa (theories.zfc.zfc.regularity: axiom theories.zfc.zfc.regularity)) true
+  expect (merge-contains theories.zfc theories.afa (theories.afa.afa.anti-foundation: axiom theories.afa.afa.anti-foundation)) true
+  expect (merge-contains theories.zfc theories.afa ((zfc.extensionality: axiom zfc.extensionality) (provenance theories.zfc))) true
+  expect (merge-contains theories.zfc theories.afa ((afa.Set: class afa.Set) (provenance theories.afa))) true
+  expect (merge-contains theories.zfc theories.afa (theories.zfc.zfc.regularity (isolated theories.zfc))) true
+  expect (merge-contains theories.zfc theories.afa (theories.afa.afa.anti-foundation (conflict theories.zfc.zfc.regularity))) true
+case merge-is-deterministic-and-order-independent-in-conflicts
+  include policies.merge
+  given policy
+    functional
+      capital
+  given a
+    france
+      capital paris
+    set: type set
+  given b
+    france
+      capital lyon
+    spain
+      capital madrid
+    set: type set
+  expect (merge-conflicts a b) 1
+  expect (merge-conflicts b a) 1
+  expect (merge-contains a b (set: type set)) true
+  expect (merge-contains a b (spain (capital madrid))) true
+  expect (merge-contains a b (france (a.capital paris))) true
+  expect (merge-contains a b (france (b.capital lyon))) true
+  expect (merge-contains b a (france (b.capital lyon))) true
+  expect (merge-contains a b (france (capital paris))) false
+  expect (merge-contains a b ((set: type set) (provenance a))) true
+  expect (merge-contains a b ((set: type set) (provenance b))) true
+case merge-without-policy-keeps-everything
+  given x
+    p: axiom p
+  given y
+    q: axiom q
+    (not (p: axiom p))
+  expect (merge-conflicts x y) 0
+  expect (merge-contains x y (p: axiom p)) true
+  expect (merge-contains x y (not (p: axiom p))) true
+  expect (value (p: axiom p)) both
+  expect (value-in x (p: axiom p)) true
+  expect (value-in y (p: axiom p)) false
+case what-describes-an-isolated-link-follows-it
+  include policies.merge
+  given policy
+    functional
+      age
+    exclusive
+      foundation anti
+  given a
+    bob
+      age 5
+        since 2020
+          checked yes
+      small
+    foundation: axiom foundation
+      label well founded
+        lang en
+    other
+      uses foundation
+  given b
+    bob
+      age 6
+    anti: axiom anti
+    third
+      uses foundation
+  expect (merge-conflicts a b) 2
+  expect (merge-contains a b (bob (a.age 5))) true
+  expect (merge-contains a b ((bob (a.age 5)) (since 2020))) true
+  expect (merge-contains a b (((bob (a.age 5)) (since 2020)) (checked yes))) true
+  expect (merge-contains a b ((bob (age 5)) (since 2020))) false
+  expect (merge-contains a b (bob small)) true
+  expect (merge-contains a b (a.foundation: axiom a.foundation)) true
+  expect (merge-contains a b ((a.foundation (label well founded)) (lang en))) true
+  expect (merge-contains a b (other (uses a.foundation))) true
+  expect (merge-contains a b (third (uses foundation))) true

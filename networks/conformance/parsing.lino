@@ -1,0 +1,145 @@
+case an-english-sentence-with-a-prepositional-phrase-has-two-parses
+  include grammar.parser
+  include grammar.en
+  given text
+    e
+      begins e.0
+      ends e.8
+    e.0
+      token john e.1
+    e.1
+      token saw e.2
+    e.2
+      token the e.3
+    e.3
+      token man e.4
+    e.4
+      token with e.5
+    e.5
+      token a e.6
+    e.6
+      token telescope e.7
+    e.7
+      token '.' e.8
+  expect (instances (e (parse $t))) 2
+  expect (entails (e (begins $i)) (e (parse $t))) proven
+  expect (prove (e (parse (english.sentence (english.clause (english.noun-phrase (english.proper-noun john)) (english.verb-phrase (english.verb-phrase (english.transitive-verb saw) (english.noun-phrase (english.determiner the) (english.nominal (english.noun man)))) (english.prepositional-phrase (english.preposition with) (english.noun-phrase (english.determiner a) (english.nominal (english.noun telescope)))))) (english.full-stop '.'))))) proven
+  expect (prove (e (parse (english.sentence (english.clause (english.noun-phrase (english.proper-noun john)) (english.verb-phrase (english.transitive-verb saw) (english.noun-phrase (english.noun-phrase (english.determiner the) (english.nominal (english.noun man))) (english.prepositional-phrase (english.preposition with) (english.noun-phrase (english.determiner a) (english.nominal (english.noun telescope))))))) (english.full-stop '.'))))) proven
+case a-line-the-grammar-does-not-cover-has-no-parse
+  include grammar.parser
+  include grammar.en
+  given text
+    x
+      begins x.0
+      ends x.3
+    x.0
+      token the x.1
+    x.1
+      token john x.2
+    x.2
+      token '.' x.3
+  expect (instances (x (parse $t))) 0
+  expect (entails (x (begins $i)) (x (parse $t))) unknown
+  expect (prove (x.1 (span english.noun-phrase x.2 (english.noun-phrase (english.proper-noun john))))) proven
+case russian-word-order-is-free-and-the-case-of-a-noun-gives-its-role
+  include grammar.parser
+  include grammar.ru
+  given text
+    r1
+      begins r1.0
+      ends r1.4
+    r1.0
+      token мама r1.1
+    r1.1
+      token мыла r1.2
+    r1.2
+      token раму r1.3
+    r1.3
+      token '.' r1.4
+    r2
+      begins r2.0
+      ends r2.4
+    r2.0
+      token раму r2.1
+    r2.1
+      token мыла r2.2
+    r2.2
+      token мама r2.3
+    r2.3
+      token '.' r2.4
+  expect (instances (r1 (parse $t))) 1
+  expect (instances (r2 (parse $t))) 1
+  expect (prove (r1 (parse (russian.sentence (russian.clause (russian.subject (russian.nominative-noun мама)) (russian.transitive-verb мыла) (russian.object (russian.accusative-noun раму))) (russian.full-stop '.'))))) proven
+  expect (prove (r2 (parse (russian.sentence (russian.clause (russian.object (russian.accusative-noun раму)) (russian.transitive-verb мыла) (russian.subject (russian.nominative-noun мама))) (russian.full-stop '.'))))) proven
+case arithmetic-is-parsed-by-the-same-rules-and-multiplication-binds-tighter
+  include grammar.parser
+  include grammar.arithmetic
+  given text
+    m
+      begins m.0
+      ends m.5
+    m.0
+      token 2 m.1
+    m.1
+      token '+' m.2
+    m.2
+      token 3 m.3
+    m.3
+      token '*' m.4
+    m.4
+      token 4 m.5
+    2
+      shape numeral
+    3
+      shape numeral
+    4
+      shape numeral
+  expect (instances (m (parse $t))) 1
+  expect (prove (m (parse (arithmetic.expression (arithmetic.expression (arithmetic.term (arithmetic.factor (arithmetic.number 2)))) (arithmetic.additive '+') (arithmetic.term (arithmetic.term (arithmetic.factor (arithmetic.number 3))) (arithmetic.multiplicative '*') (arithmetic.factor (arithmetic.number 4))))))) proven
+  expect (prove (m.0 (span arithmetic.expression m.3 $t))) proven
+  expect (prove (m.0 (span arithmetic.term m.3 $t))) unknown
+case a-spanish-contraction-is-one-token-of-its-own-category
+  include grammar.parser
+  include grammar.es
+  given text
+    s
+      begins s.0
+      ends s.6
+    s.0
+      token el s.1
+    s.1
+      token niño s.2
+    s.2
+      token ve s.3
+    s.3
+      token al s.4
+    s.4
+      token perro s.5
+    s.5
+      token '.' s.6
+  expect (instances (s (parse $t))) 1
+  expect (prove (s (parse (spanish.sentence (spanish.clause (spanish.noun-phrase (spanish.determiner el) (spanish.nominal (spanish.noun niño))) (spanish.verb-phrase (spanish.transitive-verb ve) (spanish.object (spanish.contraction al) (spanish.nominal (spanish.noun perro))))) (spanish.full-stop '.'))))) proven
+case a-line-is-parsed-only-as-the-category-its-grammar-starts-with
+  include grammar.parser
+  include grammar.arithmetic
+  include grammar.en
+  given text
+    n
+      begins n.0
+      ends n.1
+    n.0
+      token 7 n.1
+    7
+      shape numeral
+    p
+      begins p.0
+      ends p.2
+    p.0
+      token the p.1
+    p.1
+      token cat p.2
+  expect (instances (n (parse $t))) 1
+  expect (prove (n (parse (arithmetic.expression (arithmetic.term (arithmetic.factor (arithmetic.number 7))))))) proven
+  expect (prove (n.0 (span arithmetic.term n.1 $t))) proven
+  expect (instances (p (parse $t))) 0
+  expect (prove (p.0 (span english.noun-phrase p.2 $t))) proven

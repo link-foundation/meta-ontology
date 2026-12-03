@@ -55,3 +55,7 @@ doc/
 *.log
 logs/
 ci-logs/
+
+# The kernel module copied beside its loader by `npm pack`, and the tarball
+js/kernel.wasm
+js/*.tgz

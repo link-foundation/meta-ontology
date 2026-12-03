@@ -1,0 +1,3 @@
+membership: context membership
+member-of-is-in: rule ($y (member $x)) (in $x $y)
+in-is-member-of: rule (in $x $y) ($y (member $x))

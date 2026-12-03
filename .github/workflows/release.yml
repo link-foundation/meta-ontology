@@ -262,6 +262,65 @@ jobs:
       - name: Run doc tests
         run: cargo test --doc --verbose
 
+  # === KERNEL PARITY ===
+  # The frozen kernel must behave identically in every runtime: build the
+  # WASM artefact, run the .lino conformance corpus through Node, and compare
+  # every JSON API response of the WASM build with the native CLI.
+  kernel-parity:
+    name: Kernel Parity (Rust/WASM/JS)
+    runs-on: ubuntu-latest
+    needs: [detect-changes, changelog]
+    if: always() && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changelog.result == 'success' || needs.changelog.result == 'skipped')
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Cache cargo registry
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-wasm-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-wasm-
+
+      - name: Lint WASM crate
+        run: cargo clippy -p meta-ontology-kernel-wasm --all-targets -- -D warnings
+
+      - name: Test WASM crate (native)
+        run: cargo test -p meta-ontology-kernel-wasm
+
+      - name: Build WASM kernel
+        run: cargo build --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm
+
+      - name: Build native CLI
+        run: cargo build --bin meta-ontology
+
+      - name: JS kernel tests
+        run: node --test js/test/*.test.mjs
+
+      - name: Conformance corpus through WASM
+        run: node js/conformance.mjs
+
+      - name: Rust/JS parity
+        run: node js/parity.mjs
+
+      - name: Pack the npm package and ask the packed kernel
+        run: node js/pack-check.mjs
+
   # === CODE COVERAGE ===
   # Generate and upload code coverage using cargo-llvm-cov
   coverage:
@@ -311,8 +370,8 @@ jobs:
   build:
     name: Build Package
     runs-on: ubuntu-latest
-    needs: [lint, test]
-    if: always() && !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success'
+    needs: [lint, test, kernel-parity]
+    if: always() && !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.kernel-parity.result == 'success'
     steps:
       - uses: actions/checkout@v6
 

@@ -1,0 +1,186 @@
+case every-word-of-the-ontology-has-a-russian-word
+  include kernel.bootstrap
+  include kernel.foundation
+  include foundations.closed-world
+  include foundations.kleene
+  include foundations.paraconsistent
+  include foundations.small
+  include foundations.symbolic
+  include rules.alternatives
+  include rules.membership
+  include semantics.operational
+  include theorems.self
+  include policies.merge
+  include theories.zfc
+  include theories.afa
+  include theories.dtt
+  include lexicon.ru
+  expect (missing ru kernel.bootstrap) 0
+  expect (lossless ru kernel.bootstrap) true
+  expect (missing ru kernel.foundation) 0
+  expect (lossless ru kernel.foundation) true
+  expect (missing ru foundations.closed-world) 0
+  expect (lossless ru foundations.closed-world) true
+  expect (missing ru foundations.kleene) 0
+  expect (lossless ru foundations.kleene) true
+  expect (missing ru foundations.paraconsistent) 0
+  expect (lossless ru foundations.paraconsistent) true
+  expect (missing ru foundations.small) 0
+  expect (lossless ru foundations.small) true
+  expect (missing ru foundations.symbolic) 0
+  expect (lossless ru foundations.symbolic) true
+  expect (missing ru rules.alternatives) 0
+  expect (lossless ru rules.alternatives) true
+  expect (missing ru rules.membership) 0
+  expect (lossless ru rules.membership) true
+  expect (missing ru semantics.operational) 0
+  expect (lossless ru semantics.operational) true
+  expect (missing ru theorems.self) 0
+  expect (lossless ru theorems.self) true
+  expect (missing ru policies.merge) 0
+  expect (lossless ru policies.merge) true
+  expect (missing ru theories.zfc) 0
+  expect (lossless ru theories.zfc) true
+  expect (missing ru theories.afa) 0
+  expect (lossless ru theories.afa) true
+  expect (missing ru theories.dtt) 0
+  expect (lossless ru theories.dtt) true
+case every-word-of-the-ontology-has-a-spanish-word
+  include kernel.bootstrap
+  include kernel.foundation
+  include foundations.closed-world
+  include foundations.kleene
+  include foundations.paraconsistent
+  include foundations.small
+  include foundations.symbolic
+  include rules.alternatives
+  include rules.membership
+  include semantics.operational
+  include theorems.self
+  include policies.merge
+  include theories.zfc
+  include theories.afa
+  include theories.dtt
+  include lexicon.es
+  expect (missing es kernel.bootstrap) 0
+  expect (lossless es kernel.bootstrap) true
+  expect (missing es kernel.foundation) 0
+  expect (lossless es kernel.foundation) true
+  expect (missing es foundations.closed-world) 0
+  expect (lossless es foundations.closed-world) true
+  expect (missing es foundations.kleene) 0
+  expect (lossless es foundations.kleene) true
+  expect (missing es foundations.paraconsistent) 0
+  expect (lossless es foundations.paraconsistent) true
+  expect (missing es foundations.small) 0
+  expect (lossless es foundations.small) true
+  expect (missing es foundations.symbolic) 0
+  expect (lossless es foundations.symbolic) true
+  expect (missing es rules.alternatives) 0
+  expect (lossless es rules.alternatives) true
+  expect (missing es rules.membership) 0
+  expect (lossless es rules.membership) true
+  expect (missing es semantics.operational) 0
+  expect (lossless es semantics.operational) true
+  expect (missing es theorems.self) 0
+  expect (lossless es theorems.self) true
+  expect (missing es policies.merge) 0
+  expect (lossless es policies.merge) true
+  expect (missing es theories.zfc) 0
+  expect (lossless es theories.zfc) true
+  expect (missing es theories.afa) 0
+  expect (lossless es theories.afa) true
+  expect (missing es theories.dtt) 0
+  expect (lossless es theories.dtt) true
+case identifiers-of-published-standards-keep-their-spelling
+  include theories.rdf
+  include theories.owl2
+  include rules.typing
+  include rules.lists
+  include alignments.upper
+  include lexicon.ru
+  include lexicon.es
+  expect (render ru (rdfs.Class (rdf.type rdfs.Class))) (rdfs.Class (rdf.type rdfs.Class))
+  expect (render es (owl.Thing (owl.equivalentClass schema.Thing))) (owl.Thing (owl.equivalentClass schema.Thing))
+  expect (render ru (rdfs9: rule rdfs9)) (rdfs9: правило rdfs9)
+  expect (render es (rdfs9: rule rdfs9)) (rdfs9: regla rdfs9)
+  expect (lossless ru theories.rdf) true
+  expect (lossless es theories.rdf) true
+  expect (lossless ru theories.owl2) true
+  expect (lossless es theories.owl2) true
+  expect (lossless ru rules.typing) true
+  expect (lossless es rules.typing) true
+  expect (lossless ru rules.lists) true
+  expect (lossless es rules.lists) true
+  expect (lossless ru alignments.upper) true
+  expect (lossless es alignments.upper) true
+case a-word-names-one-thing-in-each-language
+  include lexicon.ru
+  include lexicon.es
+  expect (render ru (and: connective and)) (и: связка и)
+  expect (render es (and: connective and)) (y: conectiva y)
+  expect (render es (y: set y)) (ye: conjunto ye)
+  expect (render es (in: relation in)) (en: relación en)
+  expect (render es (en: lexicon en)) (inglés: léxico inglés)
+  expect (render ru (role.verdict: role role.verdict)) (роль.вердикт: роль роль.вердикт)
+  expect (render ru (verdict: type verdict)) (вердикт: тип вердикт)
+  expect (render ru (Type: Type Type)) (Тип: Тип Тип)
+  expect (render ru (type: type type)) (тип: тип тип)
+case proofs-in-set-theory-survive-rewriting
+  include theories.zfc
+  include rules.membership
+  include lexicon.ru
+  include lexicon.es
+  given sets
+    a: zfc.Set a
+    b: zfc.Set b
+    ab: zfc.pair (a b)
+    just-a: zfc.singleton a
+    p: zfc.powerset just-a
+    evens: zfc.separation (ab even)
+    ((holds even) a)
+  expect (prove (in a ab)) proven
+  expect (render-prove ru (в a ab)) proven
+  expect (render-prove es (en a ab)) proven
+  expect (prove (in zfc.empty p)) proven
+  expect (render-prove ru (в цфс.пустое p)) proven
+  expect (render-prove es (en zfc.vacío p)) proven
+  expect (prove (in b evens)) unknown
+  expect (render-prove ru (в b evens)) unknown
+  expect (render-prove es (en b evens)) unknown
+  expect (prove (in zfc.empty (succ (succ zfc.empty)))) proven
+  expect (render-prove ru (в цфс.пустое (следующий (следующий цфс.пустое)))) proven
+  expect (render-prove es (en zfc.vacío (sucesor (sucesor zfc.vacío)))) proven
+  expect (render-prove ru (in a ab)) unknown
+case proofs-in-type-theory-survive-rewriting
+  include theories.dtt
+  include lexicon.ru
+  include lexicon.es
+  given terms
+    ((check-type empty) (pi x Nat Nat))
+    ((check empty) (lam x Nat (succ x)))
+    ((check empty) (app (lam x Nat x) zero))
+  expect (prove (has-type empty (lam x Nat (succ x)) (pi x Nat Nat))) proven
+  expect (render-prove ru (имеет-тип пусто (лямбда x Нат (следующий x)) (пи x Нат Нат))) proven
+  expect (render-prove es (tiene-tipo vacío (lambda x Nat (sucesor x)) (pi x Nat Nat))) proven
+  expect (prove (has-type empty (app (lam x Nat x) zero) Nat)) proven
+  expect (render-prove ru (имеет-тип пусто (применение (лямбда x Нат x) ноль) Нат)) proven
+  expect (render-prove es (tiene-tipo vacío (aplicación (lambda x Nat x) cero) Nat)) proven
+  expect (prove (has-type empty zero Bool)) unknown
+  expect (render-prove ru (имеет-тип пусто ноль Бул)) unknown
+  expect (render-prove es (tiene-tipo vacío cero Bool)) unknown
+case values-of-a-contradiction-survive-rewriting
+  include theories.zfc
+  include theories.afa
+  include rules.membership
+  include lexicon.ru
+  include lexicon.es
+  given quine
+    omega: afa.Set omega
+    ((in omega) omega)
+  expect (value (zfc.regularity: axiom zfc.regularity)) both
+  expect (render-value ru (цфс.регулярность: аксиома цфс.регулярность)) оба
+  expect (render-value es (zfc.regularidad: axioma zfc.regularidad)) ambos
+  expect (value (in omega omega)) both
+  expect (render-value ru (в omega omega)) оба
+  expect (render-value es (en omega omega)) ambos

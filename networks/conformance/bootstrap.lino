@@ -1,0 +1,47 @@
+case bootstrap-is-self-defining
+  include kernel.bootstrap
+  expect (contains (link: link link)) true
+  expect (contains (type: type type)) true
+  expect (contains (concept: type concept)) true
+  expect (contains (term: type term)) true
+  expect (contains (object: type object)) true
+  expect (contains (class: type class)) true
+  expect (contains (merge: type merge)) true
+  expect (is-a concept type) true
+  expect (is-a class type) true
+  expect (equivalent link type) proven
+  expect (equivalent link type named) refuted
+  expect (conforms (en.type (type type)) label) true
+  expect (conforms (type: type type) duplet) true
+case words-are-labels-not-identity
+  include kernel.bootstrap
+  include lexicon.ru
+  include lexicon.es
+  expect (render en (type: type type)) (type: type type)
+  expect (render ru (type: type type)) (тип: тип тип)
+  expect (render es (concept: type concept)) (concepto: tipo concepto)
+  expect (render ru (class: type class)) (класс: тип класс)
+  expect (lossless ru kernel.bootstrap) true
+  expect (missing ru kernel.bootstrap) 0
+  expect (lossless es kernel.bootstrap) true
+  expect (missing es kernel.bootstrap) 0
+case multiple-inheritance-is-native
+  given k
+    child: parent-a child
+      parent-b child
+    parent-a: root parent-a
+    parent-b: root parent-b
+    root: root root
+  expect (is-a child parent-a) true
+  expect (is-a child parent-b) true
+  expect (is-a child root) true
+  expect (supertypes child) parent-a parent-b root
+  expect (is-a root child) false
+case circular-definitions-terminate
+  given k
+    a: b a
+    b: c b
+    c: a c
+  expect (supertypes a) a b c
+  expect (equivalent a b) proven
+  expect (hash) 132b74a1b6d10aad729311638617222252b2e011746b549f2fdb4cfb3b2f243a

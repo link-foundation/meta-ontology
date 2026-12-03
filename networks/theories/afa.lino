@@ -1,0 +1,33 @@
+afa: context afa
+  theory afa
+  replaces zfc.regularity
+  keeps zfc.extensionality
+  keeps zfc.separation
+  keeps zfc.pairing
+  keeps zfc.union
+  keeps zfc.replacement
+  keeps zfc.infinity
+  keeps zfc.powerset
+  keeps zfc.choice
+afa.Set: class afa.Set
+afa.anti-foundation: axiom afa.anti-foundation
+  formula (forall g (implies (graph g) (exists-unique d (decoration d g))))
+afa.strong-extensionality: axiom afa.strong-extensionality
+  formula (forall x (forall y (implies (bisimilar x y) (eq x y))))
+afa.not-regularity: rule (set $x) (not (zfc.regularity: axiom zfc.regularity))
+afa.set-is-set: rule ($x: afa.Set $x) (set $x)
+afa.member-is-set: rule (in $x $y) (and (set $x) (set $y))
+afa.quine-atom: rule (in $x $x) (quine-atom $x)
+afa.decoration-self:
+  rule
+  and
+    $g: graph $g
+    $g (edge ($n $n))
+  in (decorate $g $n) (decorate $g $n)
+afa.decoration-edge:
+  rule
+  and
+    $g: graph $g
+    $g (edge ($n $m))
+  in (decorate $g $m) (decorate $g $n)
+afa.stream-head: rule ($s: afa.stream ($h $t)) (in (zfc.ordered-pair $h $t) $s)

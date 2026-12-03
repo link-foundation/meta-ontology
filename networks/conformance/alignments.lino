@@ -1,0 +1,60 @@
+case alignments-join-ontologies-that-were-written-apart
+  include alignments.upper
+  given wikidata
+    wd.Q42
+      wdt.P31 wd.Q5
+    wd.Q5
+      wdt.P279 wd.Q215627
+  given dbpedia
+    dbo.Person
+      owl.equivalentClass wd.Q5
+      rdfs.subClassOf dbo.Animal
+    dbo.Animal
+      rdfs.subClassOf owl.Thing
+  given sumo
+    sumo.Human
+      sumo.subclass sumo.Hominid
+    sumo.Hominid
+      sumo.subclass sumo.Entity
+    sumo.subclass
+      sumo.instance sumo.PartialOrderingRelation
+  given framenet
+    framenet.frame/Abandonment
+      framenet.Inheritance framenet.frame/Intentionally_affect
+  expect (prove (wd.Q42 (rdf.type wd.Q5))) proven
+  expect (prove (wd.Q5 (rdfs.subClassOf wd.Q215627))) proven
+  expect (prove (wd.Q42 (rdf.type dbo.Person))) proven
+  expect (prove (wd.Q42 (rdf.type sumo.Entity))) proven
+  expect (prove (wd.Q42 (rdf.type schema.Thing))) proven
+  expect (prove (sumo.Human (rdfs.subClassOf schema.Thing))) proven
+  expect (prove (sumo.subclass (rdf.type sumo.PartialOrderingRelation))) proven
+  expect (prove (framenet.frame/Abandonment (rdfs.subClassOf framenet.frame/Intentionally_affect))) proven
+  expect (prove (wd.Q42 (rdf.type sumo.Human))) unknown
+  expect (reason (wd.Q42 (rdf.type sumo.Human))) not-derivable-within-axioms
+case without-the-alignments-the-ontologies-stay-apart
+  given wikidata
+    wd.Q42
+      wdt.P31 wd.Q5
+  given dbpedia
+    dbo.Person
+      owl.equivalentClass wd.Q5
+  expect (prove (wd.Q42 (wdt.P31 wd.Q5))) proven
+  expect (prove (wd.Q42 (rdf.type wd.Q5))) unknown
+  expect (prove (wd.Q42 (rdf.type dbo.Person))) unknown
+case merged-ontologies-keep-where-every-link-came-from
+  include alignments.upper
+  given wikidata
+    wd.Q42
+      wdt.P31 wd.Q5
+  given dbpedia
+    dbo.Person
+      owl.equivalentClass wd.Q5
+    wd.Q42
+      wdt.P31 wd.Q5
+  expect (merge-conflicts wikidata dbpedia) 0
+  expect (merge-contains wikidata dbpedia (wd.Q42 (wdt.P31 wd.Q5))) true
+  expect (merge-contains wikidata dbpedia ((wd.Q42 (wdt.P31 wd.Q5)) (provenance wikidata))) true
+  expect (merge-contains wikidata dbpedia ((wd.Q42 (wdt.P31 wd.Q5)) (provenance dbpedia))) true
+  expect (merge-contains wikidata dbpedia ((dbo.Person (owl.equivalentClass wd.Q5)) (provenance dbpedia))) true
+  expect (merge-contains wikidata dbpedia ((dbo.Person (owl.equivalentClass wd.Q5)) (provenance wikidata))) false
+  expect (merge-contains alignments.upper wikidata ((wdt.P31 (rdfs.subPropertyOf rdf.type)) (provenance alignments.upper))) true

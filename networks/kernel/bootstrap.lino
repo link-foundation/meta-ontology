@@ -1,0 +1,34 @@
+link: link link
+type: type type
+concept: type concept
+term: type term
+object: type object
+class: type class
+merge: type merge
+rule: type rule
+lexicon: type lexicon
+pattern: type pattern
+context: type context
+provenance: type provenance
+en: lexicon en
+en.link: link link
+en.type: type type
+en.concept: concept concept
+en.term: term term
+en.object: object object
+en.class: class class
+en.merge: merge merge
+en.rule: rule rule
+en.lexicon: lexicon lexicon
+en.pattern: pattern pattern
+en.context: context context
+en.provenance: provenance provenance
+en.label: label label
+label: pattern ($label: $word $concept)
+  type label
+duplet: pattern ($id: $source $target)
+kernel: context kernel
+kernel.store: kernel kernel.store
+kernel.match: kernel kernel.match
+kernel.bisimulate: kernel kernel.bisimulate
+kernel.evaluate: kernel kernel.evaluate

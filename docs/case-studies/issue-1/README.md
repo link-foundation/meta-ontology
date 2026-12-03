@@ -1,5 +1,23 @@
 # Case Study: Issue #1 — First prototype (MVP)
 
+> **A record of the first working session.** The requirements it lists are
+> still the requirements (R1–R17 of [`REQUIREMENTS.md`](../../../REQUIREMENTS.md)),
+> but several designs proposed here were replaced later, and the files of
+> this folder are kept as they were written. What is different today:
+>
+> - the word check is the command `meta-ontology check-words`, not a script
+>   under `scripts/`;
+> - a mapping stands inside the definition of its concept and names the
+>   foreign term the way the importers write it (`schema.Thing`); there is no
+>   `data/concepts/mappings.lino` and no `data/external/`, because published
+>   ontologies are read from their own files by the importers;
+> - the WebAssembly core is the crate `wasm/` with the npm package `js/`,
+>   built without `wasm-pack`;
+> - the dictionary is written in the notation of `networks/` and stands on
+>   the kernel of [issue #11](../issue-11/README.md).
+>
+> The current state of every requirement is in [`ROADMAP.md`](../../../ROADMAP.md).
+
 ## Summary
 
 This case study analyses [issue #1](https://github.com/link-foundation/meta-ontology/issues/1) — the founding issue of the `meta-ontology` repository — and turns it into actionable

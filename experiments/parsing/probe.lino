@@ -1,0 +1,18 @@
+s.0
+  token the s.1
+s.1
+  token cat s.2
+s.2
+  token sleeps s.3
+the
+  category determiner
+cat
+  category noun
+sleeps
+  category verb
+noun-phrase
+  expands determiner noun
+sentence
+  expands noun-phrase verb
+lexical: rule (and ($i (token $w $j)) ($w (category $c))) ($i (span $c $j ($c $w)))
+binary: rule (and ($i (span $a $j $x)) ($j (span $b $k $y)) ($c (expands $a $b))) ($i (span $c $k ($c $x $y)))

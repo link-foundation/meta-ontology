@@ -8,7 +8,9 @@
 //! See `docs/plan/02-library.md` for the design.
 
 pub mod catalog;
+pub mod import;
 pub mod ingestion;
+pub mod kernel;
 pub mod loader;
 pub mod ontology;
 pub mod words;

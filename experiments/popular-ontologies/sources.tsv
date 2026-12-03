@@ -1,0 +1,42 @@
+# The published ontologies the import experiment reads: one file per line.
+#
+#   source	file	accept	url
+#
+# `source` is the directory the file is saved in (and the name it is merged
+# under), `file` the name it is saved as (its extension tells the format),
+# `accept` the media type that is asked for (`-` for any). A file whose name
+# ends in `.gz` is unpacked after the download; `.head.gz` files are cut
+# short (see fetch.sh). Nothing here is committed to the repository: every
+# run downloads the current publication.
+rdf	rdf.ttl	text/turtle	https://www.w3.org/1999/02/22-rdf-syntax-ns
+rdfs	rdfs.ttl	text/turtle	https://www.w3.org/2000/01/rdf-schema
+owl	owl.ttl	text/turtle	https://www.w3.org/2002/07/owl
+skos	skos.rdf	-	https://www.w3.org/2009/08/skos-reference/skos.rdf
+foaf	foaf.rdf	-	http://xmlns.com/foaf/spec/index.rdf
+dcterms	dcterms.ttl	-	https://www.dublincore.org/specifications/dublin-core/dcmi-terms/dublin_core_terms.ttl
+prov	prov.ttl	-	https://www.w3.org/ns/prov-o.ttl
+dcat	dcat.ttl	-	https://www.w3.org/ns/dcat.ttl
+time	time.ttl	text/turtle	https://www.w3.org/2006/time
+schema	schema.ttl	-	https://schema.org/version/latest/schemaorg-current-https.ttl
+schema-formats	schema.nt	-	https://schema.org/version/latest/schemaorg-current-https.nt
+schema-formats	schema.nq	-	https://schema.org/version/latest/schemaorg-current-https.nq
+schema-formats	schema.rdf	-	https://schema.org/version/latest/schemaorg-current-https.rdf
+schema-formats	schema.jsonld	-	https://schema.org/version/latest/schemaorg-current-https.jsonld
+sumo	Merge.kif	-	https://raw.githubusercontent.com/ontologyportal/sumo/master/Merge.kif
+sumo	Mid-level-ontology.kif	-	https://raw.githubusercontent.com/ontologyportal/sumo/master/Mid-level-ontology.kif
+dbpedia	dbpedia.nt	-	https://raw.githubusercontent.com/dbpedia/ontology-tracker/master/databus/dbpedia/ontology/dbo-snapshots/dbo-snapshots.nt
+wikidata	Q42.json	-	https://www.wikidata.org/wiki/Special:EntityData/Q42.json
+wikidata	Q5.json	-	https://www.wikidata.org/wiki/Special:EntityData/Q5.json
+wikidata	Q35120.json	-	https://www.wikidata.org/wiki/Special:EntityData/Q35120.json
+wikidata	Q146.json	-	https://www.wikidata.org/wiki/Special:EntityData/Q146.json
+wikidata	P31.json	-	https://www.wikidata.org/wiki/Special:EntityData/P31.json
+wikidata	P279.json	-	https://www.wikidata.org/wiki/Special:EntityData/P279.json
+conceptnet	conceptnet.csv.head.gz	-	https://s3.amazonaws.com/conceptnet/downloads/2019/edges/conceptnet-assertions-5.7.0.csv.gz
+wordnet-schema	wordnet-schema.rdf	-	https://www.w3.org/2006/03/wn/wn20/schemas/wnfull.rdfs
+wordnet	wordnet.ttl.gz	-	https://en-word.net/static/english-wordnet-2023.ttl.gz
+bfo	bfo.owl	-	http://purl.obolibrary.org/obo/bfo.owl
+dolce	dolce.owl	-	http://www.ontologydesignpatterns.org/ont/dul/DUL.owl
+lemon	lemon.rdf	-	http://lemon-model.net/lemon.rdf
+opencyc	opencyc.owl.gz	-	https://media.githubusercontent.com/media/asanchez75/opencyc/master/opencyc-latest.owl.gz
+framenet	framenet.zip	-	https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/framenet_v17.zip
+go	go.owl	-	https://current.geneontology.org/ontology/go-basic.owl

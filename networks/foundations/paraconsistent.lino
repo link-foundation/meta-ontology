@@ -1,0 +1,3 @@
+paraconsistent: foundation paraconsistent
+  extends core
+  verdict-both proven

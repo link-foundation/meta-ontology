@@ -1,0 +1,36 @@
+{
+  "name": "meta-ontology-kernel",
+  "version": "0.1.0",
+  "description": "The frozen duplet-link trust kernel of meta-ontology as a WebAssembly module with a dependency-free loader: one JSON command API, the same answers as the Rust build.",
+  "license": "Unlicense",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/link-foundation/meta-ontology.git",
+    "directory": "js"
+  },
+  "type": "module",
+  "main": "./kernel.mjs",
+  "exports": {
+    ".": "./kernel.mjs",
+    "./networks": "./networks.mjs",
+    "./kernel.wasm": "./kernel.wasm"
+  },
+  "files": [
+    "kernel.mjs",
+    "networks.mjs",
+    "kernel.wasm",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "cargo build --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm --manifest-path ../Cargo.toml",
+    "bundle": "node bundle.mjs",
+    "prepack": "node bundle.mjs",
+    "test": "node --test test/*.test.mjs",
+    "conformance": "node conformance.mjs",
+    "parity": "node parity.mjs",
+    "pack-check": "node pack-check.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

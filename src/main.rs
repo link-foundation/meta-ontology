@@ -10,6 +10,8 @@
 //! - `json-schema`  — emit the generated interchange JSON Schema
 //! - `plan-import`  — validate JSON and emit a side-effect-free change plan
 //! - `search <query>` — search catalog identity and descriptive fields
+//! - `kernel <cmd>`  — frozen trust kernel: merge, prove, value, equivalent,
+//!   hash, normalize, derive, render, conformance, api (see `kernel_cli`)
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -19,6 +21,8 @@ use lino_arguments::Parser;
 
 use meta_ontology::loader::{load_default, load_from_dir};
 use meta_ontology::words::scan_path;
+
+mod kernel_cli;
 
 #[derive(Parser, Debug)]
 #[command(name = "meta-ontology", about = "Meta-ontology library + CLI", version)]
@@ -68,6 +72,9 @@ enum Cmd {
         #[arg(long, default_value_t = 20)]
         limit: usize,
     },
+    /// Frozen trust kernel commands over `.lino` networks (no data dir).
+    #[command(subcommand)]
+    Kernel(Box<kernel_cli::KernelCmd>),
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
@@ -85,6 +92,9 @@ enum PlanFormat {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    if let Cmd::Kernel(cmd) = cli.cmd {
+        return kernel_cli::run(*cmd);
+    }
     let ontology = cli.data.as_ref().map_or_else(load_default, load_from_dir);
     let ontology = match ontology {
         Ok(o) => o,
@@ -275,5 +285,6 @@ fn main() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
+        Cmd::Kernel(_) => unreachable!("kernel commands return before loading the ontology"),
     }
 }

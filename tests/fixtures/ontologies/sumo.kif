@@ -1,0 +1,11 @@
+;; A few statements in the words of the Suggested Upper Merged Ontology.
+(subclass Human Hominid)
+(subclass Hominid Primate)
+(subclass Primate Entity)
+(instance subclass PartialOrderingRelation)
+(domain subclass 1 Class)
+(documentation Human EnglishLanguage "A member of the species
+of modern people.")
+(=>
+  (instance ?PERSON Human)
+  (instance ?PERSON Hominid))

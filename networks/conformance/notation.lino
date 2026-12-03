@@ -1,0 +1,293 @@
+case a-definition-is-one-link-in-every-layout
+  given inline
+    owl.DataRange: rdfs.Class owl.DataRange
+  given indented
+    owl.DataRange:
+      rdfs.Class owl.DataRange
+  given two-lines
+    owl.DataRange:
+      rdfs.Class
+      owl.DataRange
+  given parenthesised
+    (owl.DataRange: rdfs.Class owl.DataRange)
+  expect (count inline) 1
+  expect (same-shape inline indented named) true
+  expect (same-shape inline two-lines named) true
+  expect (same-shape inline parenthesised named) true
+  expect (is-a owl.DataRange rdfs.Class) true
+  expect (reads 'owl.DataRange') 0
+  expect (reads 'owl.DataRange:') invalid
+case a-description-is-a-link-of-its-own
+  given under-the-definition
+    owl.DataRange: rdfs.Class owl.DataRange
+      rdfs.subClassOf rdfs.Datatype
+      rdfs.label data range
+  given under-the-name
+    owl.DataRange: rdfs.Class owl.DataRange
+    owl.DataRange
+      rdfs.subClassOf rdfs.Datatype
+      rdfs.label data range
+  given flat
+    owl.DataRange: rdfs.Class owl.DataRange
+    owl.DataRange (rdfs.subClassOf rdfs.Datatype)
+    owl.DataRange (rdfs.label data range)
+  expect (count under-the-definition) 3
+  expect (same-shape under-the-definition under-the-name named) true
+  expect (same-shape under-the-definition flat named) true
+  expect (contains (owl.DataRange: rdfs.Class owl.DataRange)) true
+  expect (contains (owl.DataRange (rdfs.subClassOf rdfs.Datatype))) true
+  expect (contains (owl.DataRange: rdfs.subClassOf rdfs.Datatype)) false
+  expect (reads-as 'owl.DataRange: rdfs.Class owl.DataRange
+  rdfs.subClassOf rdfs.Datatype
+  rdfs.label data range' under-the-name) true
+case a-description-is-not-a-second-definition
+  given described
+    owl.DataRange: rdfs.Class owl.DataRange
+      rdfs.subClassOf rdfs.Datatype
+  given conjoined
+    owl.DataRange:
+      and
+        rdfs.Class owl.DataRange
+        rdfs.subClassOf rdfs.Datatype
+  expect (same-shape described conjoined named) false
+  expect (redefinitions 'owl.DataRange: rdfs.Class owl.DataRange
+owl.DataRange: rdfs.subClassOf rdfs.Datatype') 1
+  expect (redefinitions 'owl.DataRange: rdfs.Class owl.DataRange
+  rdfs.subClassOf rdfs.Datatype') 0
+  expect (redefinitions 'owl.DataRange: rdfs.Class owl.DataRange
+owl.DataRange
+  rdfs.subClassOf rdfs.Datatype') 0
+case a-description-may-be-described
+  given k
+    alice: person alice
+      knows bob
+        since 2020
+        source registry
+  expect (count k) 4
+  expect (contains (alice (knows bob))) true
+  expect (contains ((alice (knows bob)) (since 2020))) true
+  expect (contains ((alice (knows bob)) (source registry))) true
+  expect (contains (alice (since 2020))) false
+case the-description-of-a-description-tells-two-links-apart
+  given k
+    alice
+      knows carol
+        since 2020
+    bob
+      knows carol
+        since 2020
+    dave
+      knows carol
+        since 2021
+    erin
+      knows carol
+        since (spring 2020)
+    frank
+      knows carol
+  expect (equivalent alice bob) proven
+  expect (equivalent alice dave) proven
+  expect (equivalent alice dave named) refuted
+  expect (equivalent alice erin) refuted
+  expect (equivalent alice frank) refuted
+case multiple-inheritance-is-one-definition-and-its-additional-parents
+  include rules.typing
+  given k
+    child: parent-a child
+      parent-b child
+      parent-c child
+    parent-a: type parent-a
+    parent-b: type parent-b
+    parent-c: type parent-c
+  expect (count k) 6
+  expect (supertypes child) parent-a parent-b parent-c type
+  expect (contains (child: parent-a child)) true
+  expect (contains (child (parent-b child))) true
+  expect (contains (child: parent-b child)) false
+  expect (is-a child parent-b) true
+  expect (prove (child: parent-b child)) proven
+  expect (redefinitions 'child: parent-a child
+  parent-b child
+  parent-c child') 0
+case a-definition-may-carry-its-content
+  given inline
+    r: rule (and ($x: man $x) ($x: greek $x)) ($x: mortal $x)
+    socrates: man socrates
+      greek socrates
+  given block
+    r:
+      rule
+      and
+        $x: man $x
+        $x: greek $x
+      $x: mortal $x
+    socrates: man socrates
+      greek socrates
+  expect (same-shape inline block named) true
+  expect (contains (r: rule ((and ($x: man $x) ($x: greek $x)) ($x: mortal $x)))) true
+  expect (conforms socrates greek) true
+  expect (prove (socrates: mortal socrates)) unknown
+case a-conjunction-in-a-definition-is-one-link-per-member
+  given block
+    square:
+      and
+        rectangle square
+        rhombus square
+  given duplet
+    square: and ((rectangle square) (rhombus square))
+  given prefix
+    square: and (rectangle square) (rhombus square)
+  given triplet
+    square: (rectangle square) and (rhombus square)
+  expect (count block) 2
+  expect (count triplet) 2
+  expect (same-shape block duplet named) true
+  expect (same-shape block prefix named) true
+  expect (same-shape block triplet named) true
+  expect (contains (square: rectangle square)) true
+  expect (contains (square: rhombus square)) true
+  expect (is-a square rhombus) true
+  expect (reads-as 'square: rectangle square
+square: rhombus square' block) true
+  expect (redefinitions 'square: rectangle square
+square: rhombus square') 1
+  expect (redefinitions 'square: (rectangle square) and (rhombus square)') 0
+case or-keeps-the-alternatives-in-one-link
+  given block
+    x:
+      or
+        a x
+        b x
+  given duplet
+    x: or ((a x) (b x))
+  given prefix
+    x: or (a x) (b x)
+  given triplet
+    x: (a x) or (b x)
+  expect (count block) 1
+  expect (count triplet) 1
+  expect (same-shape block duplet named) true
+  expect (same-shape block prefix named) true
+  expect (same-shape block triplet named) true
+  expect (contains (x: or ((a x) (b x)))) true
+  expect (contains (x: a x)) false
+  expect (is-a x a) false
+  expect (value (x: a x)) neither
+case alternatives-are-settled-by-refuting-the-others
+  include rules.alternatives
+  given k
+    x:
+      or
+        a x
+        b x
+    (not (x: a x))
+    y:
+      or
+        a y
+        b y
+        c y
+    (not (y: b y))
+    z:
+      or
+        a z
+        b z
+        c z
+        d z
+    (not (z: a z))
+    (not (z: b z))
+    (not (z: d z))
+    w:
+      or
+        a w
+        b w
+        c w
+    (not (w: b w))
+    (not (w: c w))
+  expect (prove (x: b x)) proven
+  expect (prove (x: a x)) refuted
+  expect (prove (y: or ((a y) (c y)))) proven
+  expect (prove (y: a y)) unknown
+  expect (prove (y: c y)) unknown
+  expect (prove (z: c z)) proven
+  expect (prove (w: a w)) proven
+  expect (stop) fixed-point
+case and-and-or-nest
+  include rules.alternatives
+  given k
+    pet:
+      and
+        animal pet
+        or
+          cat pet
+          dog pet
+    (not (pet: dog pet))
+  given flat
+    pet: (animal pet) and ((cat pet) or (dog pet))
+  expect (count k) 3
+  expect (contains (pet: animal pet)) true
+  expect (contains (pet: or ((cat pet) (dog pet)))) true
+  expect (prove (pet: cat pet)) proven
+  expect (reads-as 'pet: (animal pet) and ((cat pet) or (dog pet))' flat) true
+  expect (count flat) 2
+case malformed-groups-are-explicit-errors
+  expect (reads 'x: (a x) and (b x)') 2
+  expect (reads 'x: (a x) and (b x) or (c x)') invalid
+  expect (reads 'x: (a x) and b') invalid
+  expect (reads 'x: a or b') invalid
+  expect (reads 'x: a and b') invalid
+  expect (reads 'x: a (or b)') 1
+  expect (reads 'x
+  and
+    a x
+    b x') invalid
+  expect (reads 'x
+  or
+    a x
+    b x') invalid
+  expect (reads 'x
+  and b') 1
+  expect (reads 'x:
+  and
+    a x') invalid
+  expect (reads 'x: and (a x)') 1
+  expect (reads 'x: and or') 1
+  expect (reads 'x: (and) ((a x) (b x))') 1
+case the-keywords-are-plain-names-everywhere-else
+  given k
+    and: type and
+    or: type or
+    (and p q)
+    conj: pattern (and $p $q)
+    r: rule (and (p $x) (q $x)) (r $x)
+    (p 1)
+    (q 1)
+  expect (is-a and type) true
+  expect (contains (and p q)) true
+  expect (conforms (and p q) conj) true
+  expect (prove (r 1)) proven
+case a-link-to-a-keyword-is-not-a-forgotten-colon
+  given written
+    ((x and) (p o))
+  given described
+    (x and)
+      p o
+  expect (count written) 1
+  expect (count described) 2
+  expect (contains ((x and) (p o))) true
+  expect (reads-as '(x and (p o))' written) true
+  expect (reads-as '(x and)
+  p o' described) true
+  expect (reads '(x or) (y z)') 1
+  expect (reads 'x
+  and
+    p o') invalid
+case a-comment-is-neither-a-body-nor-the-end-of-one
+  given plain
+    x: a b
+  expect (reads 'x: # the rest of the line is a comment') invalid
+  expect (reads 'x:
+  # a comment is no body') invalid
+  expect (reads 'x: #') invalid
+  expect (reads-as 'x:
+# a comment between the name and its body
+  a b' plain) true
+  expect (reads 'x: a #b') 1

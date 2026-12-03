@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use unicode_segmentation::UnicodeSegmentation;
 use walkdir::WalkDir;
 
 use crate::Ontology;
@@ -252,13 +253,17 @@ fn looks_like_url_or_path(token: &str) -> bool {
 /// Split on anything that is not a letter or apostrophe. Hyphens
 /// **separate** tokens — `cross-ontology` becomes `cross` and
 /// `ontology` so that compound English coinages don't all need to be
-/// allow-listed separately.
+/// allow-listed separately. The text is read in graphemes, so a
+/// combining mark (an accent written apart) stays in its word.
 fn tokenize(s: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
-    for c in s.chars() {
-        if c.is_alphabetic() || c == '\'' {
-            cur.push(c);
+    for g in s.graphemes(true) {
+        if g.chars()
+            .next()
+            .is_some_and(|c| c.is_alphabetic() || c == '\'')
+        {
+            cur.push_str(g);
         } else if !cur.is_empty() {
             out.push(std::mem::take(&mut cur));
         }
@@ -302,6 +307,11 @@ mod tests {
     #[test]
     fn tokenize_basic_prose() {
         let toks = tokenize("Hello, world! It's fine.");
+        // An accent written apart (U+0301) does not split its word.
+        assert_eq!(
+            tokenize("cafe\u{301} au lait"),
+            ["cafe\u{301}", "au", "lait"]
+        );
         assert_eq!(toks, vec!["Hello", "world", "It's", "fine"]);
     }
 

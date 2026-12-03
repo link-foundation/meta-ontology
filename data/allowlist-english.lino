@@ -1,558 +1,630 @@
-(allowlist a (reason english article))
-(allowlist an (reason english article))
-(allowlist the (reason english article))
-(allowlist and (reason english conjunction))
-(allowlist or (reason english conjunction))
-(allowlist but (reason english conjunction))
-(allowlist nor (reason english conjunction))
-(allowlist so (reason english conjunction))
-(allowlist yet (reason english conjunction))
-(allowlist for (reason english preposition))
-(allowlist of (reason english preposition))
-(allowlist to (reason english preposition))
-(allowlist in (reason english preposition))
-(allowlist on (reason english preposition))
-(allowlist at (reason english preposition))
-(allowlist by (reason english preposition))
-(allowlist with (reason english preposition))
-(allowlist from (reason english preposition))
-(allowlist into (reason english preposition))
-(allowlist onto (reason english preposition))
-(allowlist upon (reason english preposition))
-(allowlist about (reason english preposition))
-(allowlist over (reason english preposition))
-(allowlist under (reason english preposition))
-(allowlist through (reason english preposition))
-(allowlist between (reason english preposition))
-(allowlist among (reason english preposition))
-(allowlist across (reason english preposition))
-(allowlist against (reason english preposition))
-(allowlist around (reason english preposition))
-(allowlist toward (reason english preposition))
-(allowlist towards (reason english preposition))
-(allowlist via (reason english preposition))
-(allowlist per (reason english preposition))
-(allowlist within (reason english preposition))
-(allowlist without (reason english preposition))
-(allowlist outside (reason english preposition))
-(allowlist beyond (reason english preposition))
-(allowlist along (reason english preposition))
-(allowlist throughout (reason english preposition))
-(allowlist during (reason english preposition))
-(allowlist until (reason english preposition))
-(allowlist till (reason english preposition))
-(allowlist than (reason english conjunction))
-(allowlist that (reason english pronoun conjunction))
-(allowlist which (reason english pronoun))
-(allowlist who (reason english pronoun))
-(allowlist whom (reason english pronoun))
-(allowlist whose (reason english pronoun))
-(allowlist what (reason english pronoun))
-(allowlist whether (reason english conjunction))
-(allowlist while (reason english conjunction))
-(allowlist whereas (reason english conjunction))
-(allowlist as (reason english preposition or conjunction))
-(allowlist is (reason english copula))
-(allowlist are (reason english copula))
-(allowlist was (reason english copula past))
-(allowlist were (reason english copula past))
-(allowlist be (reason english copula))
-(allowlist been (reason english copula past participle))
-(allowlist being (reason english copula gerund))
-(allowlist am (reason english copula))
-(allowlist has (reason english auxiliary))
-(allowlist have (reason english auxiliary))
-(allowlist had (reason english auxiliary past))
-(allowlist having (reason english auxiliary gerund))
-(allowlist will (reason english auxiliary))
-(allowlist would (reason english auxiliary))
-(allowlist shall (reason english auxiliary))
-(allowlist should (reason english auxiliary))
-(allowlist may (reason english auxiliary))
-(allowlist might (reason english auxiliary))
-(allowlist must (reason english auxiliary))
-(allowlist could (reason english auxiliary past of can))
-(allowlist does (reason english auxiliary))
-(allowlist doing (reason english gerund))
-(allowlist done (reason english past participle))
-(allowlist did (reason english past))
-(allowlist make (reason english common verb))
-(allowlist makes (reason english common verb))
-(allowlist made (reason english common verb past))
-(allowlist making (reason english common verb gerund))
-(allowlist get (reason english common verb))
-(allowlist gets (reason english common verb))
-(allowlist got (reason english common verb past))
-(allowlist getting (reason english common verb gerund))
-(allowlist take (reason english common verb))
-(allowlist takes (reason english common verb))
-(allowlist took (reason english common verb past))
-(allowlist taken (reason english past participle))
-(allowlist taking (reason english common verb gerund))
-(allowlist give (reason english common verb))
-(allowlist gives (reason english common verb))
-(allowlist gave (reason english common verb past))
-(allowlist given (reason english past participle))
-(allowlist giving (reason english common verb gerund))
-(allowlist put (reason english common verb))
-(allowlist puts (reason english common verb))
-(allowlist putting (reason english common verb gerund))
-(allowlist use (reason english common verb))
-(allowlist used (reason english common verb past))
-(allowlist using (reason english common verb gerund))
-(allowlist uses (reason english common verb))
-(allowlist call (reason english common verb))
-(allowlist calls (reason english common verb))
-(allowlist called (reason english common verb past))
-(allowlist calling (reason english common verb gerund))
-(allowlist run (reason english common verb))
-(allowlist runs (reason english common verb))
-(allowlist running (reason english common verb gerund))
-(allowlist ran (reason english common verb past))
-(allowlist read (reason english common verb))
-(allowlist reads (reason english common verb))
-(allowlist reading (reason english common verb gerund))
-(allowlist write (reason english common verb))
-(allowlist writes (reason english common verb))
-(allowlist wrote (reason english common verb past))
-(allowlist written (reason english common verb past participle))
-(allowlist writing (reason english common verb gerund))
-(allowlist build (reason english common verb))
-(allowlist builds (reason english common verb))
-(allowlist building (reason english common verb gerund))
-(allowlist built (reason english common verb past))
-(allowlist add (reason english common verb))
-(allowlist adds (reason english common verb))
-(allowlist added (reason english common verb past))
-(allowlist adding (reason english common verb gerund))
-(allowlist need (reason english common verb))
-(allowlist needs (reason english common verb))
-(allowlist needed (reason english common verb past))
-(allowlist needing (reason english common verb gerund))
-(allowlist work (reason english common verb))
-(allowlist works (reason english common verb))
-(allowlist worked (reason english common verb past))
-(allowlist working (reason english common verb gerund))
-(allowlist support (reason english common verb))
-(allowlist supports (reason english common verb))
-(allowlist supported (reason english common verb past))
-(allowlist supporting (reason english common verb gerund))
-(allowlist provide (reason english common verb))
-(allowlist provides (reason english common verb))
-(allowlist provided (reason english common verb past))
-(allowlist providing (reason english common verb gerund))
-(allowlist contain (reason english common verb))
-(allowlist contains (reason english common verb))
-(allowlist contained (reason english common verb past))
-(allowlist containing (reason english common verb gerund))
-(allowlist describe (reason english common verb))
-(allowlist describes (reason english common verb))
-(allowlist described (reason english common verb past))
-(allowlist describing (reason english common verb gerund))
-(allowlist allow (reason english common verb))
-(allowlist allows (reason english common verb))
-(allowlist allowed (reason english common verb past))
-(allowlist allowing (reason english common verb gerund))
-(allowlist exist (reason english common verb))
-(allowlist exists (reason english common verb))
-(allowlist existed (reason english common verb past))
-(allowlist existing (reason english common verb gerund))
-(allowlist follow (reason english common verb))
-(allowlist follows (reason english common verb))
-(allowlist followed (reason english common verb past))
-(allowlist following (reason english common verb gerund))
-(allowlist include (reason english common verb))
-(allowlist includes (reason english common verb))
-(allowlist included (reason english common verb past))
-(allowlist including (reason english common verb gerund))
-(allowlist parse (reason english common verb))
-(allowlist parses (reason english common verb))
-(allowlist parsed (reason english common verb past))
-(allowlist parsing (reason english common verb gerund))
-(allowlist serve (reason english common verb))
-(allowlist serves (reason english common verb))
-(allowlist served (reason english common verb past))
-(allowlist serving (reason english common verb gerund))
-(allowlist ship (reason english common verb))
-(allowlist ships (reason english common verb))
-(allowlist shipped (reason english common verb past))
-(allowlist shipping (reason english common verb gerund))
-(allowlist load (reason english common verb))
-(allowlist loads (reason english common verb))
-(allowlist loaded (reason english common verb past))
-(allowlist loading (reason english common verb gerund))
-(allowlist no (reason english negation))
-(allowlist any (reason english quantifier))
-(allowlist every (reason english quantifier))
-(allowlist each (reason english quantifier))
-(allowlist also (reason english adverb))
-(allowlist just (reason english adverb))
-(allowlist only (reason english adverb))
-(allowlist still (reason english adverb))
-(allowlist already (reason english adverb))
-(allowlist always (reason english adverb))
-(allowlist never (reason english adverb))
-(allowlist often (reason english adverb))
-(allowlist sometimes (reason english adverb))
-(allowlist rarely (reason english adverb))
-(allowlist usually (reason english adverb))
-(allowlist mostly (reason english adverb))
-(allowlist mainly (reason english adverb))
-(allowlist quite (reason english adverb))
-(allowlist rather (reason english adverb))
-(allowlist however (reason english adverb))
-(allowlist thus (reason english adverb))
-(allowlist therefore (reason english adverb))
-(allowlist hence (reason english adverb))
-(allowlist now (reason english adverb))
-(allowlist then (reason english adverb))
-(allowlist there (reason english adverb))
-(allowlist where (reason english adverb))
-(allowlist when (reason english adverb))
-(allowlist why (reason english adverb))
-(allowlist how (reason english adverb))
-(allowlist any (reason english quantifier))
-(allowlist many (reason english quantifier))
-(allowlist most (reason english quantifier))
-(allowlist few (reason english quantifier))
-(allowlist several (reason english quantifier))
-(allowlist all (reason english quantifier))
-(allowlist any (reason english quantifier))
-(allowlist these (reason english pronoun))
-(allowlist those (reason english pronoun))
-(allowlist this (reason english pronoun))
-(allowlist that (reason english pronoun))
-(allowlist its (reason english pronoun))
-(allowlist their (reason english pronoun))
-(allowlist them (reason english pronoun))
-(allowlist they (reason english pronoun))
-(allowlist us (reason english pronoun))
-(allowlist we (reason english pronoun))
-(allowlist our (reason english pronoun))
-(allowlist ours (reason english pronoun))
-(allowlist him (reason english pronoun))
-(allowlist his (reason english pronoun))
-(allowlist her (reason english pronoun))
-(allowlist she (reason english pronoun))
-(allowlist he (reason english pronoun))
-(allowlist his (reason english pronoun))
-(allowlist its (reason english pronoun))
-(allowlist itself (reason english pronoun))
-(allowlist himself (reason english pronoun))
-(allowlist herself (reason english pronoun))
-(allowlist themselves (reason english pronoun))
-(allowlist ourselves (reason english pronoun))
-(allowlist yourself (reason english pronoun))
-(allowlist yourselves (reason english pronoun))
-(allowlist same (reason english adjective))
-(allowlist different (reason english adjective))
-(allowlist new (reason english adjective))
-(allowlist old (reason english adjective))
-(allowlist common (reason english adjective))
-(allowlist similar (reason english adjective))
-(allowlist real (reason english adjective))
-(allowlist alike (reason english adjective))
-(allowlist clear (reason english adjective))
-(allowlist clean (reason english adjective))
-(allowlist simple (reason english adjective))
-(allowlist available (reason english adjective))
-(allowlist current (reason english adjective))
-(allowlist easy (reason english adjective))
-(allowlist single (reason english adjective))
-(allowlist multiple (reason english adjective))
-(allowlist actual (reason english adjective))
-(allowlist proper (reason english adjective))
-(allowlist correct (reason english adjective))
-(allowlist alternative (reason english adjective))
-(allowlist next (reason english adjective))
-(allowlist last (reason english adjective))
-(allowlist first (reason english adjective))
-(allowlist second (reason english adjective))
-(allowlist third (reason english adjective))
-(allowlist final (reason english adjective))
-(allowlist initial (reason english adjective))
-(allowlist key (reason english noun))
-(allowlist way (reason english noun))
-(allowlist part (reason english noun))
-(allowlist place (reason english noun))
-(allowlist case (reason english noun))
-(allowlist form (reason english noun))
-(allowlist version (reason english noun))
-(allowlist versions (reason english noun plural))
-(allowlist file (reason english noun))
-(allowlist files (reason english noun plural))
-(allowlist tool (reason english noun))
-(allowlist tools (reason english noun plural))
-(allowlist type (reason english noun))
-(allowlist types (reason english noun plural))
-(allowlist value (reason english noun))
-(allowlist values (reason english noun plural))
-(allowlist data (reason english noun))
-(allowlist time (reason english noun))
-(allowlist times (reason english noun plural))
-(allowlist user (reason english noun))
-(allowlist users (reason english noun plural))
-(allowlist field (reason english noun))
-(allowlist fields (reason english noun plural))
-(allowlist code (reason english noun))
-(allowlist test (reason english noun))
-(allowlist tests (reason english noun plural))
-(allowlist project (reason english noun))
-(allowlist projects (reason english noun plural))
-(allowlist library (reason english noun))
-(allowlist libraries (reason english noun plural))
-(allowlist application (reason english noun))
-(allowlist applications (reason english noun plural))
-(allowlist directory (reason english noun))
-(allowlist directories (reason english noun plural))
-(allowlist folder (reason english noun))
-(allowlist folders (reason english noun plural))
-(allowlist function (reason english noun))
-(allowlist functions (reason english noun plural))
-(allowlist method (reason english noun))
-(allowlist methods (reason english noun plural))
-(allowlist source (reason english noun))
-(allowlist sources (reason english noun plural))
-(allowlist domain (reason english noun))
-(allowlist content (reason english noun))
-(allowlist scope (reason english noun))
-(allowlist setup (reason english noun))
-(allowlist binary (reason english noun))
-(allowlist binaries (reason english noun plural))
-(allowlist text (reason english noun))
-(allowlist texts (reason english noun plural))
-(allowlist line (reason english noun))
-(allowlist lines (reason english noun plural))
-(allowlist input (reason english noun))
-(allowlist inputs (reason english noun plural))
-(allowlist output (reason english noun))
-(allowlist outputs (reason english noun plural))
-(allowlist analysis (reason english noun))
-(allowlist plan (reason english noun))
-(allowlist note (reason english noun))
-(allowlist notes (reason english noun plural))
-(allowlist sample (reason english noun))
-(allowlist example (reason english noun))
-(allowlist examples (reason english noun plural))
-(allowlist piece (reason english noun))
-(allowlist pieces (reason english noun plural))
-(allowlist component (reason english noun))
-(allowlist components (reason english noun plural))
-(allowlist resource (reason english noun))
-(allowlist resources (reason english noun plural))
-(allowlist guide (reason english noun))
-(allowlist guides (reason english noun plural))
-(allowlist task (reason english noun))
-(allowlist tasks (reason english noun plural))
-(allowlist step (reason english noun))
-(allowlist steps (reason english noun plural))
-(allowlist year (reason english noun))
-(allowlist years (reason english noun plural))
-(allowlist month (reason english noun))
-(allowlist months (reason english noun plural))
-(allowlist day (reason english noun))
-(allowlist days (reason english noun plural))
-(allowlist link (reason english noun overlapping with concept))
-(allowlist links (reason english noun plural))
-(allowlist long (reason english adjective))
-(allowlist short (reason english adjective))
-(allowlist few (reason english quantifier))
-(allowlist little (reason english quantifier))
-(allowlist much (reason english quantifier))
-(allowlist some (reason english quantifier))
-(allowlist exactly (reason english adverb))
-(allowlist mostly (reason english adverb))
-(allowlist mainly (reason english adverb))
-(allowlist properly (reason english adverb))
-(allowlist argument (reason english noun))
-(allowlist arguments (reason english noun plural))
-(allowlist canonical (reason english adjective))
-(allowlist check (reason english common verb noun))
-(allowlist codec (reason english abbreviation))
-(allowlist command (reason english noun))
-(allowlist complete (reason english adjective))
-(allowlist config (reason english abbreviation))
-(allowlist contributing (reason english present participle))
-(allowlist coverage (reason english noun))
-(allowlist cross (reason english adjective preposition))
-(allowlist deep (reason english adjective))
-(allowlist define (reason english common verb))
-(allowlist defines (reason english common verb))
-(allowlist defined (reason english common verb past))
-(allowlist defining (reason english common verb gerund))
-(allowlist depend (reason english common verb))
-(allowlist depends (reason english common verb))
-(allowlist depended (reason english common verb past))
-(allowlist depending (reason english common verb gerund))
-(allowlist dependency (reason english noun))
-(allowlist dependencies (reason english noun plural))
-(allowlist design (reason english noun common verb))
-(allowlist directive (reason english noun))
-(allowlist directives (reason english noun plural))
-(allowlist documentation (reason english noun))
-(allowlist encoding (reason english noun gerund))
-(allowlist encoded (reason english past))
-(allowlist encode (reason english common verb))
-(allowlist encodes (reason english common verb))
-(allowlist decoding (reason english noun gerund))
-(allowlist decoded (reason english past))
-(allowlist decode (reason english common verb))
-(allowlist decodes (reason english common verb))
-(allowlist feature (reason english noun))
-(allowlist features (reason english noun plural))
-(allowlist format (reason english noun common verb))
-(allowlist formats (reason english noun plural))
-(allowlist formatted (reason english past))
-(allowlist formatting (reason english gerund))
-(allowlist full (reason english adjective))
-(allowlist gated (reason english past))
-(allowlist gating (reason english gerund))
-(allowlist gate (reason english common verb noun))
-(allowlist implementation (reason english noun))
-(allowlist implementations (reason english noun plural))
-(allowlist implement (reason english common verb))
-(allowlist implements (reason english common verb))
-(allowlist implemented (reason english common verb past))
-(allowlist implementing (reason english common verb gerund))
-(allowlist issue (reason english noun))
-(allowlist issues (reason english noun plural))
-(allowlist it (reason english pronoun))
-(allowlist layout (reason english noun))
-(allowlist license (reason english noun common verb))
-(allowlist licensing (reason english gerund))
-(allowlist licensed (reason english past))
-(allowlist list (reason english noun common verb))
-(allowlist lists (reason english noun common verb plural))
-(allowlist listed (reason english past))
-(allowlist listing (reason english gerund))
-(allowlist mappings (reason english noun plural))
-(allowlist mapping (reason english noun gerund))
-(allowlist meta (reason english prefix as standalone))
-(allowlist microservice (reason english noun))
-(allowlist microservices (reason english noun plural))
-(allowlist milestone (reason english noun))
-(allowlist milestones (reason english noun plural))
-(allowlist missing (reason english adjective gerund))
-(allowlist notation (reason english noun))
-(allowlist parser (reason english noun))
-(allowlist parsers (reason english noun plural))
-(allowlist prototype (reason english noun))
-(allowlist prototypes (reason english noun plural))
-(allowlist public (reason english adjective))
-(allowlist pull (reason english noun common verb))
-(allowlist pulls (reason english common verb))
-(allowlist pulled (reason english past))
-(allowlist pulling (reason english gerund))
-(allowlist quick (reason english adjective))
-(allowlist referential (reason english adjective))
-(allowlist released (reason english past))
-(allowlist release (reason english noun common verb))
-(allowlist releases (reason english plural))
-(allowlist releasing (reason english gerund))
-(allowlist reports (reason english noun common verb))
-(allowlist report (reason english noun common verb))
-(allowlist reported (reason english past))
-(allowlist reporting (reason english gerund))
-(allowlist repository (reason english noun))
-(allowlist repositories (reason english noun plural))
-(allowlist requests (reason english noun plural))
-(allowlist request (reason english noun common verb))
-(allowlist requested (reason english past))
-(allowlist requesting (reason english gerund))
-(allowlist requirement (reason english noun))
-(allowlist requirements (reason english noun plural))
-(allowlist roadmap (reason english noun))
-(allowlist roadmaps (reason english noun plural))
-(allowlist scaffolded (reason english past))
-(allowlist scaffolds (reason english common verb))
-(allowlist scaffold (reason english noun common verb))
-(allowlist scaffolding (reason english gerund))
-(allowlist schema (reason english noun))
-(allowlist schemas (reason english noun plural))
-(allowlist seed (reason english noun common verb))
-(allowlist seeds (reason english noun plural))
-(allowlist seeded (reason english past))
-(allowlist seeding (reason english gerund))
-(allowlist self (reason english pronoun in compounds))
-(allowlist semantic (reason english adjective))
-(allowlist semantics (reason english noun))
-(allowlist slice (reason english noun common verb))
-(allowlist slices (reason english noun plural))
-(allowlist staged (reason english past))
-(allowlist stages (reason english noun plural))
-(allowlist stage (reason english noun common verb))
-(allowlist staging (reason english gerund))
-(allowlist start (reason english noun common verb))
-(allowlist starts (reason english common verb))
-(allowlist started (reason english past))
-(allowlist starting (reason english gerund))
-(allowlist status (reason english noun))
-(allowlist store (reason english noun common verb))
-(allowlist stores (reason english common verb))
-(allowlist stored (reason english past))
-(allowlist storing (reason english gerund))
-(allowlist storage (reason english noun))
-(allowlist studies (reason english noun plural))
-(allowlist study (reason english noun common verb))
-(allowlist studied (reason english past))
-(allowlist studying (reason english gerund))
-(allowlist style (reason english noun))
-(allowlist styles (reason english noun plural))
-(allowlist styled (reason english past))
-(allowlist today (reason english adverb))
-(allowlist toolchain (reason english noun))
-(allowlist toolchains (reason english noun plural))
-(allowlist unlicense (reason english noun proper noun))
-(allowlist web (reason english noun))
-(allowlist webassembly (reason english noun))
-(allowlist welcome (reason english adjective common verb))
-(allowlist abbreviation (reason english noun))
-(allowlist abbreviations (reason english noun plural))
-(allowlist acronym (reason english noun))
-(allowlist acronyms (reason english noun plural))
-(allowlist adjective (reason english noun))
-(allowlist adjectives (reason english noun plural))
-(allowlist verb (reason english noun))
-(allowlist verbs (reason english noun plural))
-(allowlist noun (reason english noun))
-(allowlist nouns (reason english noun plural))
-(allowlist plural (reason english noun))
-(allowlist plurals (reason english noun plural))
-(allowlist preposition (reason english noun))
-(allowlist prepositions (reason english noun plural))
-(allowlist conjunction (reason english noun))
-(allowlist conjunctions (reason english noun plural))
-(allowlist gerund (reason english noun))
-(allowlist gerunds (reason english noun plural))
-(allowlist participle (reason english noun))
-(allowlist participles (reason english noun plural))
-(allowlist past (reason english adjective noun))
-(allowlist tense (reason english noun))
-(allowlist tenses (reason english noun plural))
-(allowlist backed (reason english past participle))
-(allowlist consumers (reason english noun plural))
-(allowlist delivered (reason english past participle))
-(allowlist deterministic (reason english adjective))
-(allowlist dry (reason english adjective))
-(allowlist failure (reason english noun))
-(allowlist foundation (reason english noun))
-(allowlist generated (reason english past participle))
-(allowlist idempotent (reason english adjective))
-(allowlist immutable (reason english adjective))
-(allowlist map (reason english noun))
-(allowlist match (reason english noun))
-(allowlist memory (reason english noun))
-(allowlist partial (reason english adjective))
-(allowlist practice (reason english noun))
-(allowlist quarantine (reason english noun))
-(allowlist ranked (reason english past participle))
-(allowlist redacted (reason english past participle))
-(allowlist replay (reason english noun))
-(allowlist round (reason english adjective))
-(allowlist secrets (reason english noun plural))
-(allowlist shared (reason english past participle))
-(allowlist stable (reason english adjective))
-(allowlist trips (reason english noun plural))
-(allowlist typed (reason english past participle))
-(allowlist validated (reason english past participle))
-(allowlist verified (reason english past participle))
+a: allowlist english article
+an: allowlist english article
+the: allowlist english article
+and: allowlist english conjunction
+or: allowlist english conjunction
+but: allowlist english conjunction
+nor: allowlist english conjunction
+so: allowlist english conjunction
+yet: allowlist english conjunction
+for: allowlist english preposition
+of: allowlist english preposition
+to: allowlist english preposition
+in: allowlist english preposition
+on: allowlist english preposition
+at: allowlist english preposition
+by: allowlist english preposition
+with: allowlist english preposition
+from: allowlist english preposition
+into: allowlist english preposition
+onto: allowlist english preposition
+upon: allowlist english preposition
+about: allowlist english preposition
+over: allowlist english preposition
+under: allowlist english preposition
+through: allowlist english preposition
+between: allowlist english preposition
+among: allowlist english preposition
+across: allowlist english preposition
+against: allowlist english preposition
+around: allowlist english preposition
+toward: allowlist english preposition
+towards: allowlist english preposition
+via: allowlist english preposition
+per: allowlist english preposition
+within: allowlist english preposition
+without: allowlist english preposition
+outside: allowlist english preposition
+beyond: allowlist english preposition
+along: allowlist english preposition
+throughout: allowlist english preposition
+during: allowlist english preposition
+until: allowlist english preposition
+till: allowlist english preposition
+than: allowlist english conjunction
+that: allowlist english pronoun conjunction
+which: allowlist english pronoun
+who: allowlist english pronoun
+whom: allowlist english pronoun
+whose: allowlist english pronoun
+what: allowlist english pronoun
+whether: allowlist english conjunction
+while: allowlist english conjunction
+whereas: allowlist english conjunction
+as: allowlist english preposition or conjunction
+is: allowlist english copula
+are: allowlist english copula
+was: allowlist english copula past
+were: allowlist english copula past
+be: allowlist english copula
+been: allowlist english copula past participle
+being: allowlist english copula gerund
+am: allowlist english copula
+has: allowlist english auxiliary
+have: allowlist english auxiliary
+had: allowlist english auxiliary past
+having: allowlist english auxiliary gerund
+will: allowlist english auxiliary
+would: allowlist english auxiliary
+shall: allowlist english auxiliary
+should: allowlist english auxiliary
+may: allowlist english auxiliary
+might: allowlist english auxiliary
+must: allowlist english auxiliary
+could: allowlist english auxiliary past of can
+does: allowlist english auxiliary
+doing: allowlist english gerund
+done: allowlist english past participle
+did: allowlist english past
+make: allowlist english common verb
+makes: allowlist english common verb
+made: allowlist english common verb past
+making: allowlist english common verb gerund
+get: allowlist english common verb
+gets: allowlist english common verb
+got: allowlist english common verb past
+getting: allowlist english common verb gerund
+take: allowlist english common verb
+takes: allowlist english common verb
+took: allowlist english common verb past
+taken: allowlist english past participle
+taking: allowlist english common verb gerund
+give: allowlist english common verb
+gives: allowlist english common verb
+gave: allowlist english common verb past
+given: allowlist english past participle
+giving: allowlist english common verb gerund
+put: allowlist english common verb
+puts: allowlist english common verb
+putting: allowlist english common verb gerund
+use: allowlist english common verb
+used: allowlist english common verb past
+using: allowlist english common verb gerund
+uses: allowlist english common verb
+call: allowlist english common verb
+calls: allowlist english common verb
+called: allowlist english common verb past
+calling: allowlist english common verb gerund
+run: allowlist english common verb
+runs: allowlist english common verb
+running: allowlist english common verb gerund
+ran: allowlist english common verb past
+read: allowlist english common verb
+reads: allowlist english common verb
+reading: allowlist english common verb gerund
+write: allowlist english common verb
+writes: allowlist english common verb
+wrote: allowlist english common verb past
+written: allowlist english common verb past participle
+writing: allowlist english common verb gerund
+build: allowlist english common verb
+builds: allowlist english common verb
+building: allowlist english common verb gerund
+built: allowlist english common verb past
+add: allowlist english common verb
+adds: allowlist english common verb
+added: allowlist english common verb past
+adding: allowlist english common verb gerund
+need: allowlist english common verb
+needs: allowlist english common verb
+needed: allowlist english common verb past
+needing: allowlist english common verb gerund
+work: allowlist english common verb
+works: allowlist english common verb
+worked: allowlist english common verb past
+working: allowlist english common verb gerund
+support: allowlist english common verb
+supports: allowlist english common verb
+supported: allowlist english common verb past
+supporting: allowlist english common verb gerund
+provide: allowlist english common verb
+provides: allowlist english common verb
+provided: allowlist english common verb past
+providing: allowlist english common verb gerund
+contain: allowlist english common verb
+contains: allowlist english common verb
+contained: allowlist english common verb past
+containing: allowlist english common verb gerund
+describe: allowlist english common verb
+describes: allowlist english common verb
+described: allowlist english common verb past
+describing: allowlist english common verb gerund
+allow: allowlist english common verb
+allows: allowlist english common verb
+allowed: allowlist english common verb past
+allowing: allowlist english common verb gerund
+exist: allowlist english common verb
+exists: allowlist english common verb
+existed: allowlist english common verb past
+existing: allowlist english common verb gerund
+follow: allowlist english common verb
+follows: allowlist english common verb
+followed: allowlist english common verb past
+following: allowlist english common verb gerund
+include: allowlist english common verb
+includes: allowlist english common verb
+included: allowlist english common verb past
+including: allowlist english common verb gerund
+parse: allowlist english common verb
+parses: allowlist english common verb
+parsed: allowlist english common verb past
+parsing: allowlist english common verb gerund
+serve: allowlist english common verb
+serves: allowlist english common verb
+served: allowlist english common verb past
+serving: allowlist english common verb gerund
+ship: allowlist english common verb
+ships: allowlist english common verb
+shipped: allowlist english common verb past
+shipping: allowlist english common verb gerund
+load: allowlist english common verb
+loads: allowlist english common verb
+loaded: allowlist english common verb past
+loading: allowlist english common verb gerund
+no: allowlist english negation
+any: allowlist english quantifier
+every: allowlist english quantifier
+each: allowlist english quantifier
+also: allowlist english adverb
+just: allowlist english adverb
+only: allowlist english adverb
+still: allowlist english adverb
+already: allowlist english adverb
+always: allowlist english adverb
+never: allowlist english adverb
+often: allowlist english adverb
+sometimes: allowlist english adverb
+rarely: allowlist english adverb
+usually: allowlist english adverb
+mostly: allowlist english adverb
+mainly: allowlist english adverb
+quite: allowlist english adverb
+rather: allowlist english adverb
+however: allowlist english adverb
+thus: allowlist english adverb
+therefore: allowlist english adverb
+hence: allowlist english adverb
+then: allowlist english adverb
+there: allowlist english adverb
+why: allowlist english adverb
+how: allowlist english adverb
+many: allowlist english quantifier
+most: allowlist english quantifier
+few: allowlist english quantifier
+several: allowlist english quantifier
+these: allowlist english pronoun
+those: allowlist english pronoun
+its: allowlist english pronoun
+their: allowlist english pronoun
+them: allowlist english pronoun
+they: allowlist english pronoun
+us: allowlist english pronoun
+we: allowlist english pronoun
+our: allowlist english pronoun
+ours: allowlist english pronoun
+him: allowlist english pronoun
+his: allowlist english pronoun
+her: allowlist english pronoun
+she: allowlist english pronoun
+he: allowlist english pronoun
+itself: allowlist english pronoun
+himself: allowlist english pronoun
+herself: allowlist english pronoun
+themselves: allowlist english pronoun
+ourselves: allowlist english pronoun
+yourself: allowlist english pronoun
+yourselves: allowlist english pronoun
+same: allowlist english adjective
+different: allowlist english adjective
+new: allowlist english adjective
+old: allowlist english adjective
+common: allowlist english adjective
+similar: allowlist english adjective
+real: allowlist english adjective
+alike: allowlist english adjective
+clear: allowlist english adjective
+clean: allowlist english adjective
+simple: allowlist english adjective
+available: allowlist english adjective
+current: allowlist english adjective
+easy: allowlist english adjective
+single: allowlist english adjective
+multiple: allowlist english adjective
+actual: allowlist english adjective
+proper: allowlist english adjective
+correct: allowlist english adjective
+alternative: allowlist english adjective
+next: allowlist english adjective
+last: allowlist english adjective
+first: allowlist english adjective
+second: allowlist english adjective
+third: allowlist english adjective
+final: allowlist english adjective
+initial: allowlist english adjective
+key: allowlist english noun
+way: allowlist english noun
+place: allowlist english noun
+case: allowlist english noun
+form: allowlist english noun
+version: allowlist english noun
+versions: allowlist english noun plural
+file: allowlist english noun
+files: allowlist english noun plural
+tool: allowlist english noun
+tools: allowlist english noun plural
+types: allowlist english noun plural
+value: allowlist english noun
+values: allowlist english noun plural
+data: allowlist english noun
+time: allowlist english noun
+times: allowlist english noun plural
+user: allowlist english noun
+users: allowlist english noun plural
+field: allowlist english noun
+fields: allowlist english noun plural
+code: allowlist english noun
+test: allowlist english noun
+tests: allowlist english noun plural
+project: allowlist english noun
+projects: allowlist english noun plural
+library: allowlist english noun
+libraries: allowlist english noun plural
+application: allowlist english noun
+applications: allowlist english noun plural
+directory: allowlist english noun
+directories: allowlist english noun plural
+folder: allowlist english noun
+folders: allowlist english noun plural
+function: allowlist english noun
+functions: allowlist english noun plural
+method: allowlist english noun
+methods: allowlist english noun plural
+source: allowlist english noun
+sources: allowlist english noun plural
+domain: allowlist english noun
+content: allowlist english noun
+scope: allowlist english noun
+setup: allowlist english noun
+binary: allowlist english noun
+binaries: allowlist english noun plural
+text: allowlist english noun
+texts: allowlist english noun plural
+line: allowlist english noun
+lines: allowlist english noun plural
+input: allowlist english noun
+inputs: allowlist english noun plural
+output: allowlist english noun
+outputs: allowlist english noun plural
+analysis: allowlist english noun
+plan: allowlist english noun
+note: allowlist english noun
+notes: allowlist english noun plural
+sample: allowlist english noun
+example: allowlist english noun
+examples: allowlist english noun plural
+piece: allowlist english noun
+pieces: allowlist english noun plural
+component: allowlist english noun
+components: allowlist english noun plural
+resource: allowlist english noun
+resources: allowlist english noun plural
+guide: allowlist english noun
+guides: allowlist english noun plural
+task: allowlist english noun
+tasks: allowlist english noun plural
+step: allowlist english noun
+steps: allowlist english noun plural
+year: allowlist english noun
+years: allowlist english noun plural
+month: allowlist english noun
+months: allowlist english noun plural
+day: allowlist english noun
+days: allowlist english noun plural
+links: allowlist english noun plural
+long: allowlist english adjective
+short: allowlist english adjective
+exactly: allowlist english adverb
+properly: allowlist english adverb
+argument: allowlist english noun
+arguments: allowlist english noun plural
+canonical: allowlist english adjective
+check: allowlist english common verb noun
+codec: allowlist english abbreviation
+command: allowlist english noun
+complete: allowlist english adjective
+config: allowlist english abbreviation
+contributing: allowlist english present participle
+coverage: allowlist english noun
+cross: allowlist english adjective preposition
+deep: allowlist english adjective
+define: allowlist english common verb
+defines: allowlist english common verb
+defined: allowlist english common verb past
+defining: allowlist english common verb gerund
+depend: allowlist english common verb
+depends: allowlist english common verb
+depended: allowlist english common verb past
+depending: allowlist english common verb gerund
+dependency: allowlist english noun
+dependencies: allowlist english noun plural
+design: allowlist english noun common verb
+directive: allowlist english noun
+directives: allowlist english noun plural
+documentation: allowlist english noun
+encoding: allowlist english noun gerund
+encoded: allowlist english past
+encode: allowlist english common verb
+encodes: allowlist english common verb
+decoding: allowlist english noun gerund
+decoded: allowlist english past
+decode: allowlist english common verb
+decodes: allowlist english common verb
+feature: allowlist english noun
+features: allowlist english noun plural
+format: allowlist english noun common verb
+formats: allowlist english noun plural
+formatted: allowlist english past
+formatting: allowlist english gerund
+full: allowlist english adjective
+gated: allowlist english past
+gating: allowlist english gerund
+gate: allowlist english common verb noun
+implementation: allowlist english noun
+implementations: allowlist english noun plural
+implement: allowlist english common verb
+implements: allowlist english common verb
+implemented: allowlist english common verb past
+implementing: allowlist english common verb gerund
+issue: allowlist english noun
+issues: allowlist english noun plural
+it: allowlist english pronoun
+layout: allowlist english noun
+license: allowlist english noun common verb
+licensing: allowlist english gerund
+licensed: allowlist english past
+list: allowlist english noun common verb
+lists: allowlist english noun common verb plural
+listed: allowlist english past
+listing: allowlist english gerund
+mappings: allowlist english noun plural
+mapping: allowlist english noun gerund
+meta: allowlist english prefix as standalone
+microservice: allowlist english noun
+microservices: allowlist english noun plural
+milestone: allowlist english noun
+milestones: allowlist english noun plural
+missing: allowlist english adjective gerund
+notation: allowlist english noun
+parser: allowlist english noun
+parsers: allowlist english noun plural
+prototype: allowlist english noun
+prototypes: allowlist english noun plural
+public: allowlist english adjective
+pull: allowlist english noun common verb
+pulls: allowlist english common verb
+pulled: allowlist english past
+pulling: allowlist english gerund
+quick: allowlist english adjective
+referential: allowlist english adjective
+released: allowlist english past
+release: allowlist english noun common verb
+releases: allowlist english plural
+releasing: allowlist english gerund
+reports: allowlist english noun common verb
+report: allowlist english noun common verb
+reported: allowlist english past
+reporting: allowlist english gerund
+repository: allowlist english noun
+repositories: allowlist english noun plural
+requests: allowlist english noun plural
+request: allowlist english noun common verb
+requested: allowlist english past
+requesting: allowlist english gerund
+requirement: allowlist english noun
+requirements: allowlist english noun plural
+roadmap: allowlist english noun
+roadmaps: allowlist english noun plural
+scaffolded: allowlist english past
+scaffolds: allowlist english common verb
+scaffold: allowlist english noun common verb
+scaffolding: allowlist english gerund
+schema: allowlist english noun
+schemas: allowlist english noun plural
+seed: allowlist english noun common verb
+seeds: allowlist english noun plural
+seeded: allowlist english past
+seeding: allowlist english gerund
+self: allowlist english pronoun in compounds
+semantic: allowlist english adjective
+semantics: allowlist english noun
+slice: allowlist english noun common verb
+slices: allowlist english noun plural
+staged: allowlist english past
+stages: allowlist english noun plural
+stage: allowlist english noun common verb
+staging: allowlist english gerund
+start: allowlist english noun common verb
+starts: allowlist english common verb
+started: allowlist english past
+starting: allowlist english gerund
+status: allowlist english noun
+store: allowlist english noun common verb
+stores: allowlist english common verb
+stored: allowlist english past
+storing: allowlist english gerund
+storage: allowlist english noun
+studies: allowlist english noun plural
+study: allowlist english noun common verb
+studied: allowlist english past
+studying: allowlist english gerund
+style: allowlist english noun
+styles: allowlist english noun plural
+styled: allowlist english past
+today: allowlist english adverb
+toolchain: allowlist english noun
+toolchains: allowlist english noun plural
+unlicense: allowlist english noun proper noun
+web: allowlist english noun
+webassembly: allowlist english noun
+welcome: allowlist english adjective common verb
+abbreviation: allowlist english noun
+abbreviations: allowlist english noun plural
+acronym: allowlist english noun
+acronyms: allowlist english noun plural
+adjective: allowlist english noun
+adjectives: allowlist english noun plural
+verb: allowlist english noun
+verbs: allowlist english noun plural
+noun: allowlist english noun
+nouns: allowlist english noun plural
+plural: allowlist english noun
+plurals: allowlist english noun plural
+preposition: allowlist english noun
+prepositions: allowlist english noun plural
+conjunction: allowlist english noun
+conjunctions: allowlist english noun plural
+gerund: allowlist english noun
+gerunds: allowlist english noun plural
+participle: allowlist english noun
+participles: allowlist english noun plural
+past: allowlist english adjective noun
+tense: allowlist english noun
+tenses: allowlist english noun plural
+backed: allowlist english past participle
+consumers: allowlist english noun plural
+delivered: allowlist english past participle
+deterministic: allowlist english adjective
+dry: allowlist english adjective
+failure: allowlist english noun
+foundation: allowlist english noun
+generated: allowlist english past participle
+idempotent: allowlist english adjective
+immutable: allowlist english adjective
+map: allowlist english noun
+match: allowlist english noun
+memory: allowlist english noun
+partial: allowlist english adjective
+practice: allowlist english noun
+quarantine: allowlist english noun
+ranked: allowlist english past participle
+redacted: allowlist english past participle
+replay: allowlist english noun
+round: allowlist english adjective
+secrets: allowlist english noun plural
+shared: allowlist english past participle
+stable: allowlist english adjective
+trips: allowlist english noun plural
+typed: allowlist english past participle
+validated: allowlist english past participle
+verified: allowlist english past participle
+ability: allowlist english noun
+addressee: allowlist english noun
+alive: allowlist english adjective
+amount: allowlist english noun
+another: allowlist english pronoun
+attach: allowlist english verb
+basic: allowlist english adjective
+belong: allowlist english verb
+cannot: allowlist english auxiliary negated
+change: allowlist english noun
+classification: allowlist english noun
+collection: allowlist english noun
+come: allowlist english verb
+connect: allowlist english verb
+connection: allowlist english noun
+contact: allowlist english noun
+count: allowlist english verb
+degree: allowlist english noun
+direction: allowlist english noun
+earlier: allowlist english adverb comparative
+ear: allowlist english noun
+explain: allowlist english verb
+eye: allowlist english noun
+facing: allowlist english gerund
+find: allowlist english verb
+general: allowlist english adjective
+great: allowlist english adjective
+greater: allowlist english adjective comparative
+group: allowlist english noun
+higher: allowlist english adjective comparative
+identify: allowlist english verb
+later: allowlist english adverb comparative
+lexical: allowlist english adjective
+lifecycle: allowlist english noun
+location: allowlist english noun
+lot: allowlist english noun
+lower: allowlist english adjective comparative
+mention: allowlist english verb
+metalanguage: allowlist english noun
+mind: allowlist english noun
+natural: allowlist english adjective
+negation: allowlist english noun
+none: allowlist english pronoun
+normalization: allowlist english noun
+number: allowlist english noun
+opposite: allowlist english adjective
+own: allowlist english adjective
+ownership: allowlist english noun
+path: allowlist english noun
+person: allowlist english noun
+point: allowlist english noun
+possibility: allowlist english noun
+possibly: allowlist english adverb
+problem: allowlist english noun
+proposed: allowlist english past participle
+reason: allowlist english noun
+record: allowlist english noun
+refer: allowlist english verb
+related: allowlist english past participle
+representation: allowlist english noun
+return: allowlist english verb
+share: allowlist english verb
+show: allowlist english verb
+smallest: allowlist english adjective superlative
+speaker: allowlist english noun
+speech: allowlist english noun
+stop: allowlist english verb
+supposing: allowlist english gerund
+surface: allowlist english noun
+synonym: allowlist english noun
+system: allowlist english noun
+unit: allowlist english noun
+universal: allowlist english adjective
+well: allowlist english adverb
+ambiguous: allowlist english adjective
+arithmetic: allowlist english noun
+back: allowlist english adverb
+chart: allowlist english noun
+converts: allowlist english common verb
+disk: allowlist english noun
+dumps: allowlist english noun plural
+exporter: allowlist english noun
+grammar: allowlist english noun
+grammars: allowlist english noun plural
+larger: allowlist english adjective comparative
+plain: allowlist english adjective
+prefixes: allowlist english noun plural
+replaced: allowlist english common verb past
+sentence: allowlist english noun
+six: allowlist english quantifier
+table: allowlist english noun

@@ -1,0 +1,12 @@
+<https://schema.org/Thing> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2000/01/rdf-schema#Class> <https://schema.org/#fixture> .
+<https://schema.org/Thing> <http://www.w3.org/2000/01/rdf-schema#label> "Thing" <https://schema.org/#fixture> .
+<https://schema.org/Thing> <http://www.w3.org/2000/01/rdf-schema#comment> "Anything at all." <https://schema.org/#fixture> .
+<https://schema.org/Person> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2000/01/rdf-schema#Class> <https://schema.org/#fixture> .
+<https://schema.org/Person> <http://www.w3.org/2000/01/rdf-schema#label> "Person" <https://schema.org/#fixture> .
+<https://schema.org/Person> <http://www.w3.org/2000/01/rdf-schema#comment> "A human being: alive, dead or made up." <https://schema.org/#fixture> .
+<https://schema.org/Person> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://schema.org/Thing> <https://schema.org/#fixture> .
+<https://schema.org/name> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Property> <https://schema.org/#fixture> .
+<https://schema.org/name> <http://www.w3.org/2000/01/rdf-schema#label> "name"@en <https://schema.org/#fixture> .
+<https://schema.org/name> <https://schema.org/domainIncludes> <https://schema.org/Thing> <https://schema.org/#fixture> .
+<https://schema.org/name> <https://schema.org/rangeIncludes> <https://schema.org/Text> <https://schema.org/#fixture> .
+<https://schema.org/name> <https://schema.org/position> "1"^^<http://www.w3.org/2001/XMLSchema#integer> <https://schema.org/#fixture> .

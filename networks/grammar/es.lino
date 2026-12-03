@@ -1,0 +1,65 @@
+grammar.es: context grammar.es
+  start spanish.sentence
+# A small grammar of Spanish for the rules of `parser.lino`. An adjective
+# follows its noun (`el gato negro`), a person or an animal that is the
+# object of a verb takes the preposition `a` (`la niña ve a maría`), and
+# `a el` is written `al` (`el niño ve al perro`): `al` is one token and
+# its own category.
+el
+  category spanish.determiner
+la
+  category spanish.determiner
+gato
+  category spanish.noun
+perro
+  category spanish.noun
+casa
+  category spanish.noun
+niño
+  category spanish.noun
+niña
+  category spanish.noun
+maría
+  category spanish.proper-noun
+juan
+  category spanish.proper-noun
+negro
+  category spanish.adjective
+grande
+  category spanish.adjective
+blanca
+  category spanish.adjective
+duerme
+  category spanish.intransitive-verb
+corre
+  category spanish.intransitive-verb
+ve
+  category spanish.transitive-verb
+mira
+  category spanish.transitive-verb
+quiere
+  category spanish.transitive-verb
+a
+  category spanish.personal-a
+al
+  category spanish.contraction
+  contracts a el
+'.'
+  category spanish.full-stop
+spanish.nominal
+  expands spanish.noun
+  expands spanish.nominal spanish.adjective
+spanish.noun-phrase
+  expands spanish.proper-noun
+  expands spanish.determiner spanish.nominal
+spanish.object
+  expands spanish.noun-phrase
+  expands spanish.personal-a spanish.noun-phrase
+  expands spanish.contraction spanish.nominal
+spanish.verb-phrase
+  expands spanish.intransitive-verb
+  expands spanish.transitive-verb spanish.object
+spanish.clause
+  expands spanish.noun-phrase spanish.verb-phrase
+spanish.sentence
+  expands spanish.clause spanish.full-stop

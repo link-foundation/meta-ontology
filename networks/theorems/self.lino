@@ -1,0 +1,37 @@
+theorems: context theorems
+theorem: type theorem
+used: type used
+defined: type defined
+grounded: type grounded
+contradiction: type contradiction
+use-of-a-link: rule ($i: $s $t) (and (used $s) (used $t))
+use-of-a-part: rule (used ($a $b)) (and (used $a) (used $b))
+definition-of-a-name: rule (and (used $x) ($x: $u $v)) (defined $x)
+definition-of-a-compound: rule (and (used ($a $b)) (defined $a) (defined $b)) (defined ($a $b))
+grounded-in-itself: rule ($x: $x $x) (grounded $x)
+grounded-in-its-type: rule (and ($x: $t $x) (grounded $t)) (grounded $x)
+everything-used-is-defined: theorem (used $x) (defined $x)
+every-type-is-a-term: theorem ($x: $t $x) ($t: $u $t)
+every-term-is-grounded: theorem ($x: $t $x) (grounded $x)
+every-role-is-bound-by-the-core: theorem (and ($k: role $k) ($r: $k $r)) (core ($r $w))
+every-word-of-the-core-is-a-term: theorem (core ($r $w)) ($w: $u $w)
+every-word-a-foundation-binds-is-a-term:
+  theorem
+  and
+    $f: foundation $f
+    $f ($r $w)
+    $k: role $k
+    $r: $k $r
+  $w: $u $w
+every-kernel-operation-is-specified: theorem ($o: kernel $o) (and ($o (input $i)) ($o (output $r)))
+every-query-returns-an-answer: theorem ($q: query $q) (and ($q (returns $r)) ($r: $u $r))
+every-reason-explains-a-value: theorem ($r: reason $r) (and ($r (explains $v)) ($v: belnap $v))
+every-value-is-named-and-judged-by-a-role:
+  theorem
+  $v: belnap $v
+  and
+    $v (named $e)
+    $e: role.value $e
+    $v (judged $j)
+    $j: role.verdict $j
+nothing-is-both-stated-and-denied: theorem (and ($i: $s $t) (not ($i: $s $t))) (contradiction $i)

@@ -1,0 +1,161 @@
+prefixes: context prefixes
+# The prefixes every import knows: a namespace IRI is written
+# `prefix.local` (`rdfs.Class`), whichever document it came from and
+# however that document abbreviates it, so that ontologies meet on the
+# names they share when they are merged.
+#
+# A prefix is described by `namespace <IRI>`, as an import writes the
+# prefixes it used (`rdfs: namespace <IRI>`). A prefix names one
+# namespace; Schema.org, published under both spellings of one address,
+# is the one exception, and its first IRI is the one it is written back
+# to. The table is read in order.
+#
+# This file is the built-in table, compiled into the importers. Another
+# table replaces it (`--prefix-table <file>` on the command line,
+# `prefix_table` in the API), and `--prefix p=<IRI>` wins over either.
+rdf
+  namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'
+rdfs
+  namespace 'http://www.w3.org/2000/01/rdf-schema#'
+xsd
+  namespace 'http://www.w3.org/2001/XMLSchema#'
+owl
+  namespace 'http://www.w3.org/2002/07/owl#'
+xml
+  namespace 'http://www.w3.org/XML/1998/namespace'
+schema
+  namespace 'https://schema.org/'
+schema
+  namespace 'http://schema.org/'
+skos
+  namespace 'http://www.w3.org/2004/02/skos/core#'
+foaf
+  namespace 'http://xmlns.com/foaf/0.1/'
+dc
+  namespace 'http://purl.org/dc/elements/1.1/'
+dcterms
+  namespace 'http://purl.org/dc/terms/'
+dcam
+  namespace 'http://purl.org/dc/dcam/'
+dctype
+  namespace 'http://purl.org/dc/dcmitype/'
+prov
+  namespace 'http://www.w3.org/ns/prov#'
+vann
+  namespace 'http://purl.org/vocab/vann/'
+void
+  namespace 'http://rdfs.org/ns/void#'
+dcat
+  namespace 'http://www.w3.org/ns/dcat#'
+sh
+  namespace 'http://www.w3.org/ns/shacl#'
+time
+  namespace 'http://www.w3.org/2006/time#'
+geo
+  namespace 'http://www.opengis.net/ont/geosparql#'
+wgs
+  namespace 'http://www.w3.org/2003/01/geo/wgs84_pos#'
+cc
+  namespace 'http://creativecommons.org/ns#'
+vs
+  namespace 'http://www.w3.org/2003/06/sw-vocab-status/ns#'
+wd
+  namespace 'http://www.wikidata.org/entity/'
+wdt
+  namespace 'http://www.wikidata.org/prop/direct/'
+wdp
+  namespace 'http://www.wikidata.org/prop/'
+wikibase
+  namespace 'http://wikiba.se/ontology#'
+dbo
+  namespace 'http://dbpedia.org/ontology/'
+dbr
+  namespace 'http://dbpedia.org/resource/'
+dbp
+  namespace 'http://dbpedia.org/property/'
+cn
+  namespace 'http://conceptnet.io/'
+framenet
+  namespace 'http://framenet.icsi.berkeley.edu/'
+sumo
+  namespace 'http://www.ontologyportal.org/SUMO.owl#'
+obo
+  namespace 'http://purl.obolibrary.org/obo/'
+oboInOwl
+  namespace 'http://www.geneontology.org/formats/oboInOwl#'
+cyc
+  namespace 'http://sw.opencyc.org/concept/'
+cycAnnot
+  namespace 'http://sw.cyc.com/CycAnnotations_v1#'
+ontolex
+  namespace 'http://www.w3.org/ns/lemon/ontolex#'
+lime
+  namespace 'http://www.w3.org/ns/lemon/lime#'
+synsem
+  namespace 'http://www.w3.org/ns/lemon/synsem#'
+decomp
+  namespace 'http://www.w3.org/ns/lemon/decomp#'
+vartrans
+  namespace 'http://www.w3.org/ns/lemon/vartrans#'
+lemon
+  namespace 'http://lemon-model.net/lemon#'
+wn
+  namespace 'https://globalwordnet.github.io/schemas/wn#'
+ili
+  namespace 'http://globalwordnet.org/ili/'
+wnid
+  namespace 'https://en-word.net/id/'
+wnlemma
+  namespace 'https://en-word.net/lemma/'
+wn20schema
+  namespace 'http://www.w3.org/2006/03/wn/wn20/schema/'
+lexinfo
+  namespace 'http://www.lexinfo.net/ontology/2.0/lexinfo#'
+bn
+  namespace 'http://babelnet.org/rdf/'
+dul
+  namespace 'http://www.ontologydesignpatterns.org/ont/dul/DUL.owl#'
+skosxl
+  namespace 'http://www.w3.org/2008/05/skos-xl#'
+vcard
+  namespace 'http://www.w3.org/2006/vcard/ns#'
+org
+  namespace 'http://www.w3.org/ns/org#'
+adms
+  namespace 'http://www.w3.org/ns/adms#'
+bibo
+  namespace 'http://purl.org/ontology/bibo/'
+pav
+  namespace 'http://purl.org/pav/'
+wot
+  namespace 'http://xmlns.com/wot/0.1/'
+grddl
+  namespace 'http://www.w3.org/2003/g/data-view#'
+xhv
+  namespace 'http://www.w3.org/1999/xhtml/vocab#'
+eli
+  namespace 'http://data.europa.eu/eli/ontology#'
+gr
+  namespace 'http://purl.org/goodrelations/v1#'
+sioc
+  namespace 'http://rdfs.org/sioc/ns#'
+doap
+  namespace 'http://usefulinc.com/ns/doap#'
+qb
+  namespace 'http://purl.org/linked-data/cube#'
+sosa
+  namespace 'http://www.w3.org/ns/sosa/'
+ssn
+  namespace 'http://www.w3.org/ns/ssn/'
+odrl
+  namespace 'http://www.w3.org/ns/odrl/2/'
+hydra
+  namespace 'http://www.w3.org/ns/hydra/core#'
+as
+  namespace 'https://www.w3.org/ns/activitystreams#'
+ldp
+  namespace 'http://www.w3.org/ns/ldp#'
+oa
+  namespace 'http://www.w3.org/ns/oa#'
+gn
+  namespace 'http://www.geonames.org/ontology#'
