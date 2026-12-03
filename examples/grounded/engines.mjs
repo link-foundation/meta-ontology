@@ -18,7 +18,10 @@ const descriptions = {
   ski: app(app('S', app('K', 'K')), 'I'),
   iota: app(iota, app(iota, app(iota, iota))),
   substitution: { from: ['choose', first, second], to: first },
-  markov: { prefix: 'choose' },
+  markov: [
+    ...Array.from('0123456789abcdef', (digit) => [`${digit}!`, '!', false]),
+    ['#!', '', true],
+  ],
 };
 
 function substitute(term, variable, value) {
@@ -69,6 +72,17 @@ function reduce(term, rewrite) {
   throw new Error('example engine exceeded its reduction bound');
 }
 
+function rewriteString(rules, text) {
+  for (let steps = 0; steps < 128; steps++) {
+    const rule = rules.find(([from]) => text.includes(from));
+    if (!rule) return text;
+    const [from, to, terminal] = rule;
+    text = text.replace(from, to);
+    if (terminal) return text;
+  }
+  throw new Error('example Markov algorithm exceeded its rewrite bound');
+}
+
 const engines = {
   lambda: (expression, a, b) => reduce(app(app(expression, a), b), beta),
   ski: (expression, a, b) => reduce(app(app(expression, a), b), ski),
@@ -87,18 +101,9 @@ const engines = {
     assert.ok(bindings.has(to));
     return bindings.get(to);
   },
-  markov: ({ prefix }, a, b) => {
-    // Expand a fixed finite alphabet of two admitted atoms into ground
-    // ordered string rules. The first matching rule is terminal.
-    const symbols = [a, b];
-    const rules = symbols.flatMap((left) => symbols.map((right) => [
-      `${prefix} ${left} ${right}`, left,
-    ]));
-    const input = `${prefix} ${a} ${b}`;
-    const rule = rules.find(([from]) => input.includes(from));
-    if (!rule) throw new Error('example Markov algorithm has no applicable rule');
-    return input.replace(...rule);
-  },
+  // The stored rules remove the second hex atom right to left, then remove
+  // the delimiter and halt. The host only supplies the two input atoms.
+  markov: (rules, a, b) => rewriteString(rules, `${a}#${b}!`),
 };
 
 export function groundDocument(run, document) {

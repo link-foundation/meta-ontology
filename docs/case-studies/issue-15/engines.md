@@ -2,15 +2,15 @@
 
 ## Shared network
 
-The example stores the R1 theory, its duplicate root and five program descriptions in one merge of 377 duplets. The runtime first proves and replays two grounded relations in one admitted context. Then it decodes the program descriptions from that same network and hands the admitted class values to each evaluator. Each program computes first projection on an ordered two-element application. The executable checks reverse the arguments and replace the first argument with its equivalent root occurrence. This witnesses agreement on those observations for the selected programs and input domain. [Executable example](../../../examples/grounded/engines.mjs) · [Native output](data/engines.json)
+The example stores the R1 theory, its duplicate root and five program descriptions in one merge of 487 duplets. The runtime first proves and replays two grounded relations in one admitted context. Then it decodes the program descriptions from that same network and hands the admitted class values to each evaluator. Each program computes first projection on an ordered two-element application. The executable checks reverse the arguments and replace the first argument with its equivalent root occurrence. This witnesses agreement on those observations for the selected programs and input domain. [Executable example](../../../examples/grounded/engines.mjs) · [Native output](data/engines.json)
 
 | Engine | Stored program and convention |
 | --- | --- |
 | Lambda calculus | The curried function `λa. λb. a`, evaluated by weak-head beta reduction on closed class values. |
 | SKI | `S (K K) I` reduces on two arguments using the standard application rules. |
 | Iota | `ι (ι (ι ι))`, with `ι x = x S K`, supplies first projection on the same applications. |
-| Stored substitution | A nested pattern binds variables, then applies the stored replacement to the binding. Its local operation borrows the match/substitute division of [link-cli](https://github.com/link-foundation/link-cli/blob/d4ec55bf79941aac2ef16d2f4077cc73798832d1/rust/src/query_processor_substitution.rs). |
-| Markov normal algorithm | A finite ordered table over the two input atoms uses terminal replacements of literal strings. The applicable rule uses the leftmost match. |
+| Stored substitution | A stored tuple pattern binds variables, then applies the stored replacement to the binding. Its local operation borrows the match/substitute division of [link-cli](https://github.com/link-foundation/link-cli/blob/d4ec55bf79941aac2ef16d2f4077cc73798832d1/rust/src/query_processor_substitution.rs). |
+| Markov normal algorithm | A fixed ordered table of seventeen string rules erases the second hexadecimal class key one digit at a time. A terminal rule removes the delimiter. Each step uses the leftmost match of the first applicable rule. |
 
 The ontology carries values, context, admissions and program descriptions. The caller chooses an interpreter with its own operation vocabulary and limits. A finite network can hold any finite collection of descriptions within the size cap. Engine equivalence requires an observation contract for the domain in question, including termination and resources when they are observable. The example uses bounded evaluation and agreement on named finite inputs. This leaves general equivalence of arbitrary programs outside the witness.
 
