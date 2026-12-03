@@ -8,6 +8,7 @@ mod program;
 
 use std::collections::BTreeMap;
 
+use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use self::graph::{canonical, grounded, observed, Graph};
@@ -179,10 +180,9 @@ fn execute(req: &Map<String, Value>) -> Result<Value, KernelError> {
     )?;
 
     let (status, receipt) = if operation == "verify" {
-        let receipt: Receipt = serde_json::from_value(
+        let receipt = Receipt::deserialize(
             req.get("receipt")
-                .ok_or_else(|| invalid("missing `receipt`"))?
-                .clone(),
+                .ok_or_else(|| invalid("missing `receipt`"))?,
         )
         .map_err(|error| invalid(format!("INVALID_PROOF: {error}")))?;
         program.verify(&receipt, &mut budget)?;
@@ -239,12 +239,20 @@ fn execute(req: &Map<String, Value>) -> Result<Value, KernelError> {
         Some(_) => return Err(invalid("`relation` needs a role and a subject")),
     };
     let (links, facts) = program.counts();
+    let relation_status = objects.as_ref().map(|objects| {
+        if objects.is_empty() {
+            "UNBOUND"
+        } else {
+            "BOUND"
+        }
+    });
     Ok(json!({
         "status": status,
         "verdict": verdict,
         "links": links,
         "facts": facts,
         "objects": objects,
+        "relation_status": relation_status,
         "receipt": receipt,
     }))
 }

@@ -8,6 +8,9 @@ const basis = read('mts-basis.lino');
 const recursive = read('replaceable-anchor.lino');
 const core = recursive.slice(recursive.indexOf('context:'));
 const rename = (text, names) => text.replace(/[^\s:]+/gu, (name) => names.get(name) ?? name);
+const typeProof = { command: 'grounded', operation: 'prove', network: typeAnchor,
+  context: 'context-direct', body: 'forward-link', package: 'input-package',
+  goal: ['instance-of', 'object-x', 'parent-a'] };
 
 const variants = [
   ['type', 'type', 'first-form', 'second-form'],
@@ -43,9 +46,7 @@ export function foundationCases() {
 }
 
 export function groundingRequests() {
-  const theory = { command: 'grounded', operation: 'prove', network: typeAnchor,
-    context: 'context-direct', body: 'forward-link', package: 'input-package',
-    goal: ['instance-of', 'object-x', 'parent-a'] };
+  const targets = ['type', 'first-form', 'second-form', 'forward-link', 'reverse-link'];
   const names = new Map([
     ['type', 'тип'], ['first-form', 'inicio'], ['second-form', 'конец'],
     ['context-direct', 'контекст'], ['input-package', 'paquete'],
@@ -54,20 +55,50 @@ export function groundingRequests() {
     ...foundationCases().flatMap(({ source, anchor, request }) => [
       { command: 'grounded', network: source, targets: [anchor] }, request,
     ]),
-    { command: 'grounded', network: basis, targets: ['type', 'first-form', 'second-form'] },
-    { command: 'grounded', network: rename(basis, names), targets: ['тип', 'inicio', 'конец'] },
+    { command: 'grounded', network: basis, targets, compare: ['forward-link', 'reverse-link'] },
+    { command: 'grounded', network: rename(basis, names), targets: targets.map((name) => names.get(name) ?? name) },
+    { command: 'grounded', network: 'x: x x\ny: y y\nz: z z\np: p p\nq: q q\n', compare: ['x', 'z'] },
     { command: 'grounded', network: 'anchor: (a: a anchor) (b: anchor b)', materialize: true, targets: ['a'] },
-    { command: 'grounded', network: basis, body: 'forward-link', context: 'type' },
     { command: 'pattern-equivalent', a: '($id: $s $t)', b: '($id: $id $id)' },
-    theory,
-    { ...theory, max_rounds: 1 },
-    { ...theory, network: rename(typeAnchor, names), root: 'тип',
+    { command: 'pattern-equivalent', a: '($id: $id $id)', b: '($x: $x $x)' },
+    typeProof,
+    { ...typeProof, max_rounds: 1 },
+    { ...typeProof, network: rename(typeAnchor, names), root: 'тип',
       context: 'контекст', package: 'paquete' },
+    ...groundingDiagnostics().map(({ request }) => request),
     { command: 'grounded', operation: 'encode-document', document: {
       language: 'es', expression: ['sum', 64, 16], comments: ['пример', 'mañana', 'example'],
     } },
     { command: 'grounded', operation: 'encode-document', document: translatorAst },
     mergeRequest(),
+  ];
+}
+
+export function groundingDiagnostics() {
+  const growing = recursive
+    .replace('stated-pattern: literal-tag stated', 'stated-pattern: variable-tag stated')
+    .replace('derived-pattern: literal-tag derived', [
+      'first-as-literal: literal-tag first-form',
+      'pair-body: first-as-literal stated-pattern',
+      'derived-pattern: pair-tag pair-body',
+    ].join('\n'));
+  const meaning = { ...typeProof, relation: ['meaning-binding', 'forward-link'] };
+  return [
+    { request: { command: 'grounded', network: basis, body: 'forward-link', context: 'type' },
+      expected: { status: 'INVALID_CONTEXT' } },
+    { request: { command: 'grounded', network: 'x: x x\nx: x y\ny: y y' },
+      expected: { status: 'INVALID_REQUEST' } },
+    { request: { ...meaning, network: typeAnchor.replace('input-4: link-binding-in-context input-5',
+      'input-4: start-binding-in-context input-5') }, expected: { relation_status: 'UNBOUND' } },
+    { request: { ...typeProof, network: typeAnchor.replace('input-7: declare-a-in-context input-8',
+      'input-7: declare-b-in-context input-8') }, expected: { status: 'INVALID_FACT' } },
+    { request: { ...typeProof, network: (typeAnchor + 'unused-var: variable-tag reverse-link\n')
+      .replace('pattern-x-b-data: var-x var-b', 'pattern-x-b-data: unused-var var-b') },
+      expected: { status: 'INVALID_RULE' } },
+    { request: { ...prove, network: growing, root: 'anchor', body: 'first-form', max_rounds: 8 },
+      expected: { status: 'RESOURCE_LIMIT' } },
+    { request: { ...prove, network: recursive, root: 'anchor', body: 'first-form', against: 'stated' },
+      expected: { verdict: 'CONFLICT' } },
   ];
 }
 

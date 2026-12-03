@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { foundationCases, groundingRequests, mergedProofRequests,
+import { foundationCases, groundingDiagnostics, groundingRequests, mergedProofRequests,
   mergeRequest } from '../../examples/grounded/requests.mjs';
 import { loadKernel } from '../kernel.mjs';
 
@@ -45,5 +45,15 @@ test('merged foundations run in their own context with shared access to provenan
     assert.equal(proof.verdict, 'PROVED', JSON.stringify(proof));
     const replay = kernel.run({ ...request, operation: 'verify', receipt: proof.receipt });
     assert.equal(replay.verdict, 'PROVED', JSON.stringify(replay));
+  }
+});
+
+test('grounded diagnostics distinguish missing admission, malformed inputs and bounded search', async () => {
+  const kernel = await loadKernel();
+  for (const { request, expected } of groundingDiagnostics()) {
+    const result = kernel.run(request);
+    for (const [field, value] of Object.entries(expected)) {
+      assert.equal(result[field], value, JSON.stringify(result));
+    }
   }
 });

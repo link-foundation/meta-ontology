@@ -58,6 +58,19 @@ fn poles_mirrored(network: &str) -> String {
     mirrored
 }
 
+fn renamed(network: &str) -> String {
+    let mut renamed = String::new();
+    for line in network.lines().rev() {
+        let [id, source, target] = line
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .try_into()
+            .unwrap();
+        writeln!(renamed, "rel-{id} rel-{source} rel-{target}").unwrap();
+    }
+    renamed
+}
+
 #[test]
 fn grounded_form_is_distinct_from_occurrence_bisimulation_and_exact_graph() {
     let loops = "x: x x\ny: y y\nz: z z\np: p p\nq: q q\n";
@@ -102,6 +115,25 @@ fn grounded_form_is_distinct_from_occurrence_bisimulation_and_exact_graph() {
     }
     assert_eq!(pairs, 10);
     assert_eq!(inspect(BASIS)["grounded_classes"], 5);
+    let tables = |network: &str, targets: &[&str]| {
+        let result = run_value(&json!({
+            "command": "grounded", "network": network, "targets": targets
+        }));
+        result["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|link| (link["canonical"].clone(), link["grounded"].clone()))
+            .collect::<Vec<_>>()
+    };
+    let renamed_targets = LABELS.map(|name| format!("rel-{name}"));
+    assert_eq!(
+        tables(BASIS, &LABELS),
+        tables(
+            &renamed(BASIS),
+            &renamed_targets.each_ref().map(String::as_str)
+        ),
+    );
     let sharing = run_value(&json!({
         "command": "grounded",
         "network": format!("{loops}same: x x\nsplit: x y\n"),
@@ -221,6 +253,8 @@ fn admitted_meaning_membership_and_independent_receipts() {
     assert_eq!(local_names(&run_value(&request)), [] as [&str; 0]);
     request["relation"] = json!(["instance-of", "second-form"]);
     assert_eq!(local_names(&run_value(&request)), [] as [&str; 0]);
+    request["relation"] = json!(["instance-of", "type"]);
+    assert_eq!(local_names(&run_value(&request)), [] as [&str; 0]);
 
     request["relation"] = json!(["meaning-binding", "type"]);
     assert_eq!(local_names(&run_value(&request)), ["type"]);
@@ -242,6 +276,13 @@ fn admitted_meaning_membership_and_independent_receipts() {
     request = theory();
     request["network"] = json!(poles_mirrored(THEORY));
     assert_eq!(run_value(&request), inferred);
+    let renamed_proof = run_value(&json!({
+        "command": "grounded", "operation": "prove", "network": renamed(THEORY),
+        "root": "rel-type", "context": "rel-context-direct", "body": "rel-forward-link",
+        "package": "rel-input-package", "goal": ["rel-instance-of", "rel-object-x", "rel-parent-b"],
+    }));
+    assert_eq!(renamed_proof["verdict"], inferred["verdict"]);
+    assert_eq!(renamed_proof["facts"], inferred["facts"]);
     request["network"] = json!(THEORY.replace(
         "input-12: x-is-child-in-context input-13",
         "input-12: x-is-child-in-context type"
@@ -252,10 +293,9 @@ fn admitted_meaning_membership_and_independent_receipts() {
         "input-4: link-binding-in-context input-5",
         "input-4: start-binding-in-context input-5",
     ));
-    assert!(
-        local_names(&run_value(&request)).is_empty(),
-        "stored binding is inert"
-    );
+    let unbound = run_value(&request);
+    assert_eq!(unbound["relation_status"], "UNBOUND");
+    assert_eq!(unbound["objects"], json!([]));
 }
 
 #[test]
@@ -307,6 +347,41 @@ fn explicit_grammar_runs_over_a_mutually_recursive_anchor() {
 }
 
 #[test]
+fn open_search_that_grows_a_term_respects_round_and_work_limits() {
+    let network = include_str!("../../../examples/grounded/replaceable-anchor.lino")
+        .replace(
+            "stated-pattern: literal-tag stated",
+            "stated-pattern: variable-tag stated",
+        )
+        .replace(
+            "derived-pattern: literal-tag derived",
+            "first-as-literal: literal-tag first-form\n\
+             pair-body: first-as-literal stated-pattern\n\
+             derived-pattern: pair-tag pair-body",
+        );
+    let mut request = json!({
+        "command": "grounded", "operation": "prove", "network": network,
+        "context": "context", "body": "first-form", "root": "anchor",
+        "grammar": "grammar-1", "package": "package", "max_rounds": 8
+    });
+    let bounded = run_value(&request);
+    assert_eq!(bounded["status"], "RESOURCE_LIMIT");
+    assert_eq!(
+        bounded["error"],
+        "invalid request: RESOURCE_LIMIT: rule rounds"
+    );
+    assert!(bounded.get("receipt").is_none());
+    request["max_work"] = json!(100);
+    let bounded = run_value(&request);
+    assert_eq!(bounded["status"], "RESOURCE_LIMIT");
+    assert_eq!(
+        bounded["error"],
+        "invalid request: RESOURCE_LIMIT: rule work"
+    );
+    assert!(bounded.get("receipt").is_none());
+}
+
+#[test]
 fn separate_contexts_can_bind_different_meanings_and_redefine_roles() {
     let extra = "context-second: context-second reverse-link\n\
                  second-link-payload: forward-link inverse-link-meaning\n\
@@ -351,16 +426,7 @@ fn structural_document_interchange_recovers_typed_values_with_all_names_changed(
         "command": "grounded", "operation": "decode-document", "network": network, "entry": entry,
     });
     assert_eq!(run_value(&request)["document"], document);
-    let mut renamed = String::new();
-    for line in network.lines().rev() {
-        let [id, a, b] = line
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .try_into()
-            .unwrap();
-        writeln!(renamed, "rel-{id} rel-{a} rel-{b}").unwrap();
-    }
-    request["network"] = json!(renamed);
+    request["network"] = json!(renamed(network));
     request["entry"] = json!(format!("rel-{entry}"));
     assert_eq!(run_value(&request)["document"], document);
     request["max_work"] = json!(3);

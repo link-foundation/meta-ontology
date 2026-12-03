@@ -43,6 +43,11 @@ Every command (`version`, `foundation`, `lint`, `normalize`, `hash`,
 are specified in
 [`docs/case-studies/issue-11/architecture.md`](https://github.com/link-foundation/meta-ontology/blob/main/docs/case-studies/issue-11/architecture.md).
 
+Use `grounded` to inspect finite duplet graphs, select a context, replay proofs,
+merge source scopes, or exchange typed JSON documents. Use `pattern-equivalent`
+to check whether two patterns differ only in their bound variable names.
+[Grounded JSON API](https://github.com/link-foundation/meta-ontology/blob/main/docs/case-studies/issue-13/api.md)
+
 `meta-ontology-kernel/networks` reads networks from disk under Node the way
 the Rust CLI does (a file, a directory, or `name=path`).
 
