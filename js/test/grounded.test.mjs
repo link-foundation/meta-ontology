@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { foundationCases, groundingDiagnostics, groundingRequests, mergedProofRequests,
   mergeRequest, semanticRequests } from '../../examples/grounded/requests.mjs';
+import { runEngines } from '../../examples/grounded/engines.mjs';
 import { loadKernel } from '../kernel.mjs';
 
 test('grounded proofs run over replaceable foundations and replay in WebAssembly', async () => {
@@ -88,4 +89,11 @@ test('semantic execution shares finite classes and replays only the admitted sco
   assert.equal(kernel.run({ ...replay, identity: 'occurrence' }).status, 'INVALID_PROOF');
   replay.receipt.steps[0].binding = {};
   assert.equal(kernel.run(replay).status, 'INVALID_PROOF');
+});
+
+test('one WASM graph supplies the same admitted inputs to five evaluation conventions', async () => {
+  const kernel = await loadKernel();
+  const { results } = runEngines(kernel.run);
+  assert.deepEqual(Object.keys(results), ['lambda', 'ski', 'iota', 'substitution', 'markov']);
+  assert.equal(new Set(Object.values(results)).size, 1);
 });

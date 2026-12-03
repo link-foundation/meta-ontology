@@ -1,0 +1,16 @@
+{
+  "base": {
+    "head": "d15cd684fb9f9493de2bd79bce2dad0982262629",
+    "tree": "0c3f8a1b00571a6eb624f89a3ad35d05368a155a"
+  },
+  "before": {
+    "head": "0cf1b5d34471cb4185c65fe82e3ce5fde7dc7cdc",
+    "tree": "3dc95ab99b8f37ec3b90e1589197ba22a511708f",
+    "ci": "https://github.com/link-foundation/meta-ontology/actions/runs/47170442409"
+  },
+  "semanticKernel": {
+    "head": "af33260f2fe1fd125ed0fc6b2978710bca84d2d3",
+    "tree": "415b514aa2a888ebf4f93118493b995435a94871"
+  },
+  "relativeMetaLogic": "14372da81b10a934b1b18895f2ef293c3e111cd5"
+}

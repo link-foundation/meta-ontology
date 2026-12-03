@@ -50,6 +50,27 @@ fn semantic_root_alias_and_type_inheritance() {
     assert_eq!(semantic(&request), original);
     assert_eq!(original["objects"].as_array().unwrap().len(), 1);
     assert!(original["objects"][0]["class"].is_string());
+    let mut duplicates = request.clone();
+    duplicates["network"] = json!(with_extra(
+        &request,
+        "root-binding-copy: meaning-binding another-root\n\
+         admit-root-copy: context-direct root-binding-copy\n\
+         extra-root: admit-root-copy input-1\n",
+    )
+    .replace(
+        "input-package: context-direct input-1",
+        "input-package: context-direct extra-root",
+    ));
+    let duplicate_result = semantic(&duplicates);
+    assert_eq!(duplicate_result["objects"], original["objects"]);
+    assert_eq!(duplicate_result["fact_classes"], original["fact_classes"]);
+    assert_eq!(
+        duplicate_result["receipt"]["profile"]["admissions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        14
+    );
 
     request["relation"] = json!(["instance-of", "object-x"]);
     let members = semantic(&request);
@@ -71,8 +92,25 @@ fn semantic_root_alias_and_type_inheritance() {
 fn literal_and_repeated_variable_tests_use_the_selected_identity() {
     let mut request = explicit();
     let base = request["network"].as_str().unwrap().to_owned();
-    assert_eq!(run_value(&request)["verdict"], "PROVED");
-    assert_eq!(semantic(&request)["verdict"], "PROVED");
+    let occurrence = run_value(&request);
+    assert_eq!(occurrence["verdict"], "PROVED");
+    assert_eq!(occurrence["facts"], 2);
+    let projected = semantic(&request);
+    assert_eq!(projected["verdict"], "PROVED");
+    let inspected = semantic(&json!({"command": "grounded", "network": base}));
+    let expected: Vec<_> = inspected["projection"]["classes"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter(|(_, class)| {
+            matches!(
+                class["occurrences"][0]["name"].as_str(),
+                Some("derived" | "stated")
+            )
+        })
+        .map(|(key, _)| key)
+        .collect();
+    assert_eq!(projected["fact_classes"], json!(expected));
     let extra = "first-copy: first-copy anchor\nstated-copy: first-copy variable-tag\n";
     request["network"] = json!(format!("{base}{extra}").replace(
         "stated-pattern: literal-tag stated",
@@ -220,6 +258,26 @@ fn renaming_mirroring_and_representation_counts_are_independent() {
     assert_eq!(semantic(&mirrored)["status"], "AMBIGUOUS_CONTEXT");
     mirrored["context"] = json!("type");
     assert_eq!(semantic(&mirrored)["status"], "INVALID_CONTEXT");
+
+    let inspection = |context| {
+        semantic(&json!({
+            "command": "grounded", "network": THEORY, "body": "forward-link", "context": context,
+        }))
+    };
+    let key_for_first_form = |projection: &Value| {
+        projection["projection"]["classes"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, class)| class["occurrences"][0]["name"] == "first-form")
+            .unwrap()
+            .0
+            .clone()
+    };
+    assert_ne!(
+        key_for_first_form(&inspection("context-direct")),
+        key_for_first_form(&inspection("context-mirror"))
+    );
 }
 
 #[test]

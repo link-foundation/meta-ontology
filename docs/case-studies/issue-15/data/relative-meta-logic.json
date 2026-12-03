@@ -1,0 +1,16 @@
+{
+  "context": "data::context-direct",
+  "kind": "relative-meta-logic-observation",
+  "observations": [
+    {
+      "class": "5cc97822404c45e4bf493a9a3e045f2001eda75079bbe68c253223623c9a6963",
+      "probability": 1
+    },
+    {
+      "class": "cdb446b30ccb3f651c5179dce68d95eca6b7b471a944ae724f1a33c1b194f522",
+      "probability": 0
+    }
+  ],
+  "package": "data::input-package",
+  "receipt": "af41db9beb456fd49dbebaca58659f6b7bd35ec61f232d1993692780c41eba75"
+}
