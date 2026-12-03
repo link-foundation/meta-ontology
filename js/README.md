@@ -48,6 +48,11 @@ merge source scopes, or exchange typed JSON documents. Use `pattern-equivalent`
 to check whether two patterns differ only in their bound variable names.
 [Grounded JSON API](https://github.com/link-foundation/meta-ontology/blob/main/docs/case-studies/issue-13/api.md)
 
+Set `identity: 'semantic'` on grounded `inspect`, `prove`, and `verify` to
+compare admitted data by finite grounded class. The default uses occurrence
+identity. Semantic queries return class keys and semantic receipts bind the
+selected context and package. [Semantic execution API](https://github.com/link-foundation/meta-ontology/blob/main/docs/case-studies/issue-15/contract.md)
+
 `meta-ontology-kernel/networks` reads networks from disk under Node the way
 the Rust CLI does (a file, a directory, or `name=path`).
 

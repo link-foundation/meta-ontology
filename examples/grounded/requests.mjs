@@ -102,6 +102,29 @@ export function groundingDiagnostics() {
   ];
 }
 
+export function semanticRequests() {
+  const network = typeAnchor + 'another-root: another-root another-root\n';
+  const request = { ...typeProof, network, identity: 'semantic', root: 'type' };
+  const mirror = network.replace(/^(\S+:) (\S+) (\S+)$/gmu, '$1 $3 $2');
+  const merged = { inputs: [{ name: 'a', text: typeAnchor }, { name: 'b', text: network }],
+    body: 'a::forward-link', context: 'a::context-direct', identity: 'semantic', command: 'grounded' };
+  return [
+    { command: 'grounded', network, identity: 'semantic', compare: ['type', 'another-root'],
+      targets: ['type', 'another-root'] },
+    { ...request, relation: ['meaning-binding', 'type'] },
+    { ...request, relation: ['meaning-binding', 'another-root'] },
+    { ...request, identity: 'occurrence', relation: ['meaning-binding', 'another-root'] },
+    { ...request, network: mirror, relation: ['meaning-binding', 'another-root'] },
+    { ...request, relation: ['instance-of', 'object-x'] },
+    { ...request, max_rounds: 1 },
+    { ...request, network: network + 'a: a b\nb: c b\nc: a c\n', goal: 'a' },
+    merged,
+    { ...merged, operation: 'prove', root: 'a::type', package: 'a::input-package',
+      relation: ['a::meaning-binding', 'b::another-root'] },
+    { ...merged, operation: 'prove', root: 'a::type', package: 'b::input-package' },
+  ];
+}
+
 export function mergeRequest() {
   const cases = foundationCases();
   const type = cases.find(({ name }) => name === 'type');

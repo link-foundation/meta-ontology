@@ -9,7 +9,7 @@ use crate::kernel::pattern::Substitution;
 use crate::kernel::term::Term;
 
 const BASIS: &str = include_str!("../../../examples/grounded/mts-basis.lino");
-const THEORY: &str = include_str!("../../../examples/grounded/type-anchor.lino");
+pub(super) const THEORY: &str = include_str!("../../../examples/grounded/type-anchor.lino");
 const CYCLE: &str = "anchor: a b\na: a anchor\nb: anchor b\n";
 const LABELS: [&str; 5] = [
     "type",
@@ -23,7 +23,7 @@ fn inspect(network: &str) -> Value {
     run_value(&json!({"command": "grounded", "network": network}))
 }
 
-fn theory() -> Value {
+pub(super) fn theory() -> Value {
     json!({
         "command": "grounded",
         "operation": "prove",
@@ -45,7 +45,7 @@ fn local_names(result: &Value) -> Vec<&str> {
         .collect()
 }
 
-fn poles_mirrored(network: &str) -> String {
+pub(super) fn poles_mirrored(network: &str) -> String {
     let mut mirrored = String::new();
     for line in network.lines() {
         let [id, source, target] = line
@@ -58,7 +58,7 @@ fn poles_mirrored(network: &str) -> String {
     mirrored
 }
 
-fn renamed(network: &str) -> String {
+pub(super) fn renamed(network: &str) -> String {
     let mut renamed = String::new();
     for line in network.lines().rev() {
         let [id, source, target] = line

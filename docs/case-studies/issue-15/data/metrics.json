@@ -1,0 +1,27 @@
+{
+  "runs": 100,
+  "sourceLinks": 104,
+  "sourceClasses": 103,
+  "results": {
+    "occurrence": {
+      "wallSeconds": 0.5134967520134524,
+      "userSeconds": 0.530575,
+      "peakRssKiB": 15872,
+      "links": 108,
+      "classes": null,
+      "facts": 14,
+      "ruleSteps": 2,
+      "relation": "UNBOUND"
+    },
+    "semantic": {
+      "wallSeconds": 0.845167413004674,
+      "userSeconds": 0.86674,
+      "peakRssKiB": 16128,
+      "links": 104,
+      "classes": 107,
+      "facts": 14,
+      "ruleSteps": 2,
+      "relation": "BOUND"
+    }
+  }
+}

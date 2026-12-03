@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::graph::{Id, Poles};
+use super::graph::{Graph, Id, Poles};
+use super::semantic::{project, ClassKeys, Identity, Occurrence, Projection, NORMALIZATION};
 use super::{invalid, MAX_LINKS};
 use crate::kernel::network::KernelError;
 
@@ -18,6 +19,40 @@ type Binding = BTreeMap<Id, Id>;
 pub(super) struct Receipt {
     digest: String,
     steps: Vec<Step>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    profile: Option<SemanticReceipt>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct SemanticReceipt {
+    identity: Identity,
+    normalization: String,
+    body: String,
+    context: String,
+    root: String,
+    grammar: Option<String>,
+    package: String,
+    admissions: Vec<Admission>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Admission {
+    entry: String,
+    payload: String,
+    // A fact has a class. A rule keeps the identity of its syntax occurrence.
+    class: Option<String>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Scope {
+    pub(super) body: Id,
+    pub(super) marker: Id,
+    pub(super) reversed: bool,
+    pub(super) root: Id,
+    pub(super) grammar: Option<Id>,
+    pub(super) package: Id,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -91,6 +126,19 @@ impl Pattern {
             }
             Self::Literal(_) => (),
         }
+    }
+
+    fn project(&mut self, classes: &[Option<Id>], names: &[String]) -> Result<(), KernelError> {
+        match self {
+            Self::Literal(id) => *id = project(classes, *id, names)?,
+            Self::Variable(_) => (),
+            Self::Pair(children) => {
+                for child in &mut **children {
+                    child.project(classes, names)?;
+                }
+            }
+        }
+        Ok(())
     }
 
     fn matches(
@@ -171,17 +219,48 @@ impl Typing {
 struct Store {
     poles: Vec<Poles>,
     index: BTreeMap<Poles, Id>,
+    class_keys: Option<ClassKeys>,
 }
 
 impl Store {
-    fn new(poles: Vec<Poles>) -> Result<Self, KernelError> {
-        let index: BTreeMap<_, _> = poles.iter().copied().zip(0..).collect();
-        if index.len() != poles.len() {
-            return Err(invalid(
-                "INVALID_PROFILE: executable pairs need unique occurrences",
-            ));
+    fn syntax(poles: Vec<Poles>, identity: Identity) -> Result<Self, KernelError> {
+        let mut index = BTreeMap::new();
+        let mut ambiguous = BTreeSet::new();
+        for (ends, id) in poles.iter().copied().zip(0..) {
+            if index.insert(ends, id).is_some() {
+                if identity == Identity::Occurrence {
+                    return Err(invalid(
+                        "INVALID_PROFILE: executable pairs need unique occurrences",
+                    ));
+                }
+                ambiguous.insert(ends);
+            }
         }
-        Ok(Self { poles, index })
+        for ends in ambiguous {
+            index.remove(&ends);
+        }
+        Ok(Self {
+            poles,
+            index,
+            class_keys: None,
+        })
+    }
+
+    fn semantic(poles: Vec<Poles>) -> Self {
+        let class_keys = Some(ClassKeys::new(&poles));
+        // The constructor only interns ordinary pairs. A form with a SELF
+        // pole can have the same projected ends as an ordinary pair.
+        let index = poles
+            .iter()
+            .copied()
+            .zip(0..)
+            .filter(|(ends, id)| !ends.contains(id))
+            .collect();
+        Self {
+            poles,
+            index,
+            class_keys,
+        }
     }
 
     fn intern(&mut self, poles: Poles) -> Result<Id, KernelError> {
@@ -194,7 +273,17 @@ impl Store {
         let id = self.poles.len();
         self.poles.push(poles);
         self.index.insert(poles, id);
+        if let Some(keys) = &mut self.class_keys {
+            keys.push(poles);
+        }
         Ok(id)
+    }
+
+    fn class_label(&self, id: Id) -> String {
+        self.class_keys
+            .as_ref()
+            .expect("class labels are only used by semantic execution")
+            .label(id)
     }
 
     fn r1(&self, root: Id) -> Result<(Grammar, Typing), KernelError> {
@@ -320,31 +409,35 @@ pub(super) struct Program {
     facts: BTreeSet<Id>,
     typing: Option<Typing>,
     digest: String,
+    profile: Option<SemanticReceipt>,
+    classes: Option<Vec<Option<Id>>>,
 }
 
 impl Program {
     pub(super) fn read(
-        poles: Vec<Poles>,
-        names: &[String],
-        nil: Id,
-        grammar: Option<Id>,
-        marker: Id,
-        package: Id,
+        graph: &Graph,
+        scope: Scope,
+        identity: Identity,
+        provenance: &[Occurrence],
         budget: &mut Budget,
     ) -> Result<Self, KernelError> {
+        let Scope {
+            body,
+            marker,
+            reversed,
+            root: nil,
+            grammar,
+            package,
+        } = scope;
+        let poles = graph.local(reversed);
+        let names = &graph.names;
         let [context, entries] = poles[package];
         if context != marker {
             return Err(invalid(
                 "INVALID_PROGRAM: package belongs to another context",
             ));
         }
-        // Pin numeric IDs to this named package, resolved frame and grammar.
-        let pinned =
-            serde_json::to_vec(&("grounded-v1", names, &poles, nil, grammar, marker, package))
-                .map_err(|error| invalid(error.to_string()))?;
-        let digest = format!("{:x}", Sha256::digest(pinned));
-
-        let store = Store::new(poles)?;
+        let mut store = Store::syntax(poles, identity)?;
         let (g, mut typing) = if let Some(id) = grammar {
             (store.grammar(nil, id, budget)?, None)
         } else {
@@ -353,6 +446,7 @@ impl Program {
         };
         let mut facts = BTreeSet::new();
         let mut rules = BTreeMap::new();
+        let mut admissions = Vec::new();
         for entry in store.list(entries, nil, budget)? {
             let [context, payload] = store.poles[entry];
             if context != marker {
@@ -361,14 +455,81 @@ impl Program {
                 ));
             }
             let [tag, body] = store.poles[payload];
-            if tag == g.rule {
+            let is_rule = tag == g.rule;
+            if is_rule {
                 if let std::collections::btree_map::Entry::Vacant(slot) = rules.entry(payload) {
                     slot.insert(store.rule(body, g, budget)?);
                 }
             } else {
                 facts.insert(payload);
             }
+            if identity == Identity::Semantic {
+                admissions.push((entry, payload, is_rule));
+            }
         }
+
+        // Only decoded literal values and admitted facts cross into the
+        // class store. A syntax tag, list end, variable key, or rule ID is
+        // always read and compared in the occurrence graph.
+        let (profile, classes, pinned) = if identity == Identity::Semantic {
+            let Projection { classes, forms } = Projection::new(&store.poles);
+            let translate = |id| project(&classes, id, names);
+            for rule in rules.values_mut() {
+                for pattern in rule.premises.iter_mut().chain(&mut rule.conclusions) {
+                    pattern.project(&classes, names)?;
+                }
+            }
+            facts = facts.into_iter().map(translate).collect::<Result<_, _>>()?;
+            if let Some(t) = &mut typing {
+                t.declares = translate(t.declares)?;
+                t.member = translate(t.member)?;
+                t.subtype = translate(t.subtype)?;
+            }
+            let semantic_store = Store::semantic(forms);
+            let profile = SemanticReceipt {
+                identity,
+                normalization: NORMALIZATION.to_owned(),
+                body: names[body].clone(),
+                context: names[marker].clone(),
+                root: names[nil].clone(),
+                grammar: grammar.map(|id| names[id].clone()),
+                package: names[package].clone(),
+                admissions: admissions
+                    .into_iter()
+                    .map(|(entry, payload, is_rule)| {
+                        Ok(Admission {
+                            entry: names[entry].clone(),
+                            payload: names[payload].clone(),
+                            class: if is_rule {
+                                None
+                            } else {
+                                Some(semantic_store.class_label(translate(payload)?))
+                            },
+                        })
+                    })
+                    .collect::<Result<_, KernelError>>()?,
+            };
+            let pinned = serde_json::to_vec(&(&profile, &store.poles, provenance));
+            store = semantic_store;
+            (Some(profile), Some(classes), pinned)
+        } else {
+            // Preserve the receipt encoding of the occurrence profile.
+            let pinned = serde_json::to_vec(&(
+                "grounded-v1",
+                names,
+                &store.poles,
+                nil,
+                grammar,
+                marker,
+                package,
+            ));
+            (None, None, pinned)
+        };
+        let digest = format!(
+            "{:x}",
+            Sha256::digest(pinned.map_err(|error| invalid(error.to_string()))?)
+        );
+
         if let Some(typing) = &mut typing {
             typing.types = facts
                 .iter()
@@ -387,6 +548,8 @@ impl Program {
             facts,
             typing,
             digest,
+            profile,
+            classes,
         })
     }
 
@@ -412,6 +575,7 @@ impl Program {
                 return Ok(Receipt {
                     digest: self.digest.clone(),
                     steps,
+                    profile: self.profile.clone(),
                 });
             }
         }
@@ -426,6 +590,9 @@ impl Program {
     ) -> Result<(), KernelError> {
         if receipt.digest != self.digest {
             return Err(invalid("INVALID_PROOF: theory digest differs"));
+        }
+        if receipt.profile != self.profile {
+            return Err(invalid("INVALID_PROOF: receipt profile differs"));
         }
         for step in &receipt.steps {
             budget.tick()?;
@@ -467,6 +634,12 @@ impl Program {
     }
 
     pub(super) fn supports_relation(&self, tag: Id, left: Id, right: Id) -> bool {
+        if self.classes.is_some() {
+            return self.facts.iter().any(|&fact| {
+                let [role, pair] = self.store.poles[fact];
+                role == tag && self.store.poles[pair] == [left, right]
+            });
+        }
         self.store
             .index
             .get(&[left, right])
@@ -487,6 +660,22 @@ impl Program {
 
     pub(super) fn counts(&self) -> (usize, usize) {
         (self.store.poles.len(), self.facts.len())
+    }
+
+    pub(super) fn value(&self, id: Id, names: &[String]) -> Result<Id, KernelError> {
+        self.classes
+            .as_ref()
+            .map_or(Ok(id), |classes| project(classes, id, names))
+    }
+
+    pub(super) fn class_label(&self, id: Id) -> String {
+        self.store.class_label(id)
+    }
+
+    pub(super) fn fact_labels(&self) -> Vec<String> {
+        let mut labels: Vec<_> = self.facts.iter().map(|&id| self.class_label(id)).collect();
+        labels.sort_unstable();
+        labels
     }
 }
 
