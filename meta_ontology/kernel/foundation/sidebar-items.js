@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["CAPABILITIES","DEFAULT","EXTENDS","MARKER","ROLES"],"enum":["Kind","Status"],"mod":["role"],"struct":["Binding","Foundation"]};

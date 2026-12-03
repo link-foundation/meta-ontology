@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["FORMATS","LINK","LINKS","NAME_NS"],"fn":["decode","encode","export"],"struct":["Exported"]};

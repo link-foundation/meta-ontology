@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_DEPTH","XML"],"enum":["Content"],"fn":["parse","parse_each"],"struct":["Attribute","Document","Element"],"type":["Each"]};

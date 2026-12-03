@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["LISTED"],"enum":["Belnap"],"struct":["Evaluation"]};

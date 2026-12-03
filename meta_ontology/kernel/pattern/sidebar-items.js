@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["apply","apply_duplet","unify","unify_duplet"],"type":["Substitution"]};

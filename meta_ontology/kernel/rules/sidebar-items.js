@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Stop"],"fn":["negation","patterns_of","patterns_text","statement_of"],"struct":["Bounds","Derivation","Rule","Step"]};

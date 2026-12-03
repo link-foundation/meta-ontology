@@ -1,0 +1,44 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="The JSON command API of a host that can also read foreign formats."><title>meta_ontology::import::api - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="meta_ontology" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module api</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><h2><a href="../../../meta_ontology/index.html">meta_<wbr>ontology</a><span class="version">0.11.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module api</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#functions" title="Functions">Functions</a></li></ul></section><div id="rustdoc-modnav"><h2><a href="../index.html">In meta_<wbr>ontology::<wbr>import</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../../index.html">meta_ontology</a>::<wbr><a href="../index.html">import</a></div><h1>Module <span>api</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../../src/meta_ontology/import/api.rs.html#1-879">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>The JSON command API of a host that can also read foreign formats.</p>
+<p><a href="fn.run_json.html" title="fn meta_ontology::import::api::run_json"><code>run_json</code></a> is the kernel’s own <a href="../../kernel/api/fn.run_json.html" title="fn meta_ontology::kernel::api::run_json"><code>crate::kernel::api::run_json</code></a> with
+two additions, both made <em>before</em> the kernel is asked anything:</p>
+<ul>
+<li><code>{"command": "import", "text": ..., "format": "turtle"}</code> reads a
+foreign document into Links Notation. <code>format</code> is one of
+<a href="../constant.FORMATS.html" title="constant meta_ontology::import::FORMATS"><code>FORMATS</code></a>; without it the format is guessed from
+<code>file</code>, the document’s file name. <code>context</code> names the import (default
+<code>import</code>), and <code>namespace</code>, <code>prefixes</code> (an object), <code>prefix_table</code>
+(Links Notation, see <a href="../prefixes/index.html" title="mod meta_ontology::import::prefixes"><code>prefixes</code></a>),
+<code>declared_prefixes</code>, <code>base</code>, <code>languages</code> (an array), <code>rules</code> and
+<code>keep_case</code> are the fields of <a href="../struct.Options.html" title="struct meta_ontology::import::Options"><code>Options</code></a>.</li>
+<li>wherever a kernel command takes documents as an array of
+<code>{name, text}</code> objects (the <code>inputs</code> of <code>merge</code>, the <code>network</code> of
+<code>prove</code>, <code>entails</code>, <code>hash</code> and the others, <code>a</code> and <code>b</code>, <code>base</code>,
+<code>lexicon</code>), a document may carry the same <code>format</code> or <code>file</code> (and the
+same options, its <code>name</code> being the context): it is imported first and
+the kernel is asked about the links. The response then also lists
+<code>imports</code>, what each import says about itself.</li>
+</ul>
+<p><code>prefixes</code>, <code>prefix_table</code> and <code>declared_prefixes</code> may also be given once, beside the
+command, for every document of the request; a document’s own are used
+over them. The name of an IRI depends on those <code>prefixes</code> and on nothing
+a document says, so the documents of a request agree on every name. A
+request can still ask for two namings (per document, or by adopting what
+each document declares); if one prefix then stands for two namespaces,
+names of different things would run together, and the request is refused
+instead.</p>
+<p><code>{"command": "export", "format": "turtle", "network": ...}</code> writes the
+network (its documents may be foreign, and are imported first) in one
+of the formats of <a href="../export/index.html" title="mod meta_ontology::import::export"><code>export</code></a>: <code>context</code> names the
+default graph, and <code>prefixes</code> and <code>prefix_table</code> name the namespaces as
+in an import. The response has the <code>text</code>, the number of <code>triples</code> and
+of <code>links</code> written whole, the <code>prefixes</code> used and <code>notes</code>.</p>
+<p><code>{"command": "formats"}</code> lists the formats an import reads and, as
+<code>exports</code>, those an export writes. A request with no foreign
+document goes to the kernel unchanged, so a host that routes everything
+through here answers kernel requests exactly as the kernel does.</p>
+<p>The imported text is written with the words of the foundation the
+request selects (<code>foundation</code> and <code>foundations</code>, as in every kernel
+command), so the kernel reads back the links that were imported.</p>
+</div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.ImportedDocument.html" title="struct meta_ontology::import::api::ImportedDocument">Imported<wbr>Document</a></dt><dd>One foreign document read into Links Notation.</dd></dl><h2 id="functions" class="section-header">Functions<a href="#functions" class="anchor">§</a></h2><dl class="item-table"><dt><a class="fn" href="fn.import_document.html" title="fn meta_ontology::import::api::import_document">import_<wbr>document</a></dt><dd>Import <code>document</code> (a <code>{name, text}</code> object of <code>req</code>) when it is foreign,
+checking its prefixes against those <code>prefixes</code> already gave out.
+<code>None</code> when it is Links Notation already.</dd><dt><a class="fn" href="fn.run_json.html" title="fn meta_ontology::import::api::run_json">run_<wbr>json</a></dt><dd>Run one JSON request (as text) and return the response as text.</dd><dt><a class="fn" href="fn.run_value.html" title="fn meta_ontology::import::api::run_value">run_<wbr>value</a></dt><dd>Run one JSON request (as a value) and return the response value.</dd></dl></section></div></main></body></html>

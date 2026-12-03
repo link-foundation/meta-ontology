@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["RDF","RDFS","XSD"],"enum":["Node"],"fn":["is_absolute","lexical_name","resolve"],"struct":["Namer","Sink"]};

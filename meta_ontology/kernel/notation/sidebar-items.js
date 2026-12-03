@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["desugar","lint","nest","parse_document","parse_duplet","parse_duplet_in","parse_term","redefinitions","statements_of","term_of","write_definitions"],"struct":["Redefinition"]};

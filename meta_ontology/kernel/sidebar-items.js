@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"mod":["api","bisimulation","conformance","foundation","merge","network","notation","pattern","prover","rewrite","rules","term"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["hex_char"],"struct":["Scanner"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["FORMATS"],"enum":["Format"],"fn":["import"],"mod":["api","conceptnet","export","framenet","jsonld","kif","names","prefixes","rdfxml","scan","spill","text","turtle","wikidata","xml"],"struct":["ImportError","Imported","Options"]};

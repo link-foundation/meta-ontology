@@ -1,0 +1,954 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `src/import/names.rs`."><title>names.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../../" data-static-root-path="../../../static.files/" data-current-crate="meta_ontology" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../static.files/src-script-813739b1.js"></script><script defer src="../../../src-files.js"></script><script defer src="../../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">meta_ontology/import/</div>names.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Names for foreign identifiers, and the sink every importer writes to.
+<a href=#2 id=2 data-nosnippet>2</a>//!
+<a href=#3 id=3 data-nosnippet>3</a>//! An IRI is long and a link is read by people, so an IRI is written as
+<a href=#4 id=4 data-nosnippet>4</a>//! `prefix.local`: `http://www.w3.org/2000/01/rdf-schema#Class` is
+<a href=#5 id=5 data-nosnippet>5</a>//! `rdfs.Class`. The prefix of a namespace is decided in this order:
+<a href=#6 id=6 data-nosnippet>6</a>//!
+<a href=#7 id=7 data-nosnippet>7</a>//! 1. what the caller asked for ([`super::Options::prefixes`]);
+<a href=#8 id=8 data-nosnippet>8</a>//! 2. the table of prefixes ([`super::prefixes`]): the built-in one, or the
+<a href=#9 id=9 data-nosnippet>9</a>//!    one the caller gave instead ([`super::Options::prefix_table`]), so
+<a href=#10 id=10 data-nosnippet>10</a>//!    that the popular vocabularies have the same names whichever document
+<a href=#11 id=11 data-nosnippet>11</a>//!    mentions them and however that document abbreviates them.
+<a href=#12 id=12 data-nosnippet>12</a>//!
+<a href=#13 id=13 data-nosnippet>13</a>//! An IRI in no known namespace keeps its full text as its name. The name
+<a href=#14 id=14 data-nosnippet>14</a>//! of an IRI is therefore a function of the IRI and of what the caller
+<a href=#15 id=15 data-nosnippet>15</a>//! asked for, and of nothing else: the same resource has the same name in
+<a href=#16 id=16 data-nosnippet>16</a>//! every document and in every serialisation of a document, which is what
+<a href=#17 id=17 data-nosnippet>17</a>//! lets two imports meet on it when they are merged.
+<a href=#18 id=18 data-nosnippet>18</a>//!
+<a href=#19 id=19 data-nosnippet>19</a>//! What a document itself declares (`@prefix`, `xmlns:`, `@context`) is an
+<a href=#20 id=20 data-nosnippet>20</a>//! abbreviation private to that document: two documents are free to call
+<a href=#21 id=21 data-nosnippet>21</a>//! one namespace by two prefixes, or two namespaces by one. It does not
+<a href=#22 id=22 data-nosnippet>22</a>//! name anything by default. The declarations of the namespaces that were
+<a href=#23 id=23 data-nosnippet>23</a>//! left without a prefix are handed back
+<a href=#24 id=24 data-nosnippet>24</a>//! ([`Imported::declared`](super::Imported::declared)) so that a caller can
+<a href=#25 id=25 data-nosnippet>25</a>//! pass them on as its own, and
+<a href=#26 id=26 data-nosnippet>26</a>//! [`Options::declared_prefixes`](super::Options::declared_prefixes) asks
+<a href=#27 id=27 data-nosnippet>27</a>//! for exactly that: the document is read once to learn them and once more
+<a href=#28 id=28 data-nosnippet>28</a>//! to use them, so every name is decided before the first link is written.
+<a href=#29 id=29 data-nosnippet>29</a>//!
+<a href=#30 id=30 data-nosnippet>30</a>//! A blank node is local to its document, so its name carries the import's:
+<a href=#31 id=31 data-nosnippet>31</a>//! `_.schema.b.x` for `_:x`, `_.schema.g.3` for the third anonymous node.
+<a href=#32 id=32 data-nosnippet>32</a>//!
+<a href=#33 id=33 data-nosnippet>33</a>//! A literal is the pair of its datatype and its lexical form, type first
+<a href=#34 id=34 data-nosnippet>34</a>//! like every other typing link: `(xsd.integer 42)`, `(xsd.string Person)`,
+<a href=#35 id=35 data-nosnippet>35</a>//! and `(@en Person)` for a language-tagged string. A lexical form that
+<a href=#36 id=36 data-nosnippet>36</a>//! starts with `$` would read as a pattern variable, so it (and one that
+<a href=#37 id=37 data-nosnippet>37</a>//! starts with `\`) is written with a leading `\`.
+<a href=#38 id=38 data-nosnippet>38</a>
+<a href=#39 id=39 data-nosnippet>39</a></span><span class="kw">use </span>std::collections::hash_map::{Entry, RandomState};
+<a href=#40 id=40 data-nosnippet>40</a><span class="kw">use </span>std::collections::{BTreeMap, HashMap, HashSet};
+<a href=#41 id=41 data-nosnippet>41</a><span class="kw">use </span>std::hash::BuildHasher;
+<a href=#42 id=42 data-nosnippet>42</a><span class="kw">use </span>std::sync::Arc;
+<a href=#43 id=43 data-nosnippet>43</a>
+<a href=#44 id=44 data-nosnippet>44</a><span class="kw">use super</span>::{Imported, Options};
+<a href=#45 id=45 data-nosnippet>45</a><span class="kw">use </span><span class="kw">crate</span>::kernel::notation::parse_duplet_in;
+<a href=#46 id=46 data-nosnippet>46</a><span class="kw">use </span><span class="kw">crate</span>::kernel::{Duplet, Foundation, Term};
+<a href=#47 id=47 data-nosnippet>47</a>
+<a href=#48 id=48 data-nosnippet>48</a><span class="doccomment">/// `rdf:` namespace.
+<a href=#49 id=49 data-nosnippet>49</a></span><span class="kw">pub const </span>RDF: <span class="kw-2">&amp;</span>str = <span class="string">"http://www.w3.org/1999/02/22-rdf-syntax-ns#"</span>;
+<a href=#50 id=50 data-nosnippet>50</a><span class="doccomment">/// `rdfs:` namespace.
+<a href=#51 id=51 data-nosnippet>51</a></span><span class="kw">pub const </span>RDFS: <span class="kw-2">&amp;</span>str = <span class="string">"http://www.w3.org/2000/01/rdf-schema#"</span>;
+<a href=#52 id=52 data-nosnippet>52</a><span class="doccomment">/// `xsd:` namespace.
+<a href=#53 id=53 data-nosnippet>53</a></span><span class="kw">pub const </span>XSD: <span class="kw-2">&amp;</span>str = <span class="string">"http://www.w3.org/2001/XMLSchema#"</span>;
+<a href=#54 id=54 data-nosnippet>54</a>
+<a href=#55 id=55 data-nosnippet>55</a><span class="doccomment">/// An RDF term.
+<a href=#56 id=56 data-nosnippet>56</a></span><span class="attr">#[derive(Debug, Clone, PartialEq, Eq)]
+<a href=#57 id=57 data-nosnippet>57</a></span><span class="kw">pub enum </span>Node {
+<a href=#58 id=58 data-nosnippet>58</a>    <span class="doccomment">/// An IRI, absolute when a base was known.
+<a href=#59 id=59 data-nosnippet>59</a>    </span>Iri(String),
+<a href=#60 id=60 data-nosnippet>60</a>    <span class="doccomment">/// A blank node with the label the document gave it.
+<a href=#61 id=61 data-nosnippet>61</a>    </span>Blank(String),
+<a href=#62 id=62 data-nosnippet>62</a>    <span class="doccomment">/// A blank node the document did not label, numbered in document order.
+<a href=#63 id=63 data-nosnippet>63</a>    </span>Fresh(usize),
+<a href=#64 id=64 data-nosnippet>64</a>    <span class="doccomment">/// A literal.
+<a href=#65 id=65 data-nosnippet>65</a>    </span>Literal {
+<a href=#66 id=66 data-nosnippet>66</a>        <span class="doccomment">/// The lexical form.
+<a href=#67 id=67 data-nosnippet>67</a>        </span>lexical: String,
+<a href=#68 id=68 data-nosnippet>68</a>        <span class="doccomment">/// The datatype IRI; `None` is `xsd:string`.
+<a href=#69 id=69 data-nosnippet>69</a>        </span>datatype: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#70 id=70 data-nosnippet>70</a>        <span class="doccomment">/// The language tag, for language-tagged strings.
+<a href=#71 id=71 data-nosnippet>71</a>        </span>language: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#72 id=72 data-nosnippet>72</a>    },
+<a href=#73 id=73 data-nosnippet>73</a>}
+<a href=#74 id=74 data-nosnippet>74</a>
+<a href=#75 id=75 data-nosnippet>75</a><span class="kw">impl </span>Node {
+<a href=#76 id=76 data-nosnippet>76</a>    <span class="doccomment">/// An IRI node.
+<a href=#77 id=77 data-nosnippet>77</a>    </span><span class="attr">#[must_use]
+<a href=#78 id=78 data-nosnippet>78</a>    </span><span class="kw">pub fn </span>iri(iri: <span class="kw">impl </span>Into&lt;String&gt;) -&gt; <span class="self">Self </span>{
+<a href=#79 id=79 data-nosnippet>79</a>        <span class="self">Self</span>::Iri(iri.into())
+<a href=#80 id=80 data-nosnippet>80</a>    }
+<a href=#81 id=81 data-nosnippet>81</a>
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="doccomment">/// A plain string literal.
+<a href=#83 id=83 data-nosnippet>83</a>    </span><span class="attr">#[must_use]
+<a href=#84 id=84 data-nosnippet>84</a>    </span><span class="kw">pub fn </span>string(lexical: <span class="kw">impl </span>Into&lt;String&gt;) -&gt; <span class="self">Self </span>{
+<a href=#85 id=85 data-nosnippet>85</a>        <span class="self">Self</span>::Literal {
+<a href=#86 id=86 data-nosnippet>86</a>            lexical: lexical.into(),
+<a href=#87 id=87 data-nosnippet>87</a>            datatype: <span class="prelude-val">None</span>,
+<a href=#88 id=88 data-nosnippet>88</a>            language: <span class="prelude-val">None</span>,
+<a href=#89 id=89 data-nosnippet>89</a>        }
+<a href=#90 id=90 data-nosnippet>90</a>    }
+<a href=#91 id=91 data-nosnippet>91</a>
+<a href=#92 id=92 data-nosnippet>92</a>    <span class="doccomment">/// A literal of the given datatype IRI.
+<a href=#93 id=93 data-nosnippet>93</a>    </span><span class="attr">#[must_use]
+<a href=#94 id=94 data-nosnippet>94</a>    </span><span class="kw">pub fn </span>typed(lexical: <span class="kw">impl </span>Into&lt;String&gt;, datatype: <span class="kw">impl </span>Into&lt;String&gt;) -&gt; <span class="self">Self </span>{
+<a href=#95 id=95 data-nosnippet>95</a>        <span class="self">Self</span>::Literal {
+<a href=#96 id=96 data-nosnippet>96</a>            lexical: lexical.into(),
+<a href=#97 id=97 data-nosnippet>97</a>            datatype: <span class="prelude-val">Some</span>(datatype.into()),
+<a href=#98 id=98 data-nosnippet>98</a>            language: <span class="prelude-val">None</span>,
+<a href=#99 id=99 data-nosnippet>99</a>        }
+<a href=#100 id=100 data-nosnippet>100</a>    }
+<a href=#101 id=101 data-nosnippet>101</a>
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="doccomment">/// A language-tagged string.
+<a href=#103 id=103 data-nosnippet>103</a>    </span><span class="attr">#[must_use]
+<a href=#104 id=104 data-nosnippet>104</a>    </span><span class="kw">pub fn </span>tagged(lexical: <span class="kw">impl </span>Into&lt;String&gt;, language: <span class="kw">impl </span>Into&lt;String&gt;) -&gt; <span class="self">Self </span>{
+<a href=#105 id=105 data-nosnippet>105</a>        <span class="self">Self</span>::Literal {
+<a href=#106 id=106 data-nosnippet>106</a>            lexical: lexical.into(),
+<a href=#107 id=107 data-nosnippet>107</a>            datatype: <span class="prelude-val">None</span>,
+<a href=#108 id=108 data-nosnippet>108</a>            language: <span class="prelude-val">Some</span>(language.into()),
+<a href=#109 id=109 data-nosnippet>109</a>        }
+<a href=#110 id=110 data-nosnippet>110</a>    }
+<a href=#111 id=111 data-nosnippet>111</a>}
+<a href=#112 id=112 data-nosnippet>112</a>
+<a href=#113 id=113 data-nosnippet>113</a><span class="doccomment">/// True when `label` can stand before the dot of a name.
+<a href=#114 id=114 data-nosnippet>114</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>is_label(label: <span class="kw-2">&amp;</span>str) -&gt; bool {
+<a href=#115 id=115 data-nosnippet>115</a>    <span class="kw">let </span><span class="kw-2">mut </span>chars = label.chars();
+<a href=#116 id=116 data-nosnippet>116</a>    chars.next().is_some_and(char::is_alphabetic)
+<a href=#117 id=117 data-nosnippet>117</a>        &amp;&amp; chars.all(|c| c.is_alphanumeric() || <span class="macro">matches!</span>(c, <span class="string">'_' </span>| <span class="string">'-'</span>))
+<a href=#118 id=118 data-nosnippet>118</a>}
+<a href=#119 id=119 data-nosnippet>119</a>
+<a href=#120 id=120 data-nosnippet>120</a><span class="doccomment">/// Write a lexical form as a name that is never a pattern variable.
+<a href=#121 id=121 data-nosnippet>121</a></span><span class="attr">#[must_use]
+<a href=#122 id=122 data-nosnippet>122</a></span><span class="kw">pub fn </span>lexical_name(lexical: <span class="kw-2">&amp;</span>str) -&gt; Term {
+<a href=#123 id=123 data-nosnippet>123</a>    <span class="kw">if </span>lexical.starts_with(<span class="string">'$'</span>) || lexical.starts_with(<span class="string">'\\'</span>) {
+<a href=#124 id=124 data-nosnippet>124</a>        Term::name(<span class="macro">format!</span>(<span class="string">"\\{lexical}"</span>))
+<a href=#125 id=125 data-nosnippet>125</a>    } <span class="kw">else </span>{
+<a href=#126 id=126 data-nosnippet>126</a>        Term::name(lexical)
+<a href=#127 id=127 data-nosnippet>127</a>    }
+<a href=#128 id=128 data-nosnippet>128</a>}
+<a href=#129 id=129 data-nosnippet>129</a>
+<a href=#130 id=130 data-nosnippet>130</a><span class="doccomment">/// Decides the name of every IRI and blank node of one import.
+<a href=#131 id=131 data-nosnippet>131</a></span><span class="attr">#[derive(Debug, Clone)]
+<a href=#132 id=132 data-nosnippet>132</a></span><span class="kw">pub struct </span>Namer {
+<a href=#133 id=133 data-nosnippet>133</a>    scope: String,
+<a href=#134 id=134 data-nosnippet>134</a>    namespace: String,
+<a href=#135 id=135 data-nosnippet>135</a>    <span class="doccomment">/// `namespace IRI -&gt; prefix`.
+<a href=#136 id=136 data-nosnippet>136</a>    </span>by_namespace: HashMap&lt;String, String&gt;,
+<a href=#137 id=137 data-nosnippet>137</a>    <span class="doccomment">/// `prefix -&gt; namespace IRI` it was first given to.
+<a href=#138 id=138 data-nosnippet>138</a>    </span>by_label: HashMap&lt;String, String&gt;,
+<a href=#139 id=139 data-nosnippet>139</a>    <span class="doccomment">/// Namespaces fixed by the caller or the table of prefixes.
+<a href=#140 id=140 data-nosnippet>140</a>    </span>fixed: HashSet&lt;String&gt;,
+<a href=#141 id=141 data-nosnippet>141</a>    <span class="doccomment">/// Namespace IRIs, longest first, for the longest-match lookup.
+<a href=#142 id=142 data-nosnippet>142</a>    </span>ordered: Vec&lt;String&gt;,
+<a href=#143 id=143 data-nosnippet>143</a>    used: BTreeMap&lt;String, String&gt;,
+<a href=#144 id=144 data-nosnippet>144</a>    <span class="doccomment">/// What the document declares, in the order it does: `(prefix,
+<a href=#145 id=145 data-nosnippet>145</a>    /// namespace IRI)`.
+<a href=#146 id=146 data-nosnippet>146</a>    </span>declared: Vec&lt;(String, String)&gt;,
+<a href=#147 id=147 data-nosnippet>147</a>    <span class="doccomment">/// The term of every IRI named so far: a document repeats its
+<a href=#148 id=148 data-nosnippet>148</a>    /// predicates and subjects, and the links that hold one share it.
+<a href=#149 id=149 data-nosnippet>149</a>    </span>terms: HashMap&lt;Box&lt;str&gt;, Term&gt;,
+<a href=#150 id=150 data-nosnippet>150</a>}
+<a href=#151 id=151 data-nosnippet>151</a>
+<a href=#152 id=152 data-nosnippet>152</a><span class="kw">impl </span>Namer {
+<a href=#153 id=153 data-nosnippet>153</a>    <span class="doccomment">/// A namer for an import called `scope`, with the built-in table and
+<a href=#154 id=154 data-nosnippet>154</a>    /// the caller's prefixes.
+<a href=#155 id=155 data-nosnippet>155</a>    </span><span class="attr">#[must_use]
+<a href=#156 id=156 data-nosnippet>156</a>    </span><span class="kw">pub fn </span>new(options: <span class="kw-2">&amp;</span>Options) -&gt; <span class="self">Self </span>{
+<a href=#157 id=157 data-nosnippet>157</a>        <span class="kw">let </span><span class="kw-2">mut </span>namer = <span class="self">Self </span>{
+<a href=#158 id=158 data-nosnippet>158</a>            scope: options.context.clone(),
+<a href=#159 id=159 data-nosnippet>159</a>            namespace: options
+<a href=#160 id=160 data-nosnippet>160</a>                .namespace
+<a href=#161 id=161 data-nosnippet>161</a>                .clone()
+<a href=#162 id=162 data-nosnippet>162</a>                .unwrap_or_else(|| options.context.clone()),
+<a href=#163 id=163 data-nosnippet>163</a>            by_namespace: HashMap::new(),
+<a href=#164 id=164 data-nosnippet>164</a>            by_label: HashMap::new(),
+<a href=#165 id=165 data-nosnippet>165</a>            fixed: HashSet::new(),
+<a href=#166 id=166 data-nosnippet>166</a>            ordered: Vec::new(),
+<a href=#167 id=167 data-nosnippet>167</a>            used: BTreeMap::new(),
+<a href=#168 id=168 data-nosnippet>168</a>            declared: Vec::new(),
+<a href=#169 id=169 data-nosnippet>169</a>            terms: HashMap::new(),
+<a href=#170 id=170 data-nosnippet>170</a>        };
+<a href=#171 id=171 data-nosnippet>171</a>        <span class="kw">for </span>(label, namespace) <span class="kw">in </span><span class="kw-2">&amp;</span>options.prefixes {
+<a href=#172 id=172 data-nosnippet>172</a>            namer.bind(label, namespace, <span class="bool-val">true</span>);
+<a href=#173 id=173 data-nosnippet>173</a>        }
+<a href=#174 id=174 data-nosnippet>174</a>        <span class="comment">// A prefix the caller took names the caller's namespace only.
+<a href=#175 id=175 data-nosnippet>175</a>        </span><span class="kw">let </span>table = options
+<a href=#176 id=176 data-nosnippet>176</a>            .prefix_table
+<a href=#177 id=177 data-nosnippet>177</a>            .as_ref()
+<a href=#178 id=178 data-nosnippet>178</a>            .unwrap_or_else(|| <span class="kw">super</span>::prefixes::well_known());
+<a href=#179 id=179 data-nosnippet>179</a>        <span class="kw">for </span>(label, namespace) <span class="kw">in </span>table.iter() {
+<a href=#180 id=180 data-nosnippet>180</a>            <span class="kw">if </span>!options.prefixes.iter().any(|(taken, <span class="kw">_</span>)| taken == label) {
+<a href=#181 id=181 data-nosnippet>181</a>                namer.bind(label, namespace, <span class="bool-val">true</span>);
+<a href=#182 id=182 data-nosnippet>182</a>            }
+<a href=#183 id=183 data-nosnippet>183</a>        }
+<a href=#184 id=184 data-nosnippet>184</a>        namer
+<a href=#185 id=185 data-nosnippet>185</a>    }
+<a href=#186 id=186 data-nosnippet>186</a>
+<a href=#187 id=187 data-nosnippet>187</a>    <span class="doccomment">/// A namer that also uses `declared`, the prefixes a first reading of
+<a href=#188 id=188 data-nosnippet>188</a>    /// the document found it to declare for namespaces that have none. A
+<a href=#189 id=189 data-nosnippet>189</a>    /// prefix that already names another namespace is not reused.
+<a href=#190 id=190 data-nosnippet>190</a>    </span><span class="attr">#[must_use]
+<a href=#191 id=191 data-nosnippet>191</a>    </span><span class="kw">pub fn </span>adopting(options: <span class="kw-2">&amp;</span>Options, declared: <span class="kw-2">&amp;</span>BTreeMap&lt;String, String&gt;) -&gt; <span class="self">Self </span>{
+<a href=#192 id=192 data-nosnippet>192</a>        <span class="kw">let </span><span class="kw-2">mut </span>namer = <span class="self">Self</span>::new(options);
+<a href=#193 id=193 data-nosnippet>193</a>        <span class="kw">for </span>(label, namespace) <span class="kw">in </span>declared {
+<a href=#194 id=194 data-nosnippet>194</a>            namer.bind(label, namespace, <span class="bool-val">false</span>);
+<a href=#195 id=195 data-nosnippet>195</a>        }
+<a href=#196 id=196 data-nosnippet>196</a>        namer
+<a href=#197 id=197 data-nosnippet>197</a>    }
+<a href=#198 id=198 data-nosnippet>198</a>
+<a href=#199 id=199 data-nosnippet>199</a>    <span class="doccomment">/// The name of the import.
+<a href=#200 id=200 data-nosnippet>200</a>    </span><span class="attr">#[must_use]
+<a href=#201 id=201 data-nosnippet>201</a>    </span><span class="kw">pub fn </span>scope(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>str {
+<a href=#202 id=202 data-nosnippet>202</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.scope
+<a href=#203 id=203 data-nosnippet>203</a>    }
+<a href=#204 id=204 data-nosnippet>204</a>
+<a href=#205 id=205 data-nosnippet>205</a>    <span class="kw">fn </span>bind(<span class="kw-2">&amp;mut </span><span class="self">self</span>, label: <span class="kw-2">&amp;</span>str, namespace: <span class="kw-2">&amp;</span>str, fixed: bool) {
+<a href=#206 id=206 data-nosnippet>206</a>        <span class="kw">if </span>namespace.is_empty() || !is_label(label) || <span class="self">self</span>.by_namespace.contains_key(namespace) {
+<a href=#207 id=207 data-nosnippet>207</a>            <span class="kw">return</span>;
+<a href=#208 id=208 data-nosnippet>208</a>        }
+<a href=#209 id=209 data-nosnippet>209</a>        <span class="comment">// A prefix names one namespace; `schema` for both the `http` and
+<a href=#210 id=210 data-nosnippet>210</a>        // the `https` spelling is the one exception the table makes.
+<a href=#211 id=211 data-nosnippet>211</a>        </span><span class="kw">if </span>!fixed &amp;&amp; <span class="self">self</span>.by_label.contains_key(label) {
+<a href=#212 id=212 data-nosnippet>212</a>            <span class="kw">return</span>;
+<a href=#213 id=213 data-nosnippet>213</a>        }
+<a href=#214 id=214 data-nosnippet>214</a>        <span class="self">self</span>.by_label
+<a href=#215 id=215 data-nosnippet>215</a>            .entry(label.to_owned())
+<a href=#216 id=216 data-nosnippet>216</a>            .or_insert_with(|| namespace.to_owned());
+<a href=#217 id=217 data-nosnippet>217</a>        <span class="self">self</span>.by_namespace
+<a href=#218 id=218 data-nosnippet>218</a>            .insert(namespace.to_owned(), label.to_owned());
+<a href=#219 id=219 data-nosnippet>219</a>        <span class="kw">if </span>fixed {
+<a href=#220 id=220 data-nosnippet>220</a>            <span class="self">self</span>.fixed.insert(namespace.to_owned());
+<a href=#221 id=221 data-nosnippet>221</a>        }
+<a href=#222 id=222 data-nosnippet>222</a>        <span class="kw">let </span>at = <span class="self">self
+<a href=#223 id=223 data-nosnippet>223</a>            </span>.ordered
+<a href=#224 id=224 data-nosnippet>224</a>            .partition_point(|known| known.len() &gt; namespace.len());
+<a href=#225 id=225 data-nosnippet>225</a>        <span class="self">self</span>.ordered.insert(at, namespace.to_owned());
+<a href=#226 id=226 data-nosnippet>226</a>    }
+<a href=#227 id=227 data-nosnippet>227</a>
+<a href=#228 id=228 data-nosnippet>228</a>    <span class="doccomment">/// The prefix of names that have no namespace of their own.
+<a href=#229 id=229 data-nosnippet>229</a>    </span><span class="attr">#[must_use]
+<a href=#230 id=230 data-nosnippet>230</a>    </span><span class="kw">pub fn </span>namespace(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span>str {
+<a href=#231 id=231 data-nosnippet>231</a>        <span class="kw-2">&amp;</span><span class="self">self</span>.namespace
+<a href=#232 id=232 data-nosnippet>232</a>    }
+<a href=#233 id=233 data-nosnippet>233</a>
+<a href=#234 id=234 data-nosnippet>234</a>    <span class="doccomment">/// Record a prefix the document declares; the empty prefix stands for
+<a href=#235 id=235 data-nosnippet>235</a>    /// the import's namespace. A declaration names nothing (see the module
+<a href=#236 id=236 data-nosnippet>236</a>    /// documentation): it is kept for [`Self::declared`].
+<a href=#237 id=237 data-nosnippet>237</a>    </span><span class="kw">pub fn </span>declare(<span class="kw-2">&amp;mut </span><span class="self">self</span>, label: <span class="kw-2">&amp;</span>str, namespace: <span class="kw-2">&amp;</span>str) {
+<a href=#238 id=238 data-nosnippet>238</a>        <span class="kw">let </span>label = <span class="kw">if </span>label.is_empty() {
+<a href=#239 id=239 data-nosnippet>239</a>            <span class="self">self</span>.namespace.clone()
+<a href=#240 id=240 data-nosnippet>240</a>        } <span class="kw">else </span>{
+<a href=#241 id=241 data-nosnippet>241</a>            label.to_owned()
+<a href=#242 id=242 data-nosnippet>242</a>        };
+<a href=#243 id=243 data-nosnippet>243</a>        <span class="kw">if </span>!namespace.is_empty() &amp;&amp; is_label(<span class="kw-2">&amp;</span>label) {
+<a href=#244 id=244 data-nosnippet>244</a>            <span class="self">self</span>.declared.push((label, namespace.to_owned()));
+<a href=#245 id=245 data-nosnippet>245</a>        }
+<a href=#246 id=246 data-nosnippet>246</a>    }
+<a href=#247 id=247 data-nosnippet>247</a>
+<a href=#248 id=248 data-nosnippet>248</a>    <span class="doccomment">/// The declarations of the document that would have shortened a name
+<a href=#249 id=249 data-nosnippet>249</a>    /// of `links`: `prefix -&gt; namespace IRI` for every declared namespace
+<a href=#250 id=250 data-nosnippet>250</a>    /// in which some IRI kept its full text. A prefix the document gives to
+<a href=#251 id=251 data-nosnippet>251</a>    /// several namespaces stands for the first of them.
+<a href=#252 id=252 data-nosnippet>252</a>    </span><span class="attr">#[must_use]
+<a href=#253 id=253 data-nosnippet>253</a>    </span><span class="kw">pub fn </span>declared(<span class="kw-2">&amp;</span><span class="self">self</span>, links: <span class="kw-2">&amp;</span>[(Arc&lt;str&gt;, Duplet)]) -&gt; BTreeMap&lt;String, String&gt; {
+<a href=#254 id=254 data-nosnippet>254</a>        <span class="kw">let </span><span class="kw-2">mut </span>taken = HashSet::new();
+<a href=#255 id=255 data-nosnippet>255</a>        <span class="comment">// The declarations that name a namespace nothing else names, and
+<a href=#256 id=256 data-nosnippet>256</a>        // whether an IRI was found in it.
+<a href=#257 id=257 data-nosnippet>257</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>open: Vec&lt;(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str, bool)&gt; = <span class="self">self
+<a href=#258 id=258 data-nosnippet>258</a>            </span>.declared
+<a href=#259 id=259 data-nosnippet>259</a>            .iter()
+<a href=#260 id=260 data-nosnippet>260</a>            .filter(|(<span class="kw">_</span>, namespace)| {
+<a href=#261 id=261 data-nosnippet>261</a>                !<span class="self">self</span>.by_namespace.contains_key(namespace) &amp;&amp; taken.insert(namespace.as_str())
+<a href=#262 id=262 data-nosnippet>262</a>            })
+<a href=#263 id=263 data-nosnippet>263</a>            .map(|(label, namespace)| (label.as_str(), namespace.as_str(), <span class="bool-val">false</span>))
+<a href=#264 id=264 data-nosnippet>264</a>            .collect();
+<a href=#265 id=265 data-nosnippet>265</a>        <span class="kw">let </span><span class="kw-2">mut </span>left = open.len();
+<a href=#266 id=266 data-nosnippet>266</a>        <span class="kw">for </span>(context, duplet) <span class="kw">in </span>links {
+<a href=#267 id=267 data-nosnippet>267</a>            <span class="kw">if </span>left == <span class="number">0 </span>{
+<a href=#268 id=268 data-nosnippet>268</a>                <span class="kw">break</span>;
+<a href=#269 id=269 data-nosnippet>269</a>            }
+<a href=#270 id=270 data-nosnippet>270</a>            <span class="comment">// An IRI without a known namespace is its own name.
+<a href=#271 id=271 data-nosnippet>271</a>            </span><span class="kw">let </span><span class="kw-2">mut </span>check = |name: <span class="kw-2">&amp;</span>str| {
+<a href=#272 id=272 data-nosnippet>272</a>                <span class="kw">for </span>(<span class="kw">_</span>, namespace, found) <span class="kw">in </span><span class="kw-2">&amp;mut </span>open {
+<a href=#273 id=273 data-nosnippet>273</a>                    <span class="kw">if </span>!<span class="kw-2">*</span>found &amp;&amp; name.len() &gt; namespace.len() &amp;&amp; name.starts_with(<span class="kw-2">*</span>namespace) {
+<a href=#274 id=274 data-nosnippet>274</a>                        <span class="kw-2">*</span>found = <span class="bool-val">true</span>;
+<a href=#275 id=275 data-nosnippet>275</a>                        left -= <span class="number">1</span>;
+<a href=#276 id=276 data-nosnippet>276</a>                    }
+<a href=#277 id=277 data-nosnippet>277</a>                }
+<a href=#278 id=278 data-nosnippet>278</a>            };
+<a href=#279 id=279 data-nosnippet>279</a>            check(context);
+<a href=#280 id=280 data-nosnippet>280</a>            <span class="kw">if </span>duplet.is_anonymous() {
+<a href=#281 id=281 data-nosnippet>281</a>                <span class="comment">// A description `(s (p o))`: the object of a property is a
+<a href=#282 id=282 data-nosnippet>282</a>                // resource, where the second name of a literal is its text.
+<a href=#283 id=283 data-nosnippet>283</a>                </span>iris_of(<span class="kw-2">&amp;</span>duplet.source, <span class="kw-2">&amp;mut </span>check);
+<a href=#284 id=284 data-nosnippet>284</a>                <span class="kw">for </span>term <span class="kw">in </span>duplet.target.flatten_list() {
+<a href=#285 id=285 data-nosnippet>285</a>                    iris_of(term, <span class="kw-2">&amp;mut </span>check);
+<a href=#286 id=286 data-nosnippet>286</a>                }
+<a href=#287 id=287 data-nosnippet>287</a>            } <span class="kw">else </span>{
+<a href=#288 id=288 data-nosnippet>288</a>                <span class="kw">for </span>term <span class="kw">in </span>[<span class="kw-2">&amp;</span>duplet.id, <span class="kw-2">&amp;</span>duplet.source, <span class="kw-2">&amp;</span>duplet.target] {
+<a href=#289 id=289 data-nosnippet>289</a>                    iris_of(term, <span class="kw-2">&amp;mut </span>check);
+<a href=#290 id=290 data-nosnippet>290</a>                }
+<a href=#291 id=291 data-nosnippet>291</a>            }
+<a href=#292 id=292 data-nosnippet>292</a>        }
+<a href=#293 id=293 data-nosnippet>293</a>        <span class="kw">let </span><span class="kw-2">mut </span>out = BTreeMap::new();
+<a href=#294 id=294 data-nosnippet>294</a>        <span class="kw">for </span>(label, namespace, found) <span class="kw">in </span>open {
+<a href=#295 id=295 data-nosnippet>295</a>            <span class="kw">if </span>found &amp;&amp; !out.contains_key(label) {
+<a href=#296 id=296 data-nosnippet>296</a>                out.insert(label.to_owned(), namespace.to_owned());
+<a href=#297 id=297 data-nosnippet>297</a>            }
+<a href=#298 id=298 data-nosnippet>298</a>        }
+<a href=#299 id=299 data-nosnippet>299</a>        out
+<a href=#300 id=300 data-nosnippet>300</a>    }
+<a href=#301 id=301 data-nosnippet>301</a>
+<a href=#302 id=302 data-nosnippet>302</a>    <span class="doccomment">/// The name of an IRI: `prefix.local` in the longest known namespace
+<a href=#303 id=303 data-nosnippet>303</a>    /// that leaves a local part, the IRI itself otherwise. An IRI an export
+<a href=#304 id=304 data-nosnippet>304</a>    /// wrote for a name that is no IRI ([`super::export::NAME_NS`]) is that
+<a href=#305 id=305 data-nosnippet>305</a>    /// name again.
+<a href=#306 id=306 data-nosnippet>306</a>    </span><span class="kw">pub fn </span>iri(<span class="kw-2">&amp;mut </span><span class="self">self</span>, iri: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#307 id=307 data-nosnippet>307</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(name) = <span class="kw">super</span>::export::decode(iri) {
+<a href=#308 id=308 data-nosnippet>308</a>            <span class="kw">return </span>name;
+<a href=#309 id=309 data-nosnippet>309</a>        }
+<a href=#310 id=310 data-nosnippet>310</a>        <span class="kw">let </span>found = <span class="self">self
+<a href=#311 id=311 data-nosnippet>311</a>            </span>.ordered
+<a href=#312 id=312 data-nosnippet>312</a>            .iter()
+<a href=#313 id=313 data-nosnippet>313</a>            .find(|namespace| iri.len() &gt; namespace.len() &amp;&amp; iri.starts_with(namespace.as_str()));
+<a href=#314 id=314 data-nosnippet>314</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(namespace) = found {
+<a href=#315 id=315 data-nosnippet>315</a>            <span class="kw">let </span>label = <span class="kw-2">&amp;</span><span class="self">self</span>.by_namespace[namespace];
+<a href=#316 id=316 data-nosnippet>316</a>            <span class="kw">if </span>!<span class="self">self</span>.used.contains_key(label) {
+<a href=#317 id=317 data-nosnippet>317</a>                <span class="self">self</span>.used
+<a href=#318 id=318 data-nosnippet>318</a>                    .insert(label.clone(), <span class="self">self</span>.by_label[label].clone());
+<a href=#319 id=319 data-nosnippet>319</a>            }
+<a href=#320 id=320 data-nosnippet>320</a>            <span class="macro">format!</span>(<span class="string">"{label}.{}"</span>, <span class="kw-2">&amp;</span>iri[namespace.len()..])
+<a href=#321 id=321 data-nosnippet>321</a>        } <span class="kw">else if </span>iri.starts_with(<span class="string">'$'</span>) {
+<a href=#322 id=322 data-nosnippet>322</a>            <span class="macro">format!</span>(<span class="string">"\\{iri}"</span>)
+<a href=#323 id=323 data-nosnippet>323</a>        } <span class="kw">else </span>{
+<a href=#324 id=324 data-nosnippet>324</a>            iri.to_owned()
+<a href=#325 id=325 data-nosnippet>325</a>        }
+<a href=#326 id=326 data-nosnippet>326</a>    }
+<a href=#327 id=327 data-nosnippet>327</a>
+<a href=#328 id=328 data-nosnippet>328</a>    <span class="doccomment">/// The name of a symbol that belongs to the import itself. When the
+<a href=#329 id=329 data-nosnippet>329</a>    /// import's namespace is a known prefix (`sumo`), the symbol is in that
+<a href=#330 id=330 data-nosnippet>330</a>    /// namespace and the prefix is recorded as used.
+<a href=#331 id=331 data-nosnippet>331</a>    </span><span class="kw">pub fn </span>local(<span class="kw-2">&amp;mut </span><span class="self">self</span>, symbol: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#332 id=332 data-nosnippet>332</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(namespace) = <span class="self">self</span>.by_label.get(<span class="kw-2">&amp;</span><span class="self">self</span>.namespace) {
+<a href=#333 id=333 data-nosnippet>333</a>            <span class="self">self</span>.used
+<a href=#334 id=334 data-nosnippet>334</a>                .entry(<span class="self">self</span>.namespace.clone())
+<a href=#335 id=335 data-nosnippet>335</a>                .or_insert_with(|| namespace.clone());
+<a href=#336 id=336 data-nosnippet>336</a>        }
+<a href=#337 id=337 data-nosnippet>337</a>        <span class="macro">format!</span>(<span class="string">"{}.{symbol}"</span>, <span class="self">self</span>.namespace)
+<a href=#338 id=338 data-nosnippet>338</a>    }
+<a href=#339 id=339 data-nosnippet>339</a>
+<a href=#340 id=340 data-nosnippet>340</a>    <span class="doccomment">/// The name of a labelled blank node.
+<a href=#341 id=341 data-nosnippet>341</a>    </span><span class="attr">#[must_use]
+<a href=#342 id=342 data-nosnippet>342</a>    </span><span class="kw">pub fn </span>blank(<span class="kw-2">&amp;</span><span class="self">self</span>, label: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#343 id=343 data-nosnippet>343</a>        <span class="macro">format!</span>(<span class="string">"_.{}.b.{label}"</span>, <span class="self">self</span>.scope)
+<a href=#344 id=344 data-nosnippet>344</a>    }
+<a href=#345 id=345 data-nosnippet>345</a>
+<a href=#346 id=346 data-nosnippet>346</a>    <span class="doccomment">/// The name of the `n`-th unlabelled blank node.
+<a href=#347 id=347 data-nosnippet>347</a>    </span><span class="attr">#[must_use]
+<a href=#348 id=348 data-nosnippet>348</a>    </span><span class="kw">pub fn </span>fresh(<span class="kw-2">&amp;</span><span class="self">self</span>, n: usize) -&gt; String {
+<a href=#349 id=349 data-nosnippet>349</a>        <span class="macro">format!</span>(<span class="string">"_.{}.g.{n}"</span>, <span class="self">self</span>.scope)
+<a href=#350 id=350 data-nosnippet>350</a>    }
+<a href=#351 id=351 data-nosnippet>351</a>
+<a href=#352 id=352 data-nosnippet>352</a>    <span class="doccomment">/// The term of an IRI: its name ([`Self::iri`]), found once and shared.
+<a href=#353 id=353 data-nosnippet>353</a>    </span><span class="kw">pub fn </span>iri_term(<span class="kw-2">&amp;mut </span><span class="self">self</span>, iri: <span class="kw-2">&amp;</span>str) -&gt; Term {
+<a href=#354 id=354 data-nosnippet>354</a>        <span class="kw">if </span>!<span class="self">self</span>.terms.contains_key(iri) {
+<a href=#355 id=355 data-nosnippet>355</a>            <span class="kw">let </span>term = Term::name(<span class="self">self</span>.iri(iri));
+<a href=#356 id=356 data-nosnippet>356</a>            <span class="self">self</span>.terms.insert(iri.into(), term);
+<a href=#357 id=357 data-nosnippet>357</a>        }
+<a href=#358 id=358 data-nosnippet>358</a>        <span class="self">self</span>.terms[iri].clone()
+<a href=#359 id=359 data-nosnippet>359</a>    }
+<a href=#360 id=360 data-nosnippet>360</a>
+<a href=#361 id=361 data-nosnippet>361</a>    <span class="doccomment">/// The term of a node.
+<a href=#362 id=362 data-nosnippet>362</a>    </span><span class="kw">pub fn </span>term(<span class="kw-2">&amp;mut </span><span class="self">self</span>, node: <span class="kw-2">&amp;</span>Node) -&gt; Term {
+<a href=#363 id=363 data-nosnippet>363</a>        <span class="kw">match </span>node {
+<a href=#364 id=364 data-nosnippet>364</a>            Node::Iri(iri) =&gt; <span class="self">self</span>.iri_term(iri),
+<a href=#365 id=365 data-nosnippet>365</a>            Node::Blank(label) =&gt; Term::name(<span class="self">self</span>.blank(label)),
+<a href=#366 id=366 data-nosnippet>366</a>            Node::Fresh(n) =&gt; Term::name(<span class="self">self</span>.fresh(<span class="kw-2">*</span>n)),
+<a href=#367 id=367 data-nosnippet>367</a>            Node::Literal {
+<a href=#368 id=368 data-nosnippet>368</a>                lexical,
+<a href=#369 id=369 data-nosnippet>369</a>                datatype,
+<a href=#370 id=370 data-nosnippet>370</a>                language,
+<a href=#371 id=371 data-nosnippet>371</a>            } =&gt; {
+<a href=#372 id=372 data-nosnippet>372</a>                <span class="kw">let </span>kind = <span class="kw">match </span>(language, datatype.as_deref().unwrap_or(<span class="string">""</span>)) {
+<a href=#373 id=373 data-nosnippet>373</a>                    <span class="comment">// `@en` is no IRI and names itself.
+<a href=#374 id=374 data-nosnippet>374</a>                    </span>(<span class="prelude-val">Some</span>(tag), <span class="kw">_</span>) =&gt; <span class="self">self</span>.iri_term(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"@{}"</span>, tag.to_ascii_lowercase())),
+<a href=#375 id=375 data-nosnippet>375</a>                    (<span class="prelude-val">None</span>, <span class="string">""</span>) =&gt; <span class="self">self</span>.iri_term(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{XSD}string"</span>)),
+<a href=#376 id=376 data-nosnippet>376</a>                    (<span class="prelude-val">None</span>, iri) =&gt; <span class="self">self</span>.iri_term(iri),
+<a href=#377 id=377 data-nosnippet>377</a>                };
+<a href=#378 id=378 data-nosnippet>378</a>                Term::pair(kind, lexical_name(lexical))
+<a href=#379 id=379 data-nosnippet>379</a>            }
+<a href=#380 id=380 data-nosnippet>380</a>        }
+<a href=#381 id=381 data-nosnippet>381</a>    }
+<a href=#382 id=382 data-nosnippet>382</a>}
+<a href=#383 id=383 data-nosnippet>383</a>
+<a href=#384 id=384 data-nosnippet>384</a><span class="doccomment">/// Call `each` with the names in `term` that stand for an IRI or a blank
+<a href=#385 id=385 data-nosnippet>385</a>/// node. The lexical form of a literal, the second member of the pair
+<a href=#386 id=386 data-nosnippet>386</a>/// [`Namer::term`] writes, is a name too, but of no resource.
+<a href=#387 id=387 data-nosnippet>387</a></span><span class="kw">fn </span>iris_of(term: <span class="kw-2">&amp;</span>Term, each: <span class="kw-2">&amp;mut </span><span class="kw">impl </span>FnMut(<span class="kw-2">&amp;</span>str)) {
+<a href=#388 id=388 data-nosnippet>388</a>    <span class="kw">match </span>term {
+<a href=#389 id=389 data-nosnippet>389</a>        Term::Name(name) =&gt; each(name),
+<a href=#390 id=390 data-nosnippet>390</a>        Term::Pair(kind, value) =&gt; {
+<a href=#391 id=391 data-nosnippet>391</a>            iris_of(kind, each);
+<a href=#392 id=392 data-nosnippet>392</a>            <span class="kw">if </span>!<span class="macro">matches!</span>((<span class="kw-2">&amp;**</span>kind, <span class="kw-2">&amp;**</span>value), (Term::Name(<span class="kw">_</span>), Term::Name(<span class="kw">_</span>))) {
+<a href=#393 id=393 data-nosnippet>393</a>                iris_of(value, each);
+<a href=#394 id=394 data-nosnippet>394</a>            }
+<a href=#395 id=395 data-nosnippet>395</a>        }
+<a href=#396 id=396 data-nosnippet>396</a>        Term::Link(duplet) =&gt; {
+<a href=#397 id=397 data-nosnippet>397</a>            <span class="kw">for </span>term <span class="kw">in </span>[<span class="kw-2">&amp;</span>duplet.id, <span class="kw-2">&amp;</span>duplet.source, <span class="kw-2">&amp;</span>duplet.target] {
+<a href=#398 id=398 data-nosnippet>398</a>                iris_of(term, each);
+<a href=#399 id=399 data-nosnippet>399</a>            }
+<a href=#400 id=400 data-nosnippet>400</a>        }
+<a href=#401 id=401 data-nosnippet>401</a>    }
+<a href=#402 id=402 data-nosnippet>402</a>}
+<a href=#403 id=403 data-nosnippet>403</a>
+<a href=#404 id=404 data-nosnippet>404</a><span class="doccomment">/// Where importers put what they read.
+<a href=#405 id=405 data-nosnippet>405</a></span><span class="attr">#[derive(Debug)]
+<a href=#406 id=406 data-nosnippet>406</a></span><span class="kw">pub struct </span>Sink {
+<a href=#407 id=407 data-nosnippet>407</a>    <span class="doccomment">/// The namer of this import.
+<a href=#408 id=408 data-nosnippet>408</a>    </span><span class="kw">pub </span>namer: Namer,
+<a href=#409 id=409 data-nosnippet>409</a>    context: Arc&lt;str&gt;,
+<a href=#410 id=410 data-nosnippet>410</a>    <span class="doccomment">/// One shared text for every context.
+<a href=#411 id=411 data-nosnippet>411</a>    </span>contexts: HashMap&lt;String, Arc&lt;str&gt;&gt;,
+<a href=#412 id=412 data-nosnippet>412</a>    links: Vec&lt;(Arc&lt;str&gt;, Duplet)&gt;,
+<a href=#413 id=413 data-nosnippet>413</a>    <span class="doccomment">/// Where a link stands in `links`, by the hash of its context and
+<a href=#414 id=414 data-nosnippet>414</a>    /// duplet: a link is kept once, and so is its text.
+<a href=#415 id=415 data-nosnippet>415</a>    </span>seen: HashMap&lt;u64, usize&gt;,
+<a href=#416 id=416 data-nosnippet>416</a>    <span class="doccomment">/// The links whose hash an earlier, different link has too.
+<a href=#417 id=417 data-nosnippet>417</a>    </span>clashes: Vec&lt;usize&gt;,
+<a href=#418 id=418 data-nosnippet>418</a>    hasher: RandomState,
+<a href=#419 id=419 data-nosnippet>419</a>    statements: usize,
+<a href=#420 id=420 data-nosnippet>420</a>    fresh: usize,
+<a href=#421 id=421 data-nosnippet>421</a>    notes: Vec&lt;String&gt;,
+<a href=#422 id=422 data-nosnippet>422</a>    counted: BTreeMap&lt;String, usize&gt;,
+<a href=#423 id=423 data-nosnippet>423</a>    <span class="doccomment">/// The foundation a link written whole is read with.
+<a href=#424 id=424 data-nosnippet>424</a>    </span>foundation: Arc&lt;Foundation&gt;,
+<a href=#425 id=425 data-nosnippet>425</a>}
+<a href=#426 id=426 data-nosnippet>426</a>
+<a href=#427 id=427 data-nosnippet>427</a><span class="kw">impl </span>Sink {
+<a href=#428 id=428 data-nosnippet>428</a>    <span class="doccomment">/// An empty sink for an import with these options.
+<a href=#429 id=429 data-nosnippet>429</a>    </span><span class="attr">#[must_use]
+<a href=#430 id=430 data-nosnippet>430</a>    </span><span class="kw">pub fn </span>new(options: <span class="kw-2">&amp;</span>Options) -&gt; <span class="self">Self </span>{
+<a href=#431 id=431 data-nosnippet>431</a>        <span class="self">Self</span>::with(Namer::new(options), options)
+<a href=#432 id=432 data-nosnippet>432</a>    }
+<a href=#433 id=433 data-nosnippet>433</a>
+<a href=#434 id=434 data-nosnippet>434</a>    <span class="doccomment">/// An empty sink whose names are decided by `namer`.
+<a href=#435 id=435 data-nosnippet>435</a>    </span><span class="attr">#[must_use]
+<a href=#436 id=436 data-nosnippet>436</a>    </span><span class="kw">pub fn </span>with(namer: Namer, options: <span class="kw-2">&amp;</span>Options) -&gt; <span class="self">Self </span>{
+<a href=#437 id=437 data-nosnippet>437</a>        <span class="self">Self </span>{
+<a href=#438 id=438 data-nosnippet>438</a>            namer,
+<a href=#439 id=439 data-nosnippet>439</a>            context: Arc::from(options.context.as_str()),
+<a href=#440 id=440 data-nosnippet>440</a>            contexts: HashMap::new(),
+<a href=#441 id=441 data-nosnippet>441</a>            links: Vec::new(),
+<a href=#442 id=442 data-nosnippet>442</a>            seen: HashMap::new(),
+<a href=#443 id=443 data-nosnippet>443</a>            clashes: Vec::new(),
+<a href=#444 id=444 data-nosnippet>444</a>            hasher: RandomState::new(),
+<a href=#445 id=445 data-nosnippet>445</a>            statements: <span class="number">0</span>,
+<a href=#446 id=446 data-nosnippet>446</a>            fresh: <span class="number">0</span>,
+<a href=#447 id=447 data-nosnippet>447</a>            notes: Vec::new(),
+<a href=#448 id=448 data-nosnippet>448</a>            counted: BTreeMap::new(),
+<a href=#449 id=449 data-nosnippet>449</a>            foundation: options.foundation.clone().unwrap_or_else(Foundation::core),
+<a href=#450 id=450 data-nosnippet>450</a>        }
+<a href=#451 id=451 data-nosnippet>451</a>    }
+<a href=#452 id=452 data-nosnippet>452</a>
+<a href=#453 id=453 data-nosnippet>453</a>    <span class="doccomment">/// A blank node nobody else has.
+<a href=#454 id=454 data-nosnippet>454</a>    </span><span class="kw">pub const fn </span>fresh(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; Node {
+<a href=#455 id=455 data-nosnippet>455</a>        <span class="self">self</span>.fresh += <span class="number">1</span>;
+<a href=#456 id=456 data-nosnippet>456</a>        Node::Fresh(<span class="self">self</span>.fresh)
+<a href=#457 id=457 data-nosnippet>457</a>    }
+<a href=#458 id=458 data-nosnippet>458</a>
+<a href=#459 id=459 data-nosnippet>459</a>    <span class="doccomment">/// Write one link into the import's own context.
+<a href=#460 id=460 data-nosnippet>460</a>    </span><span class="kw">pub fn </span>link(<span class="kw-2">&amp;mut </span><span class="self">self</span>, duplet: Duplet) {
+<a href=#461 id=461 data-nosnippet>461</a>        <span class="self">self</span>.statements += <span class="number">1</span>;
+<a href=#462 id=462 data-nosnippet>462</a>        <span class="self">self</span>.keep(Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.context), duplet);
+<a href=#463 id=463 data-nosnippet>463</a>    }
+<a href=#464 id=464 data-nosnippet>464</a>
+<a href=#465 id=465 data-nosnippet>465</a>    <span class="doccomment">/// Keep a link, in the form a network holds it, unless `context`
+<a href=#466 id=466 data-nosnippet>466</a>    /// already has it.
+<a href=#467 id=467 data-nosnippet>467</a>    </span><span class="kw">fn </span>keep(<span class="kw-2">&amp;mut </span><span class="self">self</span>, context: Arc&lt;str&gt;, duplet: Duplet) {
+<a href=#468 id=468 data-nosnippet>468</a>        <span class="kw">let </span>duplet = duplet.normalized();
+<a href=#469 id=469 data-nosnippet>469</a>        <span class="kw">let </span>hash = <span class="self">self</span>.hasher.hash_one((<span class="kw-2">&amp;*</span>context, <span class="kw-2">&amp;</span>duplet));
+<a href=#470 id=470 data-nosnippet>470</a>        <span class="kw">let </span>links = <span class="kw-2">&amp;</span><span class="self">self</span>.links;
+<a href=#471 id=471 data-nosnippet>471</a>        <span class="kw">let </span>same = |at: usize| <span class="kw-2">*</span>links[at].<span class="number">0 </span>== <span class="kw-2">*</span>context &amp;&amp; links[at].<span class="number">1 </span>== duplet;
+<a href=#472 id=472 data-nosnippet>472</a>        <span class="kw">match </span><span class="self">self</span>.seen.entry(hash) {
+<a href=#473 id=473 data-nosnippet>473</a>            Entry::Occupied(first) =&gt; {
+<a href=#474 id=474 data-nosnippet>474</a>                <span class="kw">if </span>same(<span class="kw-2">*</span>first.get()) || <span class="self">self</span>.clashes.iter().any(|<span class="kw-2">&amp;</span>at| same(at)) {
+<a href=#475 id=475 data-nosnippet>475</a>                    <span class="kw">return</span>;
+<a href=#476 id=476 data-nosnippet>476</a>                }
+<a href=#477 id=477 data-nosnippet>477</a>                <span class="self">self</span>.clashes.push(links.len());
+<a href=#478 id=478 data-nosnippet>478</a>            }
+<a href=#479 id=479 data-nosnippet>479</a>            Entry::Vacant(free) =&gt; {
+<a href=#480 id=480 data-nosnippet>480</a>                free.insert(links.len());
+<a href=#481 id=481 data-nosnippet>481</a>            }
+<a href=#482 id=482 data-nosnippet>482</a>        }
+<a href=#483 id=483 data-nosnippet>483</a>        <span class="self">self</span>.links.push((context, duplet));
+<a href=#484 id=484 data-nosnippet>484</a>    }
+<a href=#485 id=485 data-nosnippet>485</a>
+<a href=#486 id=486 data-nosnippet>486</a>    <span class="doccomment">/// Write a link that is not a statement of the document: something the
+<a href=#487 id=487 data-nosnippet>487</a>    /// importer adds about what it read (a rule read from an implication).
+<a href=#488 id=488 data-nosnippet>488</a>    </span><span class="kw">pub fn </span>extra(<span class="kw-2">&amp;mut </span><span class="self">self</span>, duplet: Duplet) {
+<a href=#489 id=489 data-nosnippet>489</a>        <span class="self">self</span>.keep(Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.context), duplet);
+<a href=#490 id=490 data-nosnippet>490</a>    }
+<a href=#491 id=491 data-nosnippet>491</a>
+<a href=#492 id=492 data-nosnippet>492</a>    <span class="doccomment">/// Write the triple `subject predicate object`, in the named graph
+<a href=#493 id=493 data-nosnippet>493</a>    /// `graph` when there is one. The subject of a triple is an IRI or a
+<a href=#494 id=494 data-nosnippet>494</a>    /// blank node; anything else is reported by the caller.
+<a href=#495 id=495 data-nosnippet>495</a>    ///
+<a href=#496 id=496 data-nosnippet>496</a>    /// A triple *describes* its subject: it is the anonymous link from the
+<a href=#497 id=497 data-nosnippet>497</a>    /// subject to the pair of predicate and object, `(s (p o))`. It is not
+<a href=#498 id=498 data-nosnippet>498</a>    /// a definition of the subject: a document may state any number of
+<a href=#499 id=499 data-nosnippet>499</a>    /// triples about one resource, and the resource exists without each.
+<a href=#500 id=500 data-nosnippet>500</a>    ///
+<a href=#501 id=501 data-nosnippet>501</a>    /// The triple `&lt;...lino#links&gt; &lt;...lino#link&gt; "x: a b"` an export writes
+<a href=#502 id=502 data-nosnippet>502</a>    /// for a link that is no triple ([`super::export::LINK`]) is that link,
+<a href=#503 id=503 data-nosnippet>503</a>    /// read as Links Notation with the import's foundation.
+<a href=#504 id=504 data-nosnippet>504</a>    </span><span class="kw">pub fn </span>triple(<span class="kw-2">&amp;mut </span><span class="self">self</span>, subject: <span class="kw-2">&amp;</span>Node, predicate: <span class="kw-2">&amp;</span>str, object: <span class="kw-2">&amp;</span>Node, graph: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Node&gt;) {
+<a href=#505 id=505 data-nosnippet>505</a>        <span class="kw">if </span>predicate == <span class="kw">super</span>::export::LINK {
+<a href=#506 id=506 data-nosnippet>506</a>            <span class="kw">if let </span>Node::Literal {
+<a href=#507 id=507 data-nosnippet>507</a>                lexical,
+<a href=#508 id=508 data-nosnippet>508</a>                datatype,
+<a href=#509 id=509 data-nosnippet>509</a>                language: <span class="prelude-val">None</span>,
+<a href=#510 id=510 data-nosnippet>510</a>            } = object
+<a href=#511 id=511 data-nosnippet>511</a>            {
+<a href=#512 id=512 data-nosnippet>512</a>                <span class="kw">if </span>datatype
+<a href=#513 id=513 data-nosnippet>513</a>                    .as_deref()
+<a href=#514 id=514 data-nosnippet>514</a>                    .is_none_or(|d| d.strip_prefix(XSD) == <span class="prelude-val">Some</span>(<span class="string">"string"</span>))
+<a href=#515 id=515 data-nosnippet>515</a>                {
+<a href=#516 id=516 data-nosnippet>516</a>                    <span class="self">self</span>.whole(lexical, graph);
+<a href=#517 id=517 data-nosnippet>517</a>                    <span class="kw">return</span>;
+<a href=#518 id=518 data-nosnippet>518</a>                }
+<a href=#519 id=519 data-nosnippet>519</a>            }
+<a href=#520 id=520 data-nosnippet>520</a>        }
+<a href=#521 id=521 data-nosnippet>521</a>        <span class="kw">let </span>duplet = Term::pair(
+<a href=#522 id=522 data-nosnippet>522</a>            <span class="self">self</span>.namer.term(subject),
+<a href=#523 id=523 data-nosnippet>523</a>            Term::pair(<span class="self">self</span>.namer.iri_term(predicate), <span class="self">self</span>.namer.term(object)),
+<a href=#524 id=524 data-nosnippet>524</a>        )
+<a href=#525 id=525 data-nosnippet>525</a>        .to_duplet();
+<a href=#526 id=526 data-nosnippet>526</a>        <span class="kw">let </span>context = <span class="self">self</span>.context_of(graph);
+<a href=#527 id=527 data-nosnippet>527</a>        <span class="self">self</span>.statements += <span class="number">1</span>;
+<a href=#528 id=528 data-nosnippet>528</a>        <span class="self">self</span>.keep(context, duplet);
+<a href=#529 id=529 data-nosnippet>529</a>    }
+<a href=#530 id=530 data-nosnippet>530</a>
+<a href=#531 id=531 data-nosnippet>531</a>    <span class="doccomment">/// A link written whole as Links Notation.
+<a href=#532 id=532 data-nosnippet>532</a>    </span><span class="kw">fn </span>whole(<span class="kw-2">&amp;mut </span><span class="self">self</span>, text: <span class="kw-2">&amp;</span>str, graph: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Node&gt;) {
+<a href=#533 id=533 data-nosnippet>533</a>        <span class="kw">match </span>parse_duplet_in(text, <span class="kw-2">&amp;</span><span class="self">self</span>.foundation) {
+<a href=#534 id=534 data-nosnippet>534</a>            <span class="prelude-val">Ok</span>(duplet) =&gt; {
+<a href=#535 id=535 data-nosnippet>535</a>                <span class="kw">let </span>context = <span class="self">self</span>.context_of(graph);
+<a href=#536 id=536 data-nosnippet>536</a>                <span class="self">self</span>.statements += <span class="number">1</span>;
+<a href=#537 id=537 data-nosnippet>537</a>                <span class="self">self</span>.keep(context, duplet);
+<a href=#538 id=538 data-nosnippet>538</a>            }
+<a href=#539 id=539 data-nosnippet>539</a>            <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; <span class="self">self</span>.count(<span class="string">"links written whole that are not one link"</span>),
+<a href=#540 id=540 data-nosnippet>540</a>        }
+<a href=#541 id=541 data-nosnippet>541</a>    }
+<a href=#542 id=542 data-nosnippet>542</a>
+<a href=#543 id=543 data-nosnippet>543</a>    <span class="doccomment">/// The context of a named graph, the import's own without one.
+<a href=#544 id=544 data-nosnippet>544</a>    </span><span class="kw">fn </span>context_of(<span class="kw-2">&amp;mut </span><span class="self">self</span>, graph: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Node&gt;) -&gt; Arc&lt;str&gt; {
+<a href=#545 id=545 data-nosnippet>545</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(node) = graph <span class="kw">else </span>{
+<a href=#546 id=546 data-nosnippet>546</a>            <span class="kw">return </span>Arc::clone(<span class="kw-2">&amp;</span><span class="self">self</span>.context);
+<a href=#547 id=547 data-nosnippet>547</a>        };
+<a href=#548 id=548 data-nosnippet>548</a>        <span class="comment">// A context is a name, not notation: it is not quoted.
+<a href=#549 id=549 data-nosnippet>549</a>        </span><span class="kw">let </span>term = <span class="self">self</span>.namer.term(node);
+<a href=#550 id=550 data-nosnippet>550</a>        <span class="kw">let </span>context = term
+<a href=#551 id=551 data-nosnippet>551</a>            .as_name()
+<a href=#552 id=552 data-nosnippet>552</a>            .map_or_else(|| term.to_string(), str::to_owned);
+<a href=#553 id=553 data-nosnippet>553</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(known) = <span class="self">self</span>.contexts.get(<span class="kw-2">&amp;</span>context) {
+<a href=#554 id=554 data-nosnippet>554</a>            Arc::clone(known)
+<a href=#555 id=555 data-nosnippet>555</a>        } <span class="kw">else </span>{
+<a href=#556 id=556 data-nosnippet>556</a>            <span class="kw">let </span>shared: Arc&lt;str&gt; = Arc::from(context.as_str());
+<a href=#557 id=557 data-nosnippet>557</a>            <span class="self">self</span>.contexts.insert(context, Arc::clone(<span class="kw-2">&amp;</span>shared));
+<a href=#558 id=558 data-nosnippet>558</a>            shared
+<a href=#559 id=559 data-nosnippet>559</a>        }
+<a href=#560 id=560 data-nosnippet>560</a>    }
+<a href=#561 id=561 data-nosnippet>561</a>
+<a href=#562 id=562 data-nosnippet>562</a>    <span class="doccomment">/// Say once what was left out.
+<a href=#563 id=563 data-nosnippet>563</a>    </span><span class="kw">pub fn </span>note(<span class="kw-2">&amp;mut </span><span class="self">self</span>, note: <span class="kw">impl </span>Into&lt;String&gt;) {
+<a href=#564 id=564 data-nosnippet>564</a>        <span class="kw">let </span>note = note.into();
+<a href=#565 id=565 data-nosnippet>565</a>        <span class="kw">if </span>!<span class="self">self</span>.notes.contains(<span class="kw-2">&amp;</span>note) {
+<a href=#566 id=566 data-nosnippet>566</a>            <span class="self">self</span>.notes.push(note);
+<a href=#567 id=567 data-nosnippet>567</a>        }
+<a href=#568 id=568 data-nosnippet>568</a>    }
+<a href=#569 id=569 data-nosnippet>569</a>
+<a href=#570 id=570 data-nosnippet>570</a>    <span class="doccomment">/// Count something that was left out; reported as one note with the
+<a href=#571 id=571 data-nosnippet>571</a>    /// total when the import is finished.
+<a href=#572 id=572 data-nosnippet>572</a>    </span><span class="kw">pub fn </span>count(<span class="kw-2">&amp;mut </span><span class="self">self</span>, what: <span class="kw-2">&amp;</span>str) {
+<a href=#573 id=573 data-nosnippet>573</a>        <span class="kw-2">*</span><span class="self">self</span>.counted.entry(what.to_owned()).or_insert(<span class="number">0</span>) += <span class="number">1</span>;
+<a href=#574 id=574 data-nosnippet>574</a>    }
+<a href=#575 id=575 data-nosnippet>575</a>
+<a href=#576 id=576 data-nosnippet>576</a>    <span class="doccomment">/// Close the import: the links, then one `prefix: namespace IRI` link
+<a href=#577 id=577 data-nosnippet>577</a>    /// for every prefix that was used.
+<a href=#578 id=578 data-nosnippet>578</a>    </span><span class="attr">#[must_use]
+<a href=#579 id=579 data-nosnippet>579</a>    </span><span class="kw">pub fn </span>finish(<span class="kw-2">mut </span><span class="self">self</span>) -&gt; Imported {
+<a href=#580 id=580 data-nosnippet>580</a>        <span class="kw">let </span>prefixes = std::mem::take(<span class="kw-2">&amp;mut </span><span class="self">self</span>.namer.used);
+<a href=#581 id=581 data-nosnippet>581</a>        <span class="kw">let </span>declared = <span class="self">self</span>.namer.declared(<span class="kw-2">&amp;</span><span class="self">self</span>.links);
+<a href=#582 id=582 data-nosnippet>582</a>        <span class="kw">for </span>(label, namespace) <span class="kw">in </span><span class="kw-2">&amp;</span>prefixes {
+<a href=#583 id=583 data-nosnippet>583</a>            <span class="kw">let </span>duplet = Duplet::new(
+<a href=#584 id=584 data-nosnippet>584</a>                Term::name(label.clone()),
+<a href=#585 id=585 data-nosnippet>585</a>                Term::name(<span class="string">"namespace"</span>),
+<a href=#586 id=586 data-nosnippet>586</a>                Term::name(namespace.clone()),
+<a href=#587 id=587 data-nosnippet>587</a>            );
+<a href=#588 id=588 data-nosnippet>588</a>            <span class="self">self</span>.extra(duplet);
+<a href=#589 id=589 data-nosnippet>589</a>        }
+<a href=#590 id=590 data-nosnippet>590</a>        <span class="kw">for </span>(what, n) <span class="kw">in </span><span class="kw-2">&amp;</span><span class="self">self</span>.counted {
+<a href=#591 id=591 data-nosnippet>591</a>            <span class="self">self</span>.notes.push(<span class="macro">format!</span>(<span class="string">"{what}: {n}"</span>));
+<a href=#592 id=592 data-nosnippet>592</a>        }
+<a href=#593 id=593 data-nosnippet>593</a>        Imported {
+<a href=#594 id=594 data-nosnippet>594</a>            links: <span class="self">self</span>.links,
+<a href=#595 id=595 data-nosnippet>595</a>            statements: <span class="self">self</span>.statements,
+<a href=#596 id=596 data-nosnippet>596</a>            prefixes,
+<a href=#597 id=597 data-nosnippet>597</a>            declared,
+<a href=#598 id=598 data-nosnippet>598</a>            notes: <span class="self">self</span>.notes,
+<a href=#599 id=599 data-nosnippet>599</a>        }
+<a href=#600 id=600 data-nosnippet>600</a>    }
+<a href=#601 id=601 data-nosnippet>601</a>}
+<a href=#602 id=602 data-nosnippet>602</a>
+<a href=#603 id=603 data-nosnippet>603</a><span class="doccomment">/// True when `iri` starts with a scheme (`http:`, `urn:`, ...).
+<a href=#604 id=604 data-nosnippet>604</a></span><span class="attr">#[must_use]
+<a href=#605 id=605 data-nosnippet>605</a></span><span class="kw">pub fn </span>is_absolute(iri: <span class="kw-2">&amp;</span>str) -&gt; bool {
+<a href=#606 id=606 data-nosnippet>606</a>    <span class="kw">let </span><span class="prelude-val">Some</span>((scheme, <span class="kw">_</span>)) = iri.split_once(<span class="string">':'</span>) <span class="kw">else </span>{
+<a href=#607 id=607 data-nosnippet>607</a>        <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#608 id=608 data-nosnippet>608</a>    };
+<a href=#609 id=609 data-nosnippet>609</a>    <span class="kw">let </span><span class="kw-2">mut </span>chars = scheme.chars();
+<a href=#610 id=610 data-nosnippet>610</a>    chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+<a href=#611 id=611 data-nosnippet>611</a>        &amp;&amp; chars.all(|c| c.is_ascii_alphanumeric() || <span class="macro">matches!</span>(c, <span class="string">'+' </span>| <span class="string">'-' </span>| <span class="string">'.'</span>))
+<a href=#612 id=612 data-nosnippet>612</a>}
+<a href=#613 id=613 data-nosnippet>613</a>
+<a href=#614 id=614 data-nosnippet>614</a><span class="doccomment">/// Remove `.` and `..` segments from a path (RFC 3986, 5.2.4).
+<a href=#615 id=615 data-nosnippet>615</a></span><span class="kw">fn </span>remove_dot_segments(path: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#616 id=616 data-nosnippet>616</a>    <span class="kw">let </span><span class="kw-2">mut </span>out: Vec&lt;<span class="kw-2">&amp;</span>str&gt; = Vec::new();
+<a href=#617 id=617 data-nosnippet>617</a>    <span class="kw">let </span>segments: Vec&lt;<span class="kw-2">&amp;</span>str&gt; = path.split(<span class="string">'/'</span>).collect();
+<a href=#618 id=618 data-nosnippet>618</a>    <span class="kw">let </span>last = segments.len() - <span class="number">1</span>;
+<a href=#619 id=619 data-nosnippet>619</a>    <span class="kw">for </span>(i, segment) <span class="kw">in </span>segments.iter().enumerate() {
+<a href=#620 id=620 data-nosnippet>620</a>        <span class="kw">match </span><span class="kw-2">*</span>segment {
+<a href=#621 id=621 data-nosnippet>621</a>            <span class="string">"." </span>=&gt; {
+<a href=#622 id=622 data-nosnippet>622</a>                <span class="kw">if </span>i == last {
+<a href=#623 id=623 data-nosnippet>623</a>                    out.push(<span class="string">""</span>);
+<a href=#624 id=624 data-nosnippet>624</a>                }
+<a href=#625 id=625 data-nosnippet>625</a>            }
+<a href=#626 id=626 data-nosnippet>626</a>            <span class="string">".." </span>=&gt; {
+<a href=#627 id=627 data-nosnippet>627</a>                <span class="kw">if </span>out.len() &gt; <span class="number">1 </span>{
+<a href=#628 id=628 data-nosnippet>628</a>                    out.pop();
+<a href=#629 id=629 data-nosnippet>629</a>                }
+<a href=#630 id=630 data-nosnippet>630</a>                <span class="kw">if </span>i == last {
+<a href=#631 id=631 data-nosnippet>631</a>                    out.push(<span class="string">""</span>);
+<a href=#632 id=632 data-nosnippet>632</a>                }
+<a href=#633 id=633 data-nosnippet>633</a>            }
+<a href=#634 id=634 data-nosnippet>634</a>            other =&gt; out.push(other),
+<a href=#635 id=635 data-nosnippet>635</a>        }
+<a href=#636 id=636 data-nosnippet>636</a>    }
+<a href=#637 id=637 data-nosnippet>637</a>    out.join(<span class="string">"/"</span>)
+<a href=#638 id=638 data-nosnippet>638</a>}
+<a href=#639 id=639 data-nosnippet>639</a>
+<a href=#640 id=640 data-nosnippet>640</a><span class="doccomment">/// Resolve `reference` against `base` (RFC 3986, 5.2). Without a base, or
+<a href=#641 id=641 data-nosnippet>641</a>/// when the reference is already absolute, the reference is returned as it
+<a href=#642 id=642 data-nosnippet>642</a>/// is written.
+<a href=#643 id=643 data-nosnippet>643</a></span><span class="attr">#[must_use]
+<a href=#644 id=644 data-nosnippet>644</a></span><span class="kw">pub fn </span>resolve(base: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;, reference: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#645 id=645 data-nosnippet>645</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(base) = base <span class="kw">else </span>{
+<a href=#646 id=646 data-nosnippet>646</a>        <span class="kw">return </span>reference.to_owned();
+<a href=#647 id=647 data-nosnippet>647</a>    };
+<a href=#648 id=648 data-nosnippet>648</a>    <span class="kw">if </span>is_absolute(reference) {
+<a href=#649 id=649 data-nosnippet>649</a>        <span class="kw">return </span>reference.to_owned();
+<a href=#650 id=650 data-nosnippet>650</a>    }
+<a href=#651 id=651 data-nosnippet>651</a>    <span class="kw">let </span>(base_no_fragment, <span class="kw">_</span>) = base.split_once(<span class="string">'#'</span>).unwrap_or((base, <span class="string">""</span>));
+<a href=#652 id=652 data-nosnippet>652</a>    <span class="kw">if </span>reference.is_empty() {
+<a href=#653 id=653 data-nosnippet>653</a>        <span class="kw">return </span>base_no_fragment.to_owned();
+<a href=#654 id=654 data-nosnippet>654</a>    }
+<a href=#655 id=655 data-nosnippet>655</a>    <span class="kw">if </span>reference.starts_with(<span class="string">'#'</span>) {
+<a href=#656 id=656 data-nosnippet>656</a>        <span class="kw">return </span><span class="macro">format!</span>(<span class="string">"{base_no_fragment}{reference}"</span>);
+<a href=#657 id=657 data-nosnippet>657</a>    }
+<a href=#658 id=658 data-nosnippet>658</a>    <span class="kw">let </span>(base_no_query, <span class="kw">_</span>) = base_no_fragment
+<a href=#659 id=659 data-nosnippet>659</a>        .split_once(<span class="string">'?'</span>)
+<a href=#660 id=660 data-nosnippet>660</a>        .unwrap_or((base_no_fragment, <span class="string">""</span>));
+<a href=#661 id=661 data-nosnippet>661</a>    <span class="kw">if </span>reference.starts_with(<span class="string">'?'</span>) {
+<a href=#662 id=662 data-nosnippet>662</a>        <span class="kw">return </span><span class="macro">format!</span>(<span class="string">"{base_no_query}{reference}"</span>);
+<a href=#663 id=663 data-nosnippet>663</a>    }
+<a href=#664 id=664 data-nosnippet>664</a>    <span class="kw">let </span><span class="prelude-val">Some</span>((scheme, rest)) = base_no_query.split_once(<span class="string">':'</span>) <span class="kw">else </span>{
+<a href=#665 id=665 data-nosnippet>665</a>        <span class="kw">return </span>reference.to_owned();
+<a href=#666 id=666 data-nosnippet>666</a>    };
+<a href=#667 id=667 data-nosnippet>667</a>    <span class="kw">if </span>reference.starts_with(<span class="string">"//"</span>) {
+<a href=#668 id=668 data-nosnippet>668</a>        <span class="kw">return </span><span class="macro">format!</span>(<span class="string">"{scheme}:{reference}"</span>);
+<a href=#669 id=669 data-nosnippet>669</a>    }
+<a href=#670 id=670 data-nosnippet>670</a>    <span class="kw">let </span>(authority, path) = rest.strip_prefix(<span class="string">"//"</span>).map_or((<span class="string">""</span>, rest), |after| {
+<a href=#671 id=671 data-nosnippet>671</a>        <span class="kw">let </span>end = after.find(<span class="string">'/'</span>).unwrap_or(after.len());
+<a href=#672 id=672 data-nosnippet>672</a>        (<span class="kw-2">&amp;</span>rest[..end + <span class="number">2</span>], <span class="kw-2">&amp;</span>after[end..])
+<a href=#673 id=673 data-nosnippet>673</a>    });
+<a href=#674 id=674 data-nosnippet>674</a>    <span class="kw">let </span>(reference_path, suffix) = reference
+<a href=#675 id=675 data-nosnippet>675</a>        .find([<span class="string">'?'</span>, <span class="string">'#'</span>])
+<a href=#676 id=676 data-nosnippet>676</a>        .map_or((reference, <span class="string">""</span>), |at| reference.split_at(at));
+<a href=#677 id=677 data-nosnippet>677</a>    <span class="kw">let </span>merged = <span class="kw">if </span>reference_path.starts_with(<span class="string">'/'</span>) {
+<a href=#678 id=678 data-nosnippet>678</a>        reference_path.to_owned()
+<a href=#679 id=679 data-nosnippet>679</a>    } <span class="kw">else </span>{
+<a href=#680 id=680 data-nosnippet>680</a>        <span class="kw">let </span>directory = path.rfind(<span class="string">'/'</span>).map_or(<span class="string">"/"</span>, |at| <span class="kw-2">&amp;</span>path[..=at]);
+<a href=#681 id=681 data-nosnippet>681</a>        <span class="macro">format!</span>(<span class="string">"{directory}{reference_path}"</span>)
+<a href=#682 id=682 data-nosnippet>682</a>    };
+<a href=#683 id=683 data-nosnippet>683</a>    <span class="macro">format!</span>(
+<a href=#684 id=684 data-nosnippet>684</a>        <span class="string">"{scheme}:{authority}{}{suffix}"</span>,
+<a href=#685 id=685 data-nosnippet>685</a>        remove_dot_segments(<span class="kw-2">&amp;</span>merged)
+<a href=#686 id=686 data-nosnippet>686</a>    )
+<a href=#687 id=687 data-nosnippet>687</a>}
+<a href=#688 id=688 data-nosnippet>688</a>
+<a href=#689 id=689 data-nosnippet>689</a><span class="attr">#[cfg(test)]
+<a href=#690 id=690 data-nosnippet>690</a></span><span class="kw">mod </span>tests {
+<a href=#691 id=691 data-nosnippet>691</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#692 id=692 data-nosnippet>692</a>
+<a href=#693 id=693 data-nosnippet>693</a>    <span class="kw">fn </span>namer() -&gt; Namer {
+<a href=#694 id=694 data-nosnippet>694</a>        Namer::new(<span class="kw-2">&amp;</span>Options::named(<span class="string">"doc"</span>))
+<a href=#695 id=695 data-nosnippet>695</a>    }
+<a href=#696 id=696 data-nosnippet>696</a>
+<a href=#697 id=697 data-nosnippet>697</a>    <span class="attr">#[test]
+<a href=#698 id=698 data-nosnippet>698</a>    </span><span class="kw">fn </span>well_known_namespaces_have_one_prefix() {
+<a href=#699 id=699 data-nosnippet>699</a>        <span class="kw">let </span><span class="kw-2">mut </span>n = namer();
+<a href=#700 id=700 data-nosnippet>700</a>        <span class="macro">assert_eq!</span>(
+<a href=#701 id=701 data-nosnippet>701</a>            n.iri(<span class="string">"http://www.w3.org/2000/01/rdf-schema#Class"</span>),
+<a href=#702 id=702 data-nosnippet>702</a>            <span class="string">"rdfs.Class"
+<a href=#703 id=703 data-nosnippet>703</a>        </span>);
+<a href=#704 id=704 data-nosnippet>704</a>        <span class="macro">assert_eq!</span>(n.iri(<span class="string">"http://schema.org/Person"</span>), <span class="string">"schema.Person"</span>);
+<a href=#705 id=705 data-nosnippet>705</a>        <span class="macro">assert_eq!</span>(n.iri(<span class="string">"https://schema.org/Person"</span>), <span class="string">"schema.Person"</span>);
+<a href=#706 id=706 data-nosnippet>706</a>        <span class="macro">assert_eq!</span>(n.iri(<span class="string">"http://www.wikidata.org/prop/direct/P31"</span>), <span class="string">"wdt.P31"</span>);
+<a href=#707 id=707 data-nosnippet>707</a>        <span class="macro">assert_eq!</span>(n.iri(<span class="string">"http://www.wikidata.org/prop/P31"</span>), <span class="string">"wdp.P31"</span>);
+<a href=#708 id=708 data-nosnippet>708</a>        <span class="macro">assert_eq!</span>(n.iri(<span class="string">"http://www.wikidata.org/entity/Q5"</span>), <span class="string">"wd.Q5"</span>);
+<a href=#709 id=709 data-nosnippet>709</a>        <span class="comment">// The namespace itself has no local part and keeps its IRI.
+<a href=#710 id=710 data-nosnippet>710</a>        </span><span class="macro">assert_eq!</span>(
+<a href=#711 id=711 data-nosnippet>711</a>            n.iri(<span class="string">"http://www.w3.org/2002/07/owl#"</span>),
+<a href=#712 id=712 data-nosnippet>712</a>            <span class="string">"http://www.w3.org/2002/07/owl#"
+<a href=#713 id=713 data-nosnippet>713</a>        </span>);
+<a href=#714 id=714 data-nosnippet>714</a>        <span class="macro">assert_eq!</span>(n.iri(<span class="string">"http://example.org/x"</span>), <span class="string">"http://example.org/x"</span>);
+<a href=#715 id=715 data-nosnippet>715</a>        <span class="macro">assert_eq!</span>(n.used[<span class="string">"schema"</span>], <span class="string">"https://schema.org/"</span>);
+<a href=#716 id=716 data-nosnippet>716</a>        <span class="macro">assert!</span>(!n.used.contains_key(<span class="string">"owl"</span>));
+<a href=#717 id=717 data-nosnippet>717</a>    }
+<a href=#718 id=718 data-nosnippet>718</a>
+<a href=#719 id=719 data-nosnippet>719</a>    <span class="kw">fn </span>declare_all(n: <span class="kw-2">&amp;mut </span>Namer) {
+<a href=#720 id=720 data-nosnippet>720</a>        n.declare(<span class="string">"s"</span>, <span class="string">"http://schema.org/"</span>);
+<a href=#721 id=721 data-nosnippet>721</a>        n.declare(<span class="string">"owl"</span>, <span class="string">"http://example.org/not-owl#"</span>);
+<a href=#722 id=722 data-nosnippet>722</a>        n.declare(<span class="string">"ex"</span>, <span class="string">"http://example.org/"</span>);
+<a href=#723 id=723 data-nosnippet>723</a>        n.declare(<span class="string">"ex"</span>, <span class="string">"http://example.org/again/"</span>);
+<a href=#724 id=724 data-nosnippet>724</a>        n.declare(<span class="string">""</span>, <span class="string">"http://example.org/default#"</span>);
+<a href=#725 id=725 data-nosnippet>725</a>        n.declare(<span class="string">"bad label"</span>, <span class="string">"http://example.org/bad/"</span>);
+<a href=#726 id=726 data-nosnippet>726</a>        n.declare(<span class="string">"unused"</span>, <span class="string">"http://example.org/unused/"</span>);
+<a href=#727 id=727 data-nosnippet>727</a>    }
+<a href=#728 id=728 data-nosnippet>728</a>
+<a href=#729 id=729 data-nosnippet>729</a>    <span class="kw">const </span>IRIS: [<span class="kw-2">&amp;</span>str; <span class="number">6</span>] = [
+<a href=#730 id=730 data-nosnippet>730</a>        <span class="string">"http://schema.org/Thing"</span>,
+<a href=#731 id=731 data-nosnippet>731</a>        <span class="string">"http://example.org/not-owl#Thing"</span>,
+<a href=#732 id=732 data-nosnippet>732</a>        <span class="string">"http://example.org/default#a"</span>,
+<a href=#733 id=733 data-nosnippet>733</a>        <span class="string">"http://example.org/bad/a"</span>,
+<a href=#734 id=734 data-nosnippet>734</a>        <span class="string">"http://example.org/again/a"</span>,
+<a href=#735 id=735 data-nosnippet>735</a>        <span class="string">"http://example.net/a"</span>,
+<a href=#736 id=736 data-nosnippet>736</a>    ];
+<a href=#737 id=737 data-nosnippet>737</a>
+<a href=#738 id=738 data-nosnippet>738</a>    <span class="doccomment">/// One link for every IRI of `IRIS`, named by `n`.
+<a href=#739 id=739 data-nosnippet>739</a>    </span><span class="kw">fn </span>named(n: <span class="kw-2">&amp;mut </span>Namer) -&gt; Vec&lt;(Arc&lt;str&gt;, Duplet)&gt; {
+<a href=#740 id=740 data-nosnippet>740</a>        IRIS.iter()
+<a href=#741 id=741 data-nosnippet>741</a>            .map(|iri| {
+<a href=#742 id=742 data-nosnippet>742</a>                <span class="kw">let </span>duplet = Duplet::new(
+<a href=#743 id=743 data-nosnippet>743</a>                    Term::name(n.iri(iri)),
+<a href=#744 id=744 data-nosnippet>744</a>                    Term::name(n.iri(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{RDF}type"</span>))),
+<a href=#745 id=745 data-nosnippet>745</a>                    Term::name(n.iri(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{RDFS}Class"</span>))),
+<a href=#746 id=746 data-nosnippet>746</a>                );
+<a href=#747 id=747 data-nosnippet>747</a>                (Arc::from(<span class="string">"doc"</span>), duplet)
+<a href=#748 id=748 data-nosnippet>748</a>            })
+<a href=#749 id=749 data-nosnippet>749</a>            .collect()
+<a href=#750 id=750 data-nosnippet>750</a>    }
+<a href=#751 id=751 data-nosnippet>751</a>
+<a href=#752 id=752 data-nosnippet>752</a>    <span class="attr">#[test]
+<a href=#753 id=753 data-nosnippet>753</a>    </span><span class="kw">fn </span>a_declaration_is_wanted_by_an_iri_and_not_by_the_text_of_a_literal() {
+<a href=#754 id=754 data-nosnippet>754</a>        <span class="kw">let </span>options = Options::named(<span class="string">"doc"</span>);
+<a href=#755 id=755 data-nosnippet>755</a>        <span class="kw">let </span>read = |object: <span class="kw-2">&amp;</span>Node, graph: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Node&gt;| {
+<a href=#756 id=756 data-nosnippet>756</a>            <span class="kw">let </span><span class="kw-2">mut </span>sink = Sink::new(<span class="kw-2">&amp;</span>options);
+<a href=#757 id=757 data-nosnippet>757</a>            sink.namer.declare(<span class="string">"ex"</span>, <span class="string">"http://example.org/"</span>);
+<a href=#758 id=758 data-nosnippet>758</a>            sink.namer.declare(<span class="string">"kind"</span>, <span class="string">"http://example.net/kind#"</span>);
+<a href=#759 id=759 data-nosnippet>759</a>            <span class="kw">let </span>subject = Node::iri(<span class="string">"https://schema.org/Thing"</span>);
+<a href=#760 id=760 data-nosnippet>760</a>            sink.triple(<span class="kw-2">&amp;</span>subject, <span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{RDFS}seeAlso"</span>), object, graph);
+<a href=#761 id=761 data-nosnippet>761</a>            sink.finish().declared
+<a href=#762 id=762 data-nosnippet>762</a>        };
+<a href=#763 id=763 data-nosnippet>763</a>        <span class="kw">let </span>ex = BTreeMap::from([(<span class="string">"ex"</span>.to_owned(), <span class="string">"http://example.org/"</span>.to_owned())]);
+<a href=#764 id=764 data-nosnippet>764</a>        <span class="macro">assert_eq!</span>(read(<span class="kw-2">&amp;</span>Node::iri(<span class="string">"http://example.org/a"</span>), <span class="prelude-val">None</span>), ex);
+<a href=#765 id=765 data-nosnippet>765</a>        <span class="comment">// The text of a literal names nothing, its datatype does.
+<a href=#766 id=766 data-nosnippet>766</a>        </span><span class="macro">assert!</span>(read(<span class="kw-2">&amp;</span>Node::string(<span class="string">"http://example.org/a"</span>), <span class="prelude-val">None</span>).is_empty());
+<a href=#767 id=767 data-nosnippet>767</a>        <span class="macro">assert!</span>(read(<span class="kw-2">&amp;</span>Node::tagged(<span class="string">"http://example.org/a"</span>, <span class="string">"en"</span>), <span class="prelude-val">None</span>).is_empty());
+<a href=#768 id=768 data-nosnippet>768</a>        <span class="kw">let </span>typed = Node::typed(<span class="string">"http://example.org/a"</span>, <span class="string">"http://example.net/kind#url"</span>);
+<a href=#769 id=769 data-nosnippet>769</a>        <span class="macro">assert_eq!</span>(read(<span class="kw-2">&amp;</span>typed, <span class="prelude-val">None</span>).into_keys().collect::&lt;Vec&lt;<span class="kw">_</span>&gt;&gt;(), [<span class="string">"kind"</span>]);
+<a href=#770 id=770 data-nosnippet>770</a>        <span class="comment">// A named graph is a name of the document too.
+<a href=#771 id=771 data-nosnippet>771</a>        </span><span class="kw">let </span>graph = Node::iri(<span class="string">"http://example.org/graph"</span>);
+<a href=#772 id=772 data-nosnippet>772</a>        <span class="macro">assert_eq!</span>(read(<span class="kw-2">&amp;</span>Node::string(<span class="string">"x"</span>), <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>graph)), ex);
+<a href=#773 id=773 data-nosnippet>773</a>    }
+<a href=#774 id=774 data-nosnippet>774</a>
+<a href=#775 id=775 data-nosnippet>775</a>    <span class="attr">#[test]
+<a href=#776 id=776 data-nosnippet>776</a>    </span><span class="kw">fn </span>what_a_document_declares_names_nothing() {
+<a href=#777 id=777 data-nosnippet>777</a>        <span class="kw">let </span><span class="kw-2">mut </span>n = namer();
+<a href=#778 id=778 data-nosnippet>778</a>        declare_all(<span class="kw-2">&amp;mut </span>n);
+<a href=#779 id=779 data-nosnippet>779</a>        <span class="kw">let </span>names: Vec&lt;String&gt; = IRIS.iter().map(|iri| n.iri(iri)).collect();
+<a href=#780 id=780 data-nosnippet>780</a>        <span class="macro">assert_eq!</span>(
+<a href=#781 id=781 data-nosnippet>781</a>            names,
+<a href=#782 id=782 data-nosnippet>782</a>            [
+<a href=#783 id=783 data-nosnippet>783</a>                <span class="string">"schema.Thing"</span>,
+<a href=#784 id=784 data-nosnippet>784</a>                <span class="string">"http://example.org/not-owl#Thing"</span>,
+<a href=#785 id=785 data-nosnippet>785</a>                <span class="string">"http://example.org/default#a"</span>,
+<a href=#786 id=786 data-nosnippet>786</a>                <span class="string">"http://example.org/bad/a"</span>,
+<a href=#787 id=787 data-nosnippet>787</a>                <span class="string">"http://example.org/again/a"</span>,
+<a href=#788 id=788 data-nosnippet>788</a>                <span class="string">"http://example.net/a"</span>,
+<a href=#789 id=789 data-nosnippet>789</a>            ]
+<a href=#790 id=790 data-nosnippet>790</a>        );
+<a href=#791 id=791 data-nosnippet>791</a>        <span class="comment">// Declared after or before its use: an IRI has one name.
+<a href=#792 id=792 data-nosnippet>792</a>        </span>n.declare(<span class="string">"net"</span>, <span class="string">"http://example.net/"</span>);
+<a href=#793 id=793 data-nosnippet>793</a>        <span class="macro">assert_eq!</span>(n.iri(<span class="string">"http://example.net/a"</span>), <span class="string">"http://example.net/a"</span>);
+<a href=#794 id=794 data-nosnippet>794</a>        <span class="comment">// The declarations that would have shortened a name are handed
+<a href=#795 id=795 data-nosnippet>795</a>        // back: not the unused one, not the well-known namespace's, and a
+<a href=#796 id=796 data-nosnippet>796</a>        // prefix stands for the first namespace it was given.
+<a href=#797 id=797 data-nosnippet>797</a>        </span><span class="kw">let </span>links = named(<span class="kw-2">&amp;mut </span>n);
+<a href=#798 id=798 data-nosnippet>798</a>        <span class="kw">let </span>declared: Vec&lt;(String, String)&gt; = n.declared(<span class="kw-2">&amp;</span>links).into_iter().collect();
+<a href=#799 id=799 data-nosnippet>799</a>        <span class="macro">assert_eq!</span>(
+<a href=#800 id=800 data-nosnippet>800</a>            declared,
+<a href=#801 id=801 data-nosnippet>801</a>            [
+<a href=#802 id=802 data-nosnippet>802</a>                (<span class="string">"doc"</span>, <span class="string">"http://example.org/default#"</span>),
+<a href=#803 id=803 data-nosnippet>803</a>                (<span class="string">"ex"</span>, <span class="string">"http://example.org/"</span>),
+<a href=#804 id=804 data-nosnippet>804</a>                (<span class="string">"net"</span>, <span class="string">"http://example.net/"</span>),
+<a href=#805 id=805 data-nosnippet>805</a>                (<span class="string">"owl"</span>, <span class="string">"http://example.org/not-owl#"</span>),
+<a href=#806 id=806 data-nosnippet>806</a>            ]
+<a href=#807 id=807 data-nosnippet>807</a>            .map(|(label, namespace)| (label.to_owned(), namespace.to_owned()))
+<a href=#808 id=808 data-nosnippet>808</a>        );
+<a href=#809 id=809 data-nosnippet>809</a>    }
+<a href=#810 id=810 data-nosnippet>810</a>
+<a href=#811 id=811 data-nosnippet>811</a>    <span class="attr">#[test]
+<a href=#812 id=812 data-nosnippet>812</a>    </span><span class="kw">fn </span>declared_prefixes_can_be_adopted_but_never_rename_a_known_namespace() {
+<a href=#813 id=813 data-nosnippet>813</a>        <span class="kw">let </span><span class="kw-2">mut </span>first = namer();
+<a href=#814 id=814 data-nosnippet>814</a>        declare_all(<span class="kw-2">&amp;mut </span>first);
+<a href=#815 id=815 data-nosnippet>815</a>        <span class="kw">let </span>links = named(<span class="kw-2">&amp;mut </span>first);
+<a href=#816 id=816 data-nosnippet>816</a>        <span class="kw">let </span><span class="kw-2">mut </span>n = Namer::adopting(<span class="kw-2">&amp;</span>Options::named(<span class="string">"doc"</span>), <span class="kw-2">&amp;</span>first.declared(<span class="kw-2">&amp;</span>links));
+<a href=#817 id=817 data-nosnippet>817</a>        <span class="kw">let </span>names: Vec&lt;String&gt; = IRIS.iter().map(|iri| n.iri(iri)).collect();
+<a href=#818 id=818 data-nosnippet>818</a>        <span class="macro">assert_eq!</span>(
+<a href=#819 id=819 data-nosnippet>819</a>            names,
+<a href=#820 id=820 data-nosnippet>820</a>            [
+<a href=#821 id=821 data-nosnippet>821</a>                <span class="string">"schema.Thing"</span>,
+<a href=#822 id=822 data-nosnippet>822</a>                <span class="comment">// `owl` is the prefix of OWL and of nothing else.
+<a href=#823 id=823 data-nosnippet>823</a>                </span><span class="string">"ex.not-owl#Thing"</span>,
+<a href=#824 id=824 data-nosnippet>824</a>                <span class="string">"doc.a"</span>,
+<a href=#825 id=825 data-nosnippet>825</a>                <span class="string">"ex.bad/a"</span>,
+<a href=#826 id=826 data-nosnippet>826</a>                <span class="string">"ex.again/a"</span>,
+<a href=#827 id=827 data-nosnippet>827</a>                <span class="string">"http://example.net/a"</span>,
+<a href=#828 id=828 data-nosnippet>828</a>            ]
+<a href=#829 id=829 data-nosnippet>829</a>        );
+<a href=#830 id=830 data-nosnippet>830</a>        <span class="macro">assert_eq!</span>(n.used[<span class="string">"ex"</span>], <span class="string">"http://example.org/"</span>);
+<a href=#831 id=831 data-nosnippet>831</a>    }
+<a href=#832 id=832 data-nosnippet>832</a>
+<a href=#833 id=833 data-nosnippet>833</a>    <span class="attr">#[test]
+<a href=#834 id=834 data-nosnippet>834</a>    </span><span class="kw">fn </span>the_caller_decides_first() {
+<a href=#835 id=835 data-nosnippet>835</a>        <span class="kw">let </span><span class="kw-2">mut </span>options = Options::named(<span class="string">"doc"</span>);
+<a href=#836 id=836 data-nosnippet>836</a>        options
+<a href=#837 id=837 data-nosnippet>837</a>            .prefixes
+<a href=#838 id=838 data-nosnippet>838</a>            .push((<span class="string">"s"</span>.to_owned(), <span class="string">"https://schema.org/"</span>.to_owned()));
+<a href=#839 id=839 data-nosnippet>839</a>        <span class="kw">let </span><span class="kw-2">mut </span>n = Namer::new(<span class="kw-2">&amp;</span>options);
+<a href=#840 id=840 data-nosnippet>840</a>        <span class="macro">assert_eq!</span>(n.iri(<span class="string">"https://schema.org/Person"</span>), <span class="string">"s.Person"</span>);
+<a href=#841 id=841 data-nosnippet>841</a>        <span class="macro">assert_eq!</span>(n.iri(<span class="string">"http://schema.org/Person"</span>), <span class="string">"schema.Person"</span>);
+<a href=#842 id=842 data-nosnippet>842</a>        <span class="comment">// English WordNet calls the Dublin Core terms `dc`; a caller who
+<a href=#843 id=843 data-nosnippet>843</a>        // goes along does not run them together with the Dublin Core
+<a href=#844 id=844 data-nosnippet>844</a>        // elements, which the table calls `dc`.
+<a href=#845 id=845 data-nosnippet>845</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>options = Options::named(<span class="string">"doc"</span>);
+<a href=#846 id=846 data-nosnippet>846</a>        options
+<a href=#847 id=847 data-nosnippet>847</a>            .prefixes
+<a href=#848 id=848 data-nosnippet>848</a>            .push((<span class="string">"dc"</span>.to_owned(), <span class="string">"http://purl.org/dc/terms/"</span>.to_owned()));
+<a href=#849 id=849 data-nosnippet>849</a>        <span class="kw">let </span><span class="kw-2">mut </span>n = Namer::new(<span class="kw-2">&amp;</span>options);
+<a href=#850 id=850 data-nosnippet>850</a>        <span class="macro">assert_eq!</span>(n.iri(<span class="string">"http://purl.org/dc/terms/title"</span>), <span class="string">"dc.title"</span>);
+<a href=#851 id=851 data-nosnippet>851</a>        <span class="macro">assert_eq!</span>(
+<a href=#852 id=852 data-nosnippet>852</a>            n.iri(<span class="string">"http://purl.org/dc/elements/1.1/title"</span>),
+<a href=#853 id=853 data-nosnippet>853</a>            <span class="string">"http://purl.org/dc/elements/1.1/title"
+<a href=#854 id=854 data-nosnippet>854</a>        </span>);
+<a href=#855 id=855 data-nosnippet>855</a>    }
+<a href=#856 id=856 data-nosnippet>856</a>
+<a href=#857 id=857 data-nosnippet>857</a>    <span class="attr">#[test]
+<a href=#858 id=858 data-nosnippet>858</a>    </span><span class="kw">fn </span>literals_are_typed_pairs_and_never_variables() {
+<a href=#859 id=859 data-nosnippet>859</a>        <span class="kw">let </span><span class="kw-2">mut </span>n = namer();
+<a href=#860 id=860 data-nosnippet>860</a>        <span class="macro">assert_eq!</span>(
+<a href=#861 id=861 data-nosnippet>861</a>            n.term(<span class="kw-2">&amp;</span>Node::string(<span class="string">"Person"</span>)).to_string(),
+<a href=#862 id=862 data-nosnippet>862</a>            <span class="string">"(xsd.string Person)"
+<a href=#863 id=863 data-nosnippet>863</a>        </span>);
+<a href=#864 id=864 data-nosnippet>864</a>        <span class="macro">assert_eq!</span>(
+<a href=#865 id=865 data-nosnippet>865</a>            n.term(<span class="kw-2">&amp;</span>Node::typed(<span class="string">"42"</span>, <span class="macro">format!</span>(<span class="string">"{XSD}integer"</span>)))
+<a href=#866 id=866 data-nosnippet>866</a>                .to_string(),
+<a href=#867 id=867 data-nosnippet>867</a>            <span class="string">"(xsd.integer 42)"
+<a href=#868 id=868 data-nosnippet>868</a>        </span>);
+<a href=#869 id=869 data-nosnippet>869</a>        <span class="macro">assert_eq!</span>(
+<a href=#870 id=870 data-nosnippet>870</a>            n.term(<span class="kw-2">&amp;</span>Node::tagged(<span class="string">"A person"</span>, <span class="string">"en-GB"</span>)).to_string(),
+<a href=#871 id=871 data-nosnippet>871</a>            <span class="string">"(@en-gb 'A person')"
+<a href=#872 id=872 data-nosnippet>872</a>        </span>);
+<a href=#873 id=873 data-nosnippet>873</a>        <span class="kw">let </span>price = n.term(<span class="kw-2">&amp;</span>Node::string(<span class="string">"$5"</span>));
+<a href=#874 id=874 data-nosnippet>874</a>        <span class="macro">assert!</span>(price.is_ground());
+<a href=#875 id=875 data-nosnippet>875</a>        <span class="macro">assert_eq!</span>(price.to_string(), <span class="string">"(xsd.string \\$5)"</span>);
+<a href=#876 id=876 data-nosnippet>876</a>        <span class="macro">assert_eq!</span>(lexical_name(<span class="string">"\\x"</span>), Term::name(<span class="string">"\\\\x"</span>));
+<a href=#877 id=877 data-nosnippet>877</a>        <span class="macro">assert_eq!</span>(n.term(<span class="kw-2">&amp;</span>Node::Blank(<span class="string">"x"</span>.into())).to_string(), <span class="string">"_.doc.b.x"</span>);
+<a href=#878 id=878 data-nosnippet>878</a>        <span class="macro">assert_eq!</span>(n.term(<span class="kw-2">&amp;</span>Node::Fresh(<span class="number">3</span>)).to_string(), <span class="string">"_.doc.g.3"</span>);
+<a href=#879 id=879 data-nosnippet>879</a>        <span class="macro">assert_eq!</span>(n.local(<span class="string">"Human"</span>), <span class="string">"doc.Human"</span>);
+<a href=#880 id=880 data-nosnippet>880</a>    }
+<a href=#881 id=881 data-nosnippet>881</a>
+<a href=#882 id=882 data-nosnippet>882</a>    <span class="attr">#[test]
+<a href=#883 id=883 data-nosnippet>883</a>    </span><span class="kw">fn </span>the_sink_drops_repetitions_and_records_prefixes() {
+<a href=#884 id=884 data-nosnippet>884</a>        <span class="kw">let </span><span class="kw-2">mut </span>sink = Sink::new(<span class="kw-2">&amp;</span>Options::named(<span class="string">"doc"</span>));
+<a href=#885 id=885 data-nosnippet>885</a>        <span class="kw">let </span>s = Node::iri(<span class="string">"http://schema.org/Person"</span>);
+<a href=#886 id=886 data-nosnippet>886</a>        <span class="kw">let </span>o = Node::iri(<span class="macro">format!</span>(<span class="string">"{RDFS}Class"</span>));
+<a href=#887 id=887 data-nosnippet>887</a>        sink.triple(<span class="kw-2">&amp;</span>s, <span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{RDF}type"</span>), <span class="kw-2">&amp;</span>o, <span class="prelude-val">None</span>);
+<a href=#888 id=888 data-nosnippet>888</a>        sink.triple(<span class="kw-2">&amp;</span>s, <span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{RDF}type"</span>), <span class="kw-2">&amp;</span>o, <span class="prelude-val">None</span>);
+<a href=#889 id=889 data-nosnippet>889</a>        sink.triple(
+<a href=#890 id=890 data-nosnippet>890</a>            <span class="kw-2">&amp;</span>s,
+<a href=#891 id=891 data-nosnippet>891</a>            <span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{RDF}type"</span>),
+<a href=#892 id=892 data-nosnippet>892</a>            <span class="kw-2">&amp;</span>o,
+<a href=#893 id=893 data-nosnippet>893</a>            <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>Node::iri(<span class="string">"http://example.org/g"</span>)),
+<a href=#894 id=894 data-nosnippet>894</a>        );
+<a href=#895 id=895 data-nosnippet>895</a>        sink.note(<span class="string">"left out"</span>);
+<a href=#896 id=896 data-nosnippet>896</a>        sink.note(<span class="string">"left out"</span>);
+<a href=#897 id=897 data-nosnippet>897</a>        sink.count(<span class="string">"statements without a value"</span>);
+<a href=#898 id=898 data-nosnippet>898</a>        sink.count(<span class="string">"statements without a value"</span>);
+<a href=#899 id=899 data-nosnippet>899</a>        <span class="kw">let </span>imported = sink.finish();
+<a href=#900 id=900 data-nosnippet>900</a>        <span class="macro">assert_eq!</span>(imported.statements, <span class="number">3</span>);
+<a href=#901 id=901 data-nosnippet>901</a>        <span class="kw">let </span>written: Vec&lt;String&gt; = imported
+<a href=#902 id=902 data-nosnippet>902</a>            .links
+<a href=#903 id=903 data-nosnippet>903</a>            .iter()
+<a href=#904 id=904 data-nosnippet>904</a>            .map(|(c, d)| <span class="macro">format!</span>(<span class="string">"{c} | {d}"</span>))
+<a href=#905 id=905 data-nosnippet>905</a>            .collect();
+<a href=#906 id=906 data-nosnippet>906</a>        <span class="macro">assert_eq!</span>(
+<a href=#907 id=907 data-nosnippet>907</a>            written,
+<a href=#908 id=908 data-nosnippet>908</a>            [
+<a href=#909 id=909 data-nosnippet>909</a>                <span class="string">"doc | (schema.Person (rdf.type rdfs.Class))"</span>,
+<a href=#910 id=910 data-nosnippet>910</a>                <span class="string">"http://example.org/g | (schema.Person (rdf.type rdfs.Class))"</span>,
+<a href=#911 id=911 data-nosnippet>911</a>                <span class="string">"doc | rdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'"</span>,
+<a href=#912 id=912 data-nosnippet>912</a>                <span class="string">"doc | rdfs: namespace 'http://www.w3.org/2000/01/rdf-schema#'"</span>,
+<a href=#913 id=913 data-nosnippet>913</a>                <span class="string">"doc | schema: namespace 'https://schema.org/'"</span>,
+<a href=#914 id=914 data-nosnippet>914</a>            ]
+<a href=#915 id=915 data-nosnippet>915</a>        );
+<a href=#916 id=916 data-nosnippet>916</a>        <span class="macro">assert_eq!</span>(
+<a href=#917 id=917 data-nosnippet>917</a>            imported.notes,
+<a href=#918 id=918 data-nosnippet>918</a>            [<span class="string">"left out"</span>, <span class="string">"statements without a value: 2"</span>]
+<a href=#919 id=919 data-nosnippet>919</a>        );
+<a href=#920 id=920 data-nosnippet>920</a>    }
+<a href=#921 id=921 data-nosnippet>921</a>
+<a href=#922 id=922 data-nosnippet>922</a>    <span class="attr">#[test]
+<a href=#923 id=923 data-nosnippet>923</a>    </span><span class="kw">fn </span>references_resolve_against_a_base() {
+<a href=#924 id=924 data-nosnippet>924</a>        <span class="kw">let </span>base = <span class="prelude-val">Some</span>(<span class="string">"http://a/b/c/d;p?q"</span>);
+<a href=#925 id=925 data-nosnippet>925</a>        <span class="kw">for </span>(reference, expected) <span class="kw">in </span>[
+<a href=#926 id=926 data-nosnippet>926</a>            (<span class="string">"g:h"</span>, <span class="string">"g:h"</span>),
+<a href=#927 id=927 data-nosnippet>927</a>            (<span class="string">"g"</span>, <span class="string">"http://a/b/c/g"</span>),
+<a href=#928 id=928 data-nosnippet>928</a>            (<span class="string">"./g"</span>, <span class="string">"http://a/b/c/g"</span>),
+<a href=#929 id=929 data-nosnippet>929</a>            (<span class="string">"g/"</span>, <span class="string">"http://a/b/c/g/"</span>),
+<a href=#930 id=930 data-nosnippet>930</a>            (<span class="string">"/g"</span>, <span class="string">"http://a/g"</span>),
+<a href=#931 id=931 data-nosnippet>931</a>            (<span class="string">"//g"</span>, <span class="string">"http://g"</span>),
+<a href=#932 id=932 data-nosnippet>932</a>            (<span class="string">"?y"</span>, <span class="string">"http://a/b/c/d;p?y"</span>),
+<a href=#933 id=933 data-nosnippet>933</a>            (<span class="string">"g?y"</span>, <span class="string">"http://a/b/c/g?y"</span>),
+<a href=#934 id=934 data-nosnippet>934</a>            (<span class="string">"#s"</span>, <span class="string">"http://a/b/c/d;p?q#s"</span>),
+<a href=#935 id=935 data-nosnippet>935</a>            (<span class="string">"g#s"</span>, <span class="string">"http://a/b/c/g#s"</span>),
+<a href=#936 id=936 data-nosnippet>936</a>            (<span class="string">""</span>, <span class="string">"http://a/b/c/d;p?q"</span>),
+<a href=#937 id=937 data-nosnippet>937</a>            (<span class="string">"."</span>, <span class="string">"http://a/b/c/"</span>),
+<a href=#938 id=938 data-nosnippet>938</a>            (<span class="string">".."</span>, <span class="string">"http://a/b/"</span>),
+<a href=#939 id=939 data-nosnippet>939</a>            (<span class="string">"../g"</span>, <span class="string">"http://a/b/g"</span>),
+<a href=#940 id=940 data-nosnippet>940</a>            (<span class="string">"../.."</span>, <span class="string">"http://a/"</span>),
+<a href=#941 id=941 data-nosnippet>941</a>            (<span class="string">"../../g"</span>, <span class="string">"http://a/g"</span>),
+<a href=#942 id=942 data-nosnippet>942</a>            (<span class="string">"../../../g"</span>, <span class="string">"http://a/g"</span>),
+<a href=#943 id=943 data-nosnippet>943</a>            (<span class="string">"g/../h"</span>, <span class="string">"http://a/b/c/h"</span>),
+<a href=#944 id=944 data-nosnippet>944</a>        ] {
+<a href=#945 id=945 data-nosnippet>945</a>            <span class="macro">assert_eq!</span>(resolve(base, reference), expected, <span class="string">"{reference}"</span>);
+<a href=#946 id=946 data-nosnippet>946</a>        }
+<a href=#947 id=947 data-nosnippet>947</a>        <span class="macro">assert_eq!</span>(resolve(<span class="prelude-val">None</span>, <span class="string">"g"</span>), <span class="string">"g"</span>);
+<a href=#948 id=948 data-nosnippet>948</a>        <span class="macro">assert_eq!</span>(resolve(<span class="prelude-val">Some</span>(<span class="string">"http://a"</span>), <span class="string">"g"</span>), <span class="string">"http://a/g"</span>);
+<a href=#949 id=949 data-nosnippet>949</a>        <span class="macro">assert!</span>(is_absolute(<span class="string">"urn:isbn:1"</span>));
+<a href=#950 id=950 data-nosnippet>950</a>        <span class="macro">assert!</span>(!is_absolute(<span class="string">"a/b:c"</span>));
+<a href=#951 id=951 data-nosnippet>951</a>        <span class="macro">assert!</span>(!is_absolute(<span class="string">"#x"</span>));
+<a href=#952 id=952 data-nosnippet>952</a>    }
+<a href=#953 id=953 data-nosnippet>953</a>}
+</code></pre></div></section></main></body></html>

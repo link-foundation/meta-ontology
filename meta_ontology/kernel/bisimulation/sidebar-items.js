@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Mode","Verdict"],"fn":["hex"],"struct":["Partition","Proof"],"type":["Hash"]};
