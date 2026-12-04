@@ -17,7 +17,7 @@ comments or submitted reviews at the start of this continuation.
   meaning-comparison example, and the newly merged ontology data.
 - [x] Retain dependency, documentation, workflow security and runtime-limit
   checks, with the current source and artifact paths.
-- [ ] Run the configured hook checks directly because `pre-commit` is
+- [x] Run the configured hook checks directly because `pre-commit` is
   unavailable, then focused cross-runtime, package, and browser checks.
 - [ ] Push only `issue-21-5bb9521e8de6`; verify CI for that exact revision.
   Download any failing run logs, inspect the errors, and fix their causes.
@@ -29,3 +29,50 @@ comments or submitted reviews at the start of this continuation.
 The original requirement map remains in [the case study](README.md).
 The integration uses the PR's consolidated browser and deployment chart;
 existing distribution documentation must point to those maintained paths.
+
+## Integration evidence
+
+The merged tree passed Rust formatting, Clippy with warnings denied, and
+316 native Rust tests (including the five meaning-comparison example tests).
+The JavaScript suite passed 28 tests. The native/WASM parity battery compared
+168 requests with zero differences, and the conformance suites passed.
+The npm archive was installed outside the checkout and exercised through
+its kernel, CLI, and LiNo HTTP service. Its pack result parser supports both
+npm 11's array and npm 12's package-keyed object.
+
+Chromium passed both browser scenarios at `/meta-ontology/app/`: catalog
+navigation, cycles, search, translations, persistent links, a kernel proof,
+and a local Turtle import on a mobile viewport. The current
+[explorer](../../screenshots/ontology-explorer.png) and
+[workbench](../../screenshots/kernel-workbench.png) screenshots were captured
+with Playwright and visually inspected. Workflow syntax/security checks,
+tracked Markdown links and anchors, change detection and file-limit
+regressions passed. The hook launcher is unavailable and no Git hook is
+installed; the configured checks ran directly before committing.
+
+The merge initially introduced duplicate `javascript` and `pages` definitions
+in `data/allowlist.lino`. The existing dictionary integration test reproduced
+the error; removing the duplicate entries made it pass.
+
+## Production criteria still requiring external verification
+
+The [main deployment job](https://github.com/link-foundation/meta-ontology/actions/runs/47401500396/job/145288002801)
+uploaded artifact `15878398024` successfully at 19:05:55 UTC, then failed at
+19:05:56 UTC because its REST listing did not yet contain `github-pages`.
+The downloaded job log records successful upload on lines 1647–1649 and
+the missing-artifact error on lines 1670–1676. A subsequent API query lists
+the artifact. The PR now waits for that exact uploaded ID, with 15 attempts
+and two seconds between attempts. Mocked tests cover delayed visibility,
+stale IDs, expired artifacts, exhausted retries, and permission errors.
+
+The public explorer still returned HTTP 404 during this continuation.
+The Pages environment permits only `main`; this branch cannot complete
+production deployment without a merge. The live-access criterion remains
+unfinished until a successful authorized default-branch deployment.
+Likewise, first npm publication requires a maintainer's creation token,
+followed by trusted-publisher registration, and production OCI publication
+requires verification on `main`. PR artifact/build checks establish
+packaging readiness; they do not establish registry publication.
+
+Current CI and review evidence is recorded on
+[PR #24](https://github.com/link-foundation/meta-ontology/pull/24).
