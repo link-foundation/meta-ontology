@@ -79,12 +79,15 @@ jobs:
       - name: Build and verify both runtimes
         run: |
           for runtime in rust js; do
+            echo "Building and testing the $runtime service"
             image="$IMAGE:$runtime-$GITHUB_SHA-$ARCH"
             docker buildx build --load --target "$runtime-service" --tag "$image" .
             container=$(docker run --read-only --detach --publish 127.0.0.1::3000 "$image")
             trap 'docker logs "$container"; docker rm --force "$container"' EXIT
             url="http://$(docker port "$container" 3000/tcp)"
-            curl --fail --silent --show-error --retry 10 --retry-connrefused "$url/healthz" | jq -e '.status == "ok"'
+            # Docker can reset the connection until the service starts listening.
+            curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 --max-time 2 "$url/healthz" |
+              jq -e '.status == "ok"'
             curl --fail --silent --show-error "$url/concepts/thing" | jq -e '.name == "thing"'
             curl --fail --silent --show-error --json '{"command":"prove","network":"type: type type\nclass: type class","goal":"class: type class"}' "$url/kernel" | jq -e '.verdict == "proven"'
             docker rm --force "$container"
