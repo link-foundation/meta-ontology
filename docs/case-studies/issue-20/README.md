@@ -78,10 +78,14 @@ broader claims and give their original reproduction steps.
   request and offers an approximately 91 GB index under a noncommercial
   license. Build an importer only against an authorized reference snapshot
   or a permitted schema fixture, including stable sense and synset IDs.
-  For ConceptNet and Wikidata, coordinate access to pinned complete releases,
-  verify digests and run a streamed merge on allocated storage. Record
-  rejected rows and provenance as part of the evidence.
+  The [ConceptNet experiment](conceptnet.md) verifies a bounded import of the
+  complete 5.7 assertion archive. Its output can feed a larger disk-spill merge.
+  The official December 2, 2026 Wikidata dump was 157,553,147,876 compressed
+  bytes. The [Wikidata experiment](wikidata.md) streams the published entity
+  array into bounded imports. The first 100 entities pass, and the complete
+  release still needs storage for the transfer, resulting graph, and provenance.
   [BabelNet downloads](https://babelnet.org/download) ·
+  [Wikidata entity dumps](https://dumps.wikimedia.org/wikidatawiki/entities/) ·
   [Previous import and merge investigation](../issue-11/popular-ontologies.md#where-it-stopped)
 - **Language evidence.** The NSM catalogue and the first case study identify
   published charts and languages with incomplete sources. A full table
