@@ -58,4 +58,11 @@ ci-logs/
 
 # The kernel module copied beside its loader by `npm pack`, and the tarball
 js/kernel.wasm
+js/catalog.json
 js/*.tgz
+node_modules/
+js/web/dist/
+js/web/public/assets/
+js/web/test-results/
+js/web/playwright-report/
+.playwright-mcp/

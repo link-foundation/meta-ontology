@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/dist
+**/target
+**/.env*
+**/__pycache__
+.playwright-mcp
+js/kernel.wasm
+js/catalog.json
+js/web/public/assets
+ci-logs

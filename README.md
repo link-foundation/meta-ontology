@@ -14,7 +14,7 @@ The ontology has two layers and one notation. See the vision in
 
 **The kernel and the theories** ([issue #11](https://github.com/link-foundation/meta-ontology/issues/11))
 
-- A frozen duplet-link trust kernel (`src/kernel/`): it stores links,
+- A frozen duplet-link trust kernel (`rust/src/kernel/`): it stores links,
   matches patterns, proves two terms equivalent by bisimulation, and
   evaluates a goal to `true`, `false`, `both` or `unknown`.
 - Everything else is `.lino` data in `networks/`: an English-seeded,
@@ -26,7 +26,7 @@ The ontology has two layers and one notation. See the vision in
 - The ontology proves statements about itself: eleven theorems are stored
   as data and proven by the kernel.
 - Importers for nine published ontology formats and for plain text
-  (`src/import/`), an exporter that writes any network back as
+  (`rust/src/import/`), an exporter that writes any network back as
   `ntriples`, `nquads`, `turtle` or `jsonld` (so `kernel export` converts
   between formats), a table of prefixes that is a network and can be
   replaced, and a deterministic merge that keeps where every link came from, isolates what
@@ -65,9 +65,10 @@ The ontology has two layers and one notation. See the vision in
 - A fixture-backed ingestion contract with redacted secrets, checkpoints,
   partial-failure quarantine, dry runs, and idempotent replay.
 
-**Not done yet.** The HTTP microservice (M3) and the React web app (M4) are
-planned in `ROADMAP.md`; the WebAssembly core the web app needs exists. The
-npm package is built and checked in CI but is not uploaded to the registry.
+Run `cargo run -- serve` to use the catalog and kernel over HTTP. See
+[`docs/plan/05-microservice.md`](docs/plan/05-microservice.md) for the JavaScript
+CLI, Docker and Helm, and [`docs/plan/06-web-app.md`](docs/plan/06-web-app.md)
+for the React application and GitHub Pages.
 
 ## Design
 
@@ -159,9 +160,9 @@ cargo run -- kernel foundation -n networks/kernel
 cargo run -- kernel foundation --foundation kleene --foundations networks/foundations -n networks/kernel
 
 # Read a published ontology, and merge two of them through the alignments
-cargo run -- kernel import tests/fixtures/ontologies/schema.ttl
-cargo run -- kernel merge tests/fixtures/ontologies/schema.ttl \
-  sumo=tests/fixtures/ontologies/sumo.kif networks/alignments/upper.lino \
+cargo run -- kernel import rust/tests/fixtures/ontologies/schema.ttl
+cargo run -- kernel merge rust/tests/fixtures/ontologies/schema.ttl \
+  sumo=rust/tests/fixtures/ontologies/sumo.kif networks/alignments/upper.lino \
   --policy networks/policies/merge.lino
 
 # Check that every name is defined once
@@ -211,29 +212,19 @@ toolchain:
 │   ├── policies/          # merge policy
 │   ├── lexicon/           # the same words in Russian and Spanish
 │   └── conformance/       # the conformance corpus
-├── src/
-│   ├── lib.rs             # library entry point
-│   ├── kernel/            # frozen trust kernel: store, match, bisimulate, evaluate
-│   ├── import/            # readers of published ontology formats
-│   ├── kernel_cli.rs      # `meta-ontology kernel …` subcommands
-│   ├── kernel_cli/        # … their arguments and printing
-│   ├── ontology.rs        # Ontology, Concept, Definition, Mapping types
-│   ├── loader.rs          # reads data/ with the kernel's reader, builds the graph
-│   ├── catalog.rs         # identity, validation, interchange, plans, search
-│   ├── ingestion.rs       # connector, checkpoint, normalization contracts
-│   ├── words.rs           # tokenizer + scanner used by check-words
-│   └── main.rs            # CLI binary
-├── wasm/                  # the kernel compiled to wasm32-unknown-unknown
-├── js/                    # npm package: WASM loader, conformance, Rust/JS parity
+├── rust/
+│   ├── src/               # library, kernel, importers, CLI and HTTP service
+│   └── tests/             # internal, unit and integration tests and fixtures
+├── wasm/                  # Cargo manifest for the shared kernel WASM build
+├── js/
+│   ├── src/               # kernel loader, catalog, CLI and HTTP service
+│   ├── tests/             # runtime and HTTP parity tests
+│   └── web/               # ontology browser
 ├── docs/
 │   ├── case-studies/      # deep research per issue
 │   └── plan/              # per-slice implementation plan
 ├── examples/              # library, kernel and fixture-ingestion examples
 ├── experiments/           # measurements quoted by the case studies
-├── tests/
-│   ├── unit/              # unit tests
-│   ├── integration/       # CLI, kernel and importer integration tests
-│   └── fixtures/          # small samples of published ontologies
 ├── REQUIREMENTS.md        # vision and canonical requirement list
 ├── ROADMAP.md             # milestones from MVP through 1.0
 └── Cargo.toml

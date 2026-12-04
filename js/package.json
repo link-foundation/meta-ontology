@@ -1,7 +1,7 @@
 {
   "name": "meta-ontology-kernel",
   "version": "0.1.0",
-  "description": "The frozen duplet-link trust kernel of meta-ontology as a WebAssembly module with a dependency-free loader: one JSON command API, the same answers as the Rust build.",
+  "description": "Meta-ontology catalog, CLI, HTTP service, and duplet-link trust kernel for Node.js and browsers.",
   "license": "Unlicense",
   "repository": {
     "type": "git",
@@ -11,26 +11,47 @@
   "type": "module",
   "main": "./kernel.mjs",
   "exports": {
-    ".": "./kernel.mjs",
+    ".": {
+      "browser": "./src/browser.mjs",
+      "default": "./kernel.mjs"
+    },
     "./networks": "./networks.mjs",
-    "./kernel.wasm": "./kernel.wasm"
+    "./kernel.wasm": "./kernel.wasm",
+    "./catalog": "./src/catalog.mjs",
+    "./service": "./src/service.mjs"
   },
   "files": [
     "kernel.mjs",
     "networks.mjs",
     "kernel.wasm",
-    "README.md"
+    "README.md",
+    "src/",
+    "catalog.json"
   ],
   "scripts": {
     "build": "cargo build --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm --manifest-path ../Cargo.toml",
     "bundle": "node bundle.mjs",
-    "prepack": "node bundle.mjs",
-    "test": "node --test test/*.test.mjs",
+    "prepack": "node bundle.mjs && node catalog-build.mjs",
+    "check": "eslint \"**/*.{mjs,jsx}\" && prettier --check \"**/*.{mjs,jsx,css,html}\"",
+    "format": "prettier --write \"**/*.{mjs,jsx,css,html}\"",
+    "test": "node --test --test-timeout=20000 tests/*.test.mjs",
     "conformance": "node conformance.mjs",
     "parity": "node parity.mjs",
     "pack-check": "node pack-check.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.11.0"
+  },
+  "bin": {
+    "meta-ontology-js": "./src/cli.mjs"
+  },
+  "dependencies": {
+    "lino-objects-codec": "0.9.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.2"
   }
 }

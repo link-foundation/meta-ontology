@@ -10,7 +10,7 @@ rust-version = "1.88"
 
 [lib]
 name = "meta_ontology_kernel_wasm"
-path = "src/lib.rs"
+path = "../rust/src/wasm.rs"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]

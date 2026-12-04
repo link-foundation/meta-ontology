@@ -16,24 +16,30 @@ members = ["wasm"]
 
 [lib]
 name = "meta_ontology"
-path = "src/lib.rs"
+path = "rust/src/lib.rs"
 
 [[bin]]
 name = "meta-ontology"
-path = "src/main.rs"
+path = "rust/src/main.rs"
 
 [dependencies]
+axum = "0.8"
+include_dir = "0.7"
 links-notation = "0.32"
 lino-arguments = "0.3"
+lino-objects-codec = { version = "=0.9.4", features = ["serde_json"], optional = true }
 clap = { version = "4.4", features = ["derive", "env"] }
 jsonschema = { version = "=0.33.0", default-features = false }
 meta-language = { version = "=0.54.0", default-features = false }
+pulldown-cmark = { version = "0.13", default-features = false }
 schemars = "1.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 walkdir = "2.5"
 thiserror = "2"
+tokio = { version = "1", features = ["net", "rt-multi-thread"] }
+tower = { version = "0.5", features = ["limit"] }
 unicode-segmentation = "1.13"
 
 [dev-dependencies]
@@ -41,11 +47,8 @@ regex = "1"
 tempfile = "3"
 
 [features]
-default = []
-# Optional encoding/decoding via lino-objects-codec. The crate isn't yet on
-# crates.io so it stays a feature flag; enable when shipping the microservice
-# (M3) or web app (M4).
-codec = []
+default = ["codec"]
+codec = ["dep:lino-objects-codec"]
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -83,11 +86,11 @@ test = true
 
 [[test]]
 name = "unit"
-path = "tests/unit/mod.rs"
+path = "rust/tests/unit/mod.rs"
 
 [[test]]
 name = "integration"
-path = "tests/integration/mod.rs"
+path = "rust/tests/integration/mod.rs"
 
 [profile.release]
 lto = true

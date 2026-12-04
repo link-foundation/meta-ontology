@@ -32,7 +32,7 @@ The notation `MUST` / `SHOULD` / `MAY` follows [RFC 2119](https://www.rfc-editor
 
 One ontology, two layers, one notation.
 
-- **The kernel** (`src/kernel/`, issue #11) is the foundation. It is small and
+- **The kernel** (`rust/src/kernel/`, issue #11) is the foundation. It is small and
   frozen: it stores duplet links `(id: source target)`, matches patterns over
   them, decides equivalence by bisimulation, and evaluates a goal relative to a
   context. It knows no set theory, no type theory, no OWL and no English.
@@ -131,9 +131,9 @@ argument parsing.
 ### R9 — Object encoding via `lino-objects-codec`
 Object serialisation between layers (CLI ↔ microservice ↔ web) **SHOULD** use
 [`lino-objects-codec`](https://github.com/link-foundation/lino-objects-codec).
-Until that crate is published to crates.io, it **MAY** be an optional
-(feature‑gated) dependency. The kernel's own command API (R23) is one JSON
-request and one JSON response per call and does not depend on it.
+The HTTP services **MUST** use the codec for the `text/lino` representation.
+The kernel's own command API (R23) is one JSON request and one JSON response
+per call.
 
 ## Distribution
 
@@ -144,8 +144,7 @@ and `Concept` and APIs `load_default()`, `load_from_dir(path)`, `find(name)`,
 
 ### R11 — CLI tool
 The repository **MUST** ship a `meta-ontology` CLI binary with subcommands
-`list`, `show <name>`, `check-words <path>`, `kernel …` (R23) and
-(eventually) `serve`.
+`list`, `show <name>`, `check-words <path>`, `kernel …` (R23) and `serve`.
 
 ### R12 — Microservice
 The repository **MUST** ship a microservice exposing the ontology over HTTP.
@@ -188,7 +187,7 @@ indexing, associative pattern matching, cycle‑safe bisimulation with
 canonical normalisation, and context‑relative evaluation. Set theories, type
 theories, OWL/RDF, merge policies, inference rules and lexicons **MUST** be
 `.lino` data (`networks/`). Readers of foreign formats **MUST** live outside
-the kernel (`src/import/`).
+the kernel (`rust/src/import/`).
 
 ### R19 — One duplet primitive, self‑definition allowed (K5, K6, K8)
 `link`, `concept`, `type`, `term`, `object` and `class` **MUST** be instances
@@ -336,6 +335,85 @@ line must be. One set of parsing rules **MUST** serve natural languages and
 formal ones alike; an ambiguous line **MUST** have one parse per reading,
 each with its derivation as proof; that every line of a text parses
 **MUST** be a statement the kernel can prove or refute.
+
+## Follow-ups and historical audit (issue #20)
+
+### R36 — Independent site deployment
+Build and deploy the public documentation and browser independently of package
+publication. Compare the applicable JavaScript and Rust pipeline template
+practices and record workflow evidence. Source: issue #3 and PR #4.
+
+### R37 — Catalog and ingestion contract
+Expose stable concept IDs, typed relationships, provenance, governance,
+validation diagnostics, a versioned schema and round trips, ranked search,
+and deterministic import plans. Keep the fixture-backed connector contract
+for redacted secrets, checkpoints, quarantine, dry runs and idempotent
+replay. Source: issue #5 and PR #6.
+
+### R38 — Reproducible releases
+Commit lockfiles and verify packaging and release version selection. Preserve
+crates.io trusted publication with the documented fallback and validate
+installable artifacts. Source: issue #8, PRs #7 and #9.
+
+### R39 — Grounded forms and evidence
+Represent finite scoped duplets, occurrence identity, grounded form, frames,
+pattern alpha-equivalence, replaceable foundations, input admission, and
+replayable four-valued proof judgments. Keep RDF/RDFS scope and provenance
+through import, export, and merge. Source: issue #13 and PR #14, S0–S5.
+
+### R40 — Complete semantic profiles and verified translations
+Specify the MTS machine model and mechanized refinement, proof semantics
+and completeness per profile, verified embeddings and exports per exact
+logic, and self-hosted execution of the complete theory contracts. Define
+logical consistency and claim preservation across scoped theory merges.
+Source: issue #13 S2–S5 and W3–W5, issue #15 follow-up, and issue #17 follow-up.
+
+### R41 — Formal language and ecosystem compatibility
+Verify complete graph-defined translation stages, compatibility per
+source-target language pair, intended interpretations and their observable
+semantics, and adoption of the relevant contracts across the audited
+ecosystem. Provide executable evidence at pinned revisions. A minimality
+claim requires an agreed family of encodings, a cost model, and a lower
+bound. Source: issue #13 S6–S7 and W5–W8/W10, and issue #15 follow-up.
+
+### R42 — Occurrence and semantic grounded execution
+Select occurrence or semantic execution explicitly. Admit rules and
+contexts before projection, intern ordered ordinary pairs, preserve
+provenance and verify receipts. Reproduce the SE01–SE14 suite, engine
+examples and Relative Meta Logic exchange. Source: issue #15 and PR #16.
+
+### R43 — Scoped identity and constructor contracts
+Recover typed formulas, binders, constraints, interpretations and mappings
+as data, including the two distinct constructor laws, from the same
+duplet carrier. Verify OI01–OI16 in Rust and WebAssembly. Source: issue #17
+and PR #18.
+
+### R44 — Operations on meaning
+Compare expressions in an explicitly selected ontology and rule profile.
+Return exact equivalence or scoped similarity/differences, together with
+directional evidence or unresolved cases. Compare prior approaches and
+provide a reproducible example or a library feature. Source: issue #19
+and PR #22.
+
+### R45 — Rust and JavaScript product surfaces
+Use language-specific source and test roots and provide a library, CLI,
+HTTP service, native container and Helm deployment for each language.
+Provide a public React and WebAssembly explorer using Link Foundation UI,
+with coverage for the supported catalog and kernel features. Source:
+issue #21 and the distribution requirements R9–R13.
+
+### R46 — Multi-language delivery
+Apply the relevant Hive Mind CI/CD practices across Rust, JavaScript,
+WebAssembly and the site, including change-aware checks, valid merge
+results, packaging, versioned releases and native architecture validation.
+Source: issue #21 and issue #3.
+
+### R47 — Requirements discovery and implementation
+Audit all issue and pull request descriptions and discussion, including PR
+conversation comments, reviews, and inline feedback. Register newly found
+requirements, implement outstanding criteria in the same PR, and preserve
+the source data, online research, alternatives, plans, and verification.
+Source: issue #20.
 
 ## Traceability
 
