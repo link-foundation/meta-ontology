@@ -104,7 +104,7 @@ These are evaluated as interoperability options, not mandatory dependencies.
 | Semantic graph exchange | [RDF 1.2](https://www.w3.org/TR/rdf12-concepts/) / [OWL 2](https://www.w3.org/TR/owl2-overview/) | Import/export and ontology-tool interoperability |
 | Graph constraints | [SHACL](https://www.w3.org/TR/shacl12-core/) | Express portable graph validity rules |
 | Provenance | [PROV-O](https://www.w3.org/TR/prov-o/) | Map source, agent, derivation, and activity metadata |
-| Lineage events | [OpenLineage](https://openlineage.io/docs/spec/) | Future pipeline lineage interchange, not core concept storage |
+| Lineage events | [OpenLineage](https://openlineage.io/docs/spec/object-model/) | Future pipeline lineage interchange, not core concept storage |
 | Rust serialization | [`serde`](https://docs.rs/serde/latest/serde/) | Adopted for typed interchange models |
 | Rust JSON Schema | [`schemars`](https://docs.rs/schemars/latest/schemars/) | Adopted to generate JSON Schema from Rust types |
 | Schema validation | [`jsonschema`](https://docs.rs/jsonschema/latest/jsonschema/) | Adopted to validate imported JSON |

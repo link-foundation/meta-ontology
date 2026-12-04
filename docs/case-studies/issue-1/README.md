@@ -171,7 +171,7 @@ For full API / syntax notes see [`research-link-foundation.md`](./research-link-
 
 ### Web / WASM stack
 
-- **Rust → WASM** via [`wasm-pack`](https://rustwasm.github.io/wasm-pack/) with
+- **Rust → WASM** via [`wasm-pack`](https://drager.github.io/wasm-pack/) with
   `wasm-bindgen` for the JS bridge. Recommended bundler in 2026: `vite` +
   [`@vitejs/plugin-react`](https://www.npmjs.com/package/@vitejs/plugin-react) +
   [`vite-plugin-wasm`](https://www.npmjs.com/package/vite-plugin-wasm).
@@ -247,7 +247,7 @@ The deferred slices are documented in `ROADMAP.md` and `docs/plan/`.
 
 - [Natural Semantic Metalanguage — Wikipedia](https://en.wikipedia.org/wiki/Natural_semantic_metalanguage)
 - [NSM Approach — Resources](https://nsm-approach.net)
-- [Griffith NSM chart v19 (PDF)](https://intranet.secure.griffith.edu.au/__data/assets/pdf_file/0019/346033/NSM_Chart_ENGLISH_v19_April_12_2017_Greyscale.pdf)
+- [NSM English chart v20 (PDF)](https://nsm-approach.net/wp-content/uploads/2022/05/Chart-of-NSM-Semantic-Primes_English_v20_May-2022.pdf). The original Griffith chart v19 is recorded in the [NSM research](research-nsm.md#references).
 - [Schema.org full hierarchy](https://schema.org/docs/full.html)
 - [SUMO / MILO ontology](https://www.ontologyportal.org/)
 - [WordNet 3.1](https://wordnet.princeton.edu/)
