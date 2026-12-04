@@ -18,6 +18,12 @@ corrected case-study links. The duplicate test file at
 [`rust/tests/internal/meaning_comparison.rs`](../../../rust/tests/internal/meaning_comparison.rs).
 No changes to the frozen kernel or the comparison contract are needed.
 
+While CI was running, main advanced to release commit `48a8d64`
+(v0.16.0). That release is also integrated. The configured end-of-file
+hook added the missing final newline in the generated changelog; no
+changelog entries were changed. Rust formatting, Clippy, and all 318
+tests were rechecked after this integration.
+
 ## Focused regression coverage
 
 The seven example tests cover the original five scenarios and two
