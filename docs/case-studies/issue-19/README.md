@@ -80,4 +80,6 @@ python3 -m venv /tmp/meta-ontology-19-python
 diff -u docs/case-studies/issue-19/data/comparisons.json /tmp/meta-ontology-19-comparisons.json
 ```
 
+The [integration verification](verification.md) records the current main integration, all seven regression cases, and a fresh check of primary sources.
+
 The pre-existing case-study template and its evidence concern a CI failure in another repository and are available in [legacy-ci-template.md](legacy-ci-template.md).
