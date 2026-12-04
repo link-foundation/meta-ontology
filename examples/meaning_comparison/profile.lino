@@ -1,0 +1,33 @@
+# The phrase table describes specific referents or signed class predicates.
+robin
+  subject-phrase "the robin"
+  subject-phrase "the redbreast"
+sparrow
+  subject-phrase "the sparrow"
+crane-bird
+  subject-phrase "the crane"
+  subject-phrase "the sandhill crane"
+crane-machine
+  subject-phrase "the crane"
+  subject-phrase "the tower crane"
+
+bird
+  affirmative-phrase "is a bird"
+  affirmative-phrase "is avian"
+  negative-phrase "is not a bird"
+  negative-phrase "is not avian"
+  rdfs.subClassOf vertebrate
+vertebrate
+  affirmative-phrase "is a vertebrate"
+  negative-phrase "is not a vertebrate"
+  rdfs.subClassOf animal
+animal
+  affirmative-phrase "is an animal"
+  negative-phrase "is not an animal"
+machine
+  affirmative-phrase "is a machine"
+  negative-phrase "is not a machine"
+
+# rdfs9 supplies positive inheritance. Explicit negative evidence about a
+# superclass implies negative evidence about its subclasses in this profile.
+negative-subclass: rule (and ($child (rdfs.subClassOf $parent)) (not ($subject (rdf.type $parent)))) (not ($subject (rdf.type $child)))

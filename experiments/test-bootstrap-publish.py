@@ -11,8 +11,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = (ROOT / ".github/workflows/release.yml").read_text()
-STEP = textwrap.dedent(WORKFLOW.split("      - name: Publish the committed version\n", 1)[1]
-                       .split("        run: |\n", 1)[1].split("\n      - name:", 1)[0])
+BOOTSTRAP_STEP = WORKFLOW.split("      - name: Publish the committed version\n", 1)[1]
+BOOTSTRAP_STEP = BOOTSTRAP_STEP.split("\n      - name:", 1)[0]
+STEP = textwrap.dedent(BOOTSTRAP_STEP.split("        run: |", 1)[1].split("\n", 1)[1])
 
 
 class BootstrapTests(unittest.TestCase):

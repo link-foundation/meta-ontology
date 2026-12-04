@@ -1,0 +1,209 @@
+{
+  "profile": "bird-claims-v1",
+  "baseline_versions": {
+    "rdflib": "7.5.0",
+    "owlrl": "7.1.4"
+  },
+  "expressions": [
+    "The robin is a bird.",
+    "The redbreast is an animal. The redbreast is avian.",
+    "The robin is an animal.",
+    "The sparrow is a bird.",
+    "The robin is not a bird.",
+    "The robin is not an animal.",
+    "The crane is a bird.",
+    "The robin can fly."
+  ],
+  "rdf_comparisons_order": [
+    "shared",
+    "left_only",
+    "right_only"
+  ],
+  "rdf_comparisons": [
+    {
+      "pair": [
+        0,
+        1
+      ],
+      "rdf_asserted_counts": [
+        1,
+        0,
+        1
+      ],
+      "rdf_rdfs_counts": [
+        3,
+        0,
+        0
+      ],
+      "meaning_relation": "equivalent",
+      "meaning_similarity": 1.0
+    },
+    {
+      "pair": [
+        0,
+        2
+      ],
+      "rdf_asserted_counts": [
+        0,
+        1,
+        1
+      ],
+      "rdf_rdfs_counts": [
+        1,
+        2,
+        0
+      ],
+      "meaning_relation": "left_entails_right",
+      "meaning_similarity": 0.3333333333333333
+    },
+    {
+      "pair": [
+        0,
+        3
+      ],
+      "rdf_asserted_counts": [
+        0,
+        1,
+        1
+      ],
+      "rdf_rdfs_counts": [
+        0,
+        3,
+        3
+      ],
+      "meaning_relation": "incomparable",
+      "meaning_similarity": 0.0
+    },
+    {
+      "pair": [
+        1,
+        2
+      ],
+      "rdf_asserted_counts": [
+        1,
+        1,
+        0
+      ],
+      "rdf_rdfs_counts": [
+        1,
+        2,
+        0
+      ],
+      "meaning_relation": "left_entails_right",
+      "meaning_similarity": 0.3333333333333333
+    },
+    {
+      "pair": [
+        1,
+        3
+      ],
+      "rdf_asserted_counts": [
+        0,
+        2,
+        1
+      ],
+      "rdf_rdfs_counts": [
+        0,
+        3,
+        3
+      ],
+      "meaning_relation": "incomparable",
+      "meaning_similarity": 0.0
+    },
+    {
+      "pair": [
+        2,
+        3
+      ],
+      "rdf_asserted_counts": [
+        0,
+        1,
+        1
+      ],
+      "rdf_rdfs_counts": [
+        0,
+        1,
+        3
+      ],
+      "meaning_relation": "incomparable",
+      "meaning_similarity": 0.0
+    }
+  ],
+  "lexical_comparisons": [
+    {
+      "pair": [
+        0,
+        1
+      ],
+      "word_jaccard": 0.2222222222222222,
+      "meaning_relation": "equivalent",
+      "meaning_similarity": 1.0,
+      "conflicts": []
+    },
+    {
+      "pair": [
+        0,
+        4
+      ],
+      "word_jaccard": 0.8333333333333334,
+      "meaning_relation": "incomparable",
+      "meaning_similarity": 0.0,
+      "conflicts": [
+        {
+          "subject": "robin",
+          "class": "bird",
+          "polarity": "affirmed"
+        }
+      ]
+    }
+  ],
+  "negative_inheritance_conflicts": [
+    {
+      "subject": "robin",
+      "class": "animal",
+      "polarity": "affirmed"
+    },
+    {
+      "subject": "robin",
+      "class": "bird",
+      "polarity": "affirmed"
+    },
+    {
+      "subject": "robin",
+      "class": "vertebrate",
+      "polarity": "affirmed"
+    }
+  ],
+  "unresolved": [
+    {
+      "status": "ungrounded",
+      "issues": [
+        {
+          "reason": "ambiguous",
+          "clause": "The crane is a bird",
+          "candidates": [
+            {
+              "subject": "crane-bird",
+              "class": "bird",
+              "polarity": "affirmed"
+            },
+            {
+              "subject": "crane-machine",
+              "class": "bird",
+              "polarity": "affirmed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "status": "ungrounded",
+      "issues": [
+        {
+          "reason": "unsupported",
+          "clause": "The robin can fly"
+        }
+      ]
+    }
+  ]
+}

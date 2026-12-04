@@ -3,7 +3,7 @@
 #
 # This script creates a temporary git repository with a synthetic merge
 # commit (similar to GitHub Actions' pull_request checkout) and verifies
-# that the detect-code-changes script correctly uses per-commit diff.
+# that the detector uses a per-commit diff for drafts and a full diff for ready PRs.
 #
 # Usage: bash experiments/test-detect-code-changes.sh
 
@@ -44,7 +44,6 @@ git add .gitkeep
 git commit -m "Add .gitkeep only"
 
 PR_HEAD=$(git rev-parse HEAD)
-PR_HEAD_PARENT=$(git rev-parse HEAD^)
 
 # --- Go back to main and create a synthetic merge commit ---
 git checkout main
@@ -74,13 +73,13 @@ echo ""
 echo "=== Diff comparisons ==="
 
 echo ""
-echo "--- Full PR diff (HEAD^ to HEAD) - WRONG for per-commit ---"
+echo "--- Full PR diff (HEAD^ to HEAD) for ready PRs ---"
 git diff --name-only HEAD^ HEAD
 FULL_DIFF_COUNT=$(git diff --name-only HEAD^ HEAD | wc -l)
 echo "Files: $FULL_DIFF_COUNT (includes main.rs + .gitkeep = both commits)"
 
 echo ""
-echo "--- Per-commit diff (HEAD^2^ to HEAD^2) - CORRECT ---"
+echo "--- Per-commit diff (HEAD^2^ to HEAD^2) for drafts ---"
 git diff --name-only HEAD^2^ HEAD^2
 PERCOMMIT_DIFF_COUNT=$(git diff --name-only HEAD^2^ HEAD^2 | wc -l)
 echo "Files: $PERCOMMIT_DIFF_COUNT (should be only .gitkeep = last commit only)"
@@ -109,6 +108,15 @@ else
   echo "FAIL: Expected .gitkeep, got $PERCOMMIT_FILE"
   exit 1
 fi
+
+rustc --edition 2021 "$REPO_DIR/scripts/detect-code-changes.rs" -o "$TEMP_DIR/detect-code-changes"
+env -u GITHUB_OUTPUT GITHUB_EVENT_NAME=pull_request DETECT_FULL_PULL_REQUEST=false "$TEMP_DIR/detect-code-changes" > "$TEMP_DIR/draft.log"
+env -u GITHUB_OUTPUT GITHUB_EVENT_NAME=pull_request DETECT_FULL_PULL_REQUEST=true "$TEMP_DIR/detect-code-changes" > "$TEMP_DIR/ready.log"
+cat "$TEMP_DIR/draft.log" "$TEMP_DIR/ready.log"
+grep -qx 'any-code-changed=false' "$TEMP_DIR/draft.log"
+grep -qx 'any-code-changed=true' "$TEMP_DIR/ready.log"
+env -u GITHUB_OUTPUT GITHUB_EVENT_NAME=push "$TEMP_DIR/detect-code-changes" > "$TEMP_DIR/push.log"
+grep -qx 'any-code-changed=true' "$TEMP_DIR/push.log"
 
 echo ""
 echo "=== All tests passed ==="

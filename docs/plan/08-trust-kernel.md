@@ -5,7 +5,7 @@ Detailed instructions for the duplet-link trust kernel delivered in
 specification is [`docs/case-studies/issue-11/architecture.md`](../case-studies/issue-11/architecture.md);
 this file is the checklist.
 
-## Kernel (`src/kernel/`)
+## Kernel (`rust/src/kernel/`)
 
 - [x] `term.rs` — `Term`, `Duplet`, left-nested lists, lino round trip;
   terms are immutable and share their parts, so a copy is a reference.
@@ -21,7 +21,7 @@ this file is the checklist.
 - [x] `conformance.rs` — `.lino` suites with `case`/`given`/`include`/`bounds`/`expect`.
 - [x] `api.rs` — JSON API, `API_VERSION`, `KERNEL_VERSION`.
 
-## Importers (`src/import/`, outside the kernel)
+## Importers (`rust/src/import/`, outside the kernel)
 
 - [x] `turtle.rs` (Turtle, N-Triples, N-Quads), `rdfxml.rs`, `jsonld.rs`, `kif.rs`, `wikidata.rs`, `conceptnet.rs`, `framenet.rs` — nine formats, listed by `kernel formats`.
 - [x] `text.rs` — plain text, read into tokens between positions for the parser of `networks/grammar/`.
@@ -50,7 +50,7 @@ this file is the checklist.
 
 ## Hosts
 
-- [x] CLI `meta-ontology kernel …` (`src/kernel_cli.rs`, `src/kernel_cli/args.rs`).
+- [x] CLI `meta-ontology kernel …` (`rust/src/kernel_cli.rs`, `rust/src/kernel_cli/args.rs`).
 - [x] WASM crate `wasm/` (`kernel_alloc`, `kernel_run_json`, `kernel_free_result`).
 - [x] npm package `js/` (`kernel.mjs`, `networks.mjs`, `conformance.mjs`, `parity.mjs`, `pack-check.mjs`, tests).
 - [x] CI job "Kernel Parity (Rust/WASM/JS)": the corpus through WebAssembly, the same requests to both builds, the packed tarball unpacked elsewhere and asked.

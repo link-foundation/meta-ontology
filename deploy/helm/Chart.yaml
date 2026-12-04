@@ -1,0 +1,4 @@
+apiVersion: v2
+name: meta-ontology
+version: 0.1.0
+description: Read-only HTTP access to the meta-ontology catalog and kernel

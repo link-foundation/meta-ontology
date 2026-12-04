@@ -61,7 +61,7 @@ The error is misleading because the arguments ARE being passed, but yargs interp
 **References**:
 - [yargs/yargs#2064 - Cannot have version as both option and command](https://github.com/yargs/yargs/issues/2064)
 - [yargs version() documentation](https://yargs.js.org/docs/#api-reference-version)
-- [CycloneDX/cdxgen#83 - Warning: "version" is a reserved word](https://github.com/CycloneDX/cdxgen/issues/83)
+- [cdxgen/cdxgen#83 - Warning: "version" is a reserved word](https://github.com/cdxgen/cdxgen/issues/83)
 
 ### 2. Dual Token Support for crates.io (PR #24)
 
