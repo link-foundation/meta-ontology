@@ -9,6 +9,9 @@ PR #22 subsequently merged as `c8b9afd` while verification was running.
 Its two additional meaning-comparison regressions and case-study evidence
 are retained in the existing Rust test tree. The example now covers seven
 cases, including negative inference provenance and fact-budget boundaries.
+Its automated v0.17.0 release (`2cfe830`) was also integrated after all
+checks passed for PR revision `b71e64b`; it changes release metadata and
+the generated changelog, without changing runtime source.
 Issue #21 and the paginated comments and sub-issue endpoint contain no
 additional requirements or required sub-issues. PR #24 has no inline review
 comments or submitted reviews at the start of this continuation.
@@ -29,7 +32,7 @@ comments or submitted reviews at the start of this continuation.
   Download any failing run logs, inspect the errors, and fix their causes.
 - [ ] Refresh the PR description, check its full diff and clean local tree,
   mark it ready, and watch for review findings for up to 15 minutes.
-- [ ] Verify public Pages access and record any external deployment or
+- [x] Verify public Pages access and record any external deployment or
   first-publication requirements with concrete evidence.
 
 The original requirement map remains in [the case study](README.md).
@@ -116,10 +119,16 @@ old helper's failure with distinct attempt names; workflow tests verify all
 three steps select the same name. The retained old artifacts do not need
 to be deleted.
 
-The public explorer still returned HTTP 404 during this continuation.
-The Pages environment permits only `main`; this branch cannot complete
-production deployment without a merge. The live-access criterion remains
-unfinished until a successful authorized default-branch deployment.
+The public explorer initially returned HTTP 404 during this continuation.
+The [next main deployment](https://github.com/link-foundation/meta-ontology/actions/runs/47423420145/job/145383636216)
+succeeded. At 21:54 UTC on 2026-12-04 the public app returned HTTP 200;
+Playwright loaded its 113-concept catalog, filtered concepts, displayed
+directed relationships and mappings, and proved the bundled statement.
+A screenshot was captured and visually inspected. This deployed app is
+from `c8b9afd`; the PR's consolidated browser is verified by its own tests
+and previews. The Pages environment permits only `main`, so production
+verification of this PR's revised bundle remains unfinished until an
+authorized default-branch deployment.
 Likewise, first npm publication requires a maintainer's creation token,
 followed by trusted-publisher registration, and production OCI publication
 requires verification on `main`. PR artifact/build checks establish
