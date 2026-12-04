@@ -78,7 +78,13 @@ function go(state, changes) {
     url.searchParams.delete('concept');
     history.replaceState(null, '', url);
   }
-  location.hash = params.toString();
+  const hash = params.toString();
+  if (location.hash.slice(1) === hash) {
+    // replaceState does not notify React when only the old query changed.
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  } else {
+    location.hash = hash;
+  }
 }
 
 function networkTitle(name) {
@@ -639,7 +645,16 @@ function App() {
       </a>
       {!state.embed && (
         <header className="masthead">
-          <a className="brand" href="#" aria-label="Meta Ontology home">
+          <a
+            className="brand"
+            href="./"
+            aria-label="Meta Ontology home"
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              go(state, { source: catalogName, id: null, page: 'explore' });
+            }}
+          >
             <span className="brand-icon">
               <Icon name="brand" />
             </span>

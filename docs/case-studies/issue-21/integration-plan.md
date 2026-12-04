@@ -85,6 +85,10 @@ progressive **Show more** action. Iterative strongly connected component
 traversals classify cycles once in linear time; small model tests distinguish
 cycle edges from bridges and verify bounded overviews of a 5,001-node chain.
 Old query links remain readable and migrate to hash links on navigation.
+Returning home clears those legacy selections without reloading the app or
+discarding local imports. A reproducing browser case also covers query-only
+navigation: `history.replaceState` does not emit a hash-change notification,
+so the router explicitly synchronizes when the hash itself stays unchanged.
 The notation view normalizes the bundled concept network and renders its
 Spanish/Russian lexicons using the existing worker. All five browser cases
 pass, including translation back to English and mobile imports. Playwright

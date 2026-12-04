@@ -27,6 +27,9 @@ test('retain deployed concept links when navigating and reloading', async ({ pag
   await expect(
     page.getByRole('heading', { name: 'Definition', level: 1, exact: true }),
   ).toBeVisible();
+  await page.getByRole('link', { name: 'Meta Ontology home' }).click();
+  await expect(page.getByRole('heading', { name: 'Thing', level: 1, exact: true })).toBeVisible();
+  await page.goto('./?concept=definition');
   await page.getByRole('searchbox').fill('someone');
   await page
     .getByRole('list', { name: 'Matching concepts' })
@@ -93,6 +96,8 @@ test('open a local ontology without an HTTP service', async ({ page }) => {
   await expect(page.getByText('Opened sample.ttl')).toBeVisible();
   await expect(page.getByLabel('Ontology', { exact: true })).toHaveValue('local:sample.ttl');
   await expect(page.getByRole('button', { name: 'Copy link' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Meta Ontology home' }).click();
+  await page.getByLabel('Ontology', { exact: true }).selectOption('local:sample.ttl');
   await page.getByRole('searchbox').fill('Earth');
   await expect(
     page
