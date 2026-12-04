@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { DEFAULT_BIN, runNative } from '../../js/parity.mjs';
+import { DEFAULT_BIN, runNative } from '../../js/tests/parity.mjs';
 
 const translatorPath = process.argv[2];
 if (!translatorPath) {

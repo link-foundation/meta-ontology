@@ -2,6 +2,7 @@
 name = "meta-ontology"
 version = "0.15.0"
 edition = "2021"
+build = "rust/build.rs"
 description = "A self-describing meta-ontology stored in Links Notation on a frozen duplet-link kernel: library, CLI and WebAssembly package (public domain)."
 readme = "README.md"
 license = "Unlicense"
@@ -12,17 +13,20 @@ documentation = "https://github.com/link-foundation/meta-ontology"
 rust-version = "1.88"
 
 [workspace]
-members = ["wasm"]
+members = ["rust/wasm"]
+resolver = "2"
 
 [lib]
 name = "meta_ontology"
-path = "src/lib.rs"
+path = "rust/src/lib.rs"
 
 [[bin]]
 name = "meta-ontology"
-path = "src/main.rs"
+path = "rust/src/main.rs"
 
 [dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
 links-notation = "0.32"
 lino-arguments = "0.3"
 clap = { version = "4.4", features = ["derive", "env"] }
@@ -79,11 +83,11 @@ path = "experiments/lino_parser_limits.rs"
 
 [[test]]
 name = "unit"
-path = "tests/unit/mod.rs"
+path = "rust/tests/unit/mod.rs"
 
 [[test]]
 name = "integration"
-path = "tests/integration/mod.rs"
+path = "rust/tests/integration/mod.rs"
 
 [profile.release]
 lto = true

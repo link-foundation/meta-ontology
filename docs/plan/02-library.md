@@ -90,15 +90,15 @@ pub struct Mapping {
 
 ## Tests
 
-- `tests/unit/ontology.rs` — parse, lookup, a cycle is present.
-- `tests/unit/dictionary.rs` — definition and description, the earlier record spelling, the seed
+- `rust/tests/unit/ontology.rs` — parse, lookup, a cycle is present.
+- `rust/tests/unit/dictionary.rs` — definition and description, the earlier record spelling, the seed
   words, the mappings, the scripts of the exponents, no word that is both a
   concept and an allowed word.
-- `tests/unit/words.rs` — tokenizer fixtures.
-- `tests/unit/openmetadata.rs`, `tests/unit/ingestion.rs` — the catalog and
+- `rust/tests/unit/words.rs` — tokenizer fixtures.
+- `rust/tests/unit/openmetadata.rs`, `rust/tests/unit/ingestion.rs` — the catalog and
   ingestion contracts.
-- `tests/integration/cli.rs` — end‑to‑end CLI tests.
-- `tests/integration/kernel.rs`, `kernel_cli.rs`, `import.rs` — the kernel,
+- `rust/tests/integration/cli.rs` — end‑to‑end CLI tests.
+- `rust/tests/integration/kernel.rs`, `kernel_cli.rs`, `import.rs` — the kernel,
   its commands and the importers.
 
 ## Open questions

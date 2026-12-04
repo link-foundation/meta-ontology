@@ -139,7 +139,7 @@ enter the ontology; M1 has a "no allowed English word inside `data/`" goal.
 
 ## Tests
 
-- `tests/unit/words.rs` — fixture inputs, expected token outputs.
-- `tests/unit/dictionary.rs` — the two dictionary tests named above.
-- `tests/integration/cli.rs` — runs `check-words` on a covered text and on a
+- `rust/tests/unit/words.rs` — fixture inputs, expected token outputs.
+- `rust/tests/unit/dictionary.rs` — the two dictionary tests named above.
+- `rust/tests/integration/cli.rs` — runs `check-words` on a covered text and on a
   text with one deliberately unknown word, asserts exit code and message.

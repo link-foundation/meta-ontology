@@ -15,8 +15,8 @@ use std::process::exit;
 use walkdir::WalkDir;
 
 const MAX_LINES: usize = 1000;
-const FILE_EXTENSIONS: &[&str] = &[".rs"];
-const EXCLUDE_PATTERNS: &[&str] = &["target", ".git", "node_modules"];
+const FILE_EXTENSIONS: &[&str] = &[".rs", ".mjs", ".jsx", ".css"];
+const EXCLUDE_PATTERNS: &[&str] = &["target", ".git", "node_modules", "dist", "test-results"];
 
 fn should_exclude(path: &Path) -> bool {
     let path_str = path.to_string_lossy();
@@ -43,7 +43,7 @@ struct Violation {
 }
 
 fn main() {
-    println!("\nChecking Rust files for maximum {} lines...\n", MAX_LINES);
+    println!("\nChecking implementation files for maximum {} lines...\n", MAX_LINES);
 
     let cwd = std::env::current_dir().expect("Failed to get current directory");
     let mut violations: Vec<Violation> = Vec::new();

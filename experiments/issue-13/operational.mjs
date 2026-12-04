@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { DEFAULT_BIN, runNative } from '../../js/parity.mjs';
+import { DEFAULT_BIN, runNative } from '../../js/tests/parity.mjs';
 
 const read = (file) => readFileSync(new URL(`../../networks/${file}`, import.meta.url), 'utf8');
 const operational = read('semantics/operational.lino');

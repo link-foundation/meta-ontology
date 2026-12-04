@@ -1,0 +1,57 @@
+const registry = 'https://ghcr.io';
+const [mode, tag] = process.argv.slice(2);
+const access = mode === 'push' ? 'pull,push' : 'pull';
+const repository = process.env.GITHUB_REPOSITORY?.toLowerCase();
+if (!repository || !['push', 'public'].includes(mode)) throw new Error('Choose a registry check');
+
+async function request(path, options = {}) {
+  const url = new URL(path, registry);
+  if (url.origin !== registry) throw new Error('Registry returned an unrelated upload URL');
+  return fetch(url, { signal: AbortSignal.timeout(15_000), redirect: 'manual', ...options });
+}
+
+function requireStatus(response, expected, description) {
+  if (response.status !== expected) {
+    const status = response.status;
+    const hint = status === 401 || status === 403
+      ? mode === 'push'
+        ? 'Authenticate the workflow to the GHCR package with packages: write.'
+        : 'Make the GHCR package public in its GitHub package settings.'
+      : 'Registry state could not be verified.';
+    throw new Error(description + ' returned HTTP ' + status + '. ' + hint);
+  }
+}
+
+async function check(runtime) {
+  const image = repository + '-' + runtime;
+  const credentials = mode === 'push'
+    ? { Authorization: 'Basic ' + Buffer.from(process.env.GITHUB_ACTOR + ':' + process.env.GH_TOKEN).toString('base64') }
+    : {};
+  const scope = encodeURIComponent('repository:' + image + ':' + access);
+  const grant = await request('/token?service=ghcr.io&scope=' + scope, { headers: credentials });
+  requireStatus(grant, 200, image + ' token request');
+  const { token } = await grant.json();
+  if (!token) throw new Error(image + ' token response was empty');
+  const headers = { Authorization: 'Bearer ' + token };
+  const path = '/v2/' + image;
+
+  if (mode === 'push') {
+    const upload = await request(path + '/blobs/uploads/', { method: 'POST', headers });
+    requireStatus(upload, 202, image + ' write preflight');
+    const location = upload.headers.get('Location');
+    if (!location) throw new Error(image + ' returned no upload location');
+    const cleanup = await request(location, { method: 'DELETE', headers });
+    requireStatus(cleanup, 204, image + ' preflight cleanup');
+  } else {
+    const manifest = await request(path + '/manifests/' + tag, {
+      headers: { ...headers, Accept: 'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' },
+    });
+    requireStatus(manifest, 200, image + ':' + tag + ' anonymous pull');
+  }
+  console.log(image + ' verified for ' + mode);
+}
+
+const results = await Promise.allSettled(['rust', 'js'].map(check));
+const failed = results.filter(({ status }) => status === 'rejected');
+for (const { reason } of failed) console.error(reason.message);
+if (failed.length) process.exitCode = 1;

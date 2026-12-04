@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { DEFAULT_BIN, runNative } from '../../js/parity.mjs';
+import { DEFAULT_BIN, runNative } from '../../js/tests/parity.mjs';
 
 const theory = readFileSync(new URL('type-anchor.lino', import.meta.url), 'utf8');
 const app = (f, x) => ['apply', f, x];

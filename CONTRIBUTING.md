@@ -177,6 +177,10 @@ pub fn example_function(arg1: i32, arg2: i32) -> i32 {
 
 ## Testing Guidelines
 
+For changes to the JavaScript package or explorer, use the commands in the
+[JavaScript package guide](js/README.md). For deployment changes, use the
+[container and chart checks](docs/plan/05-microservice.md#deployment).
+
 - Write tests for all new features
 - Maintain or improve test coverage
 - Use descriptive test names
@@ -269,7 +273,7 @@ read it before changing how a file is laid out. Three rules matter most:
   several links at once (the premises of a rule), and a union type is
   defined with `or`.
 - **Meaning is data.** A new theory, rule, policy or language is a `.lino`
-  file with a conformance suite, not a change to `src/kernel/`, which is
+  file with a conformance suite, not a change to `rust/src/kernel/`, which is
   frozen.
 
 After changing data, run:
@@ -282,9 +286,9 @@ cargo run -- check-words README.md         # every word of the README is covered
 cargo test
 ```
 
-A change to `src/kernel/` or `src/import/` also has to keep the WebAssembly
-build answering like the native one: `node js/conformance.mjs` and
-`node js/parity.mjs` (see [`js/README.md`](js/README.md)).
+A change to `rust/src/kernel/` or `rust/src/import/` also has to keep the WebAssembly
+build answering like the native one: `node js/tests/conformance.mjs` and
+`node js/tests/parity.mjs` (see [`js/README.md`](js/README.md)).
 
 ## Project Structure
 
@@ -299,15 +303,15 @@ build answering like the native one: `node js/conformance.mjs` and
 ├── docs/                 # Plans and case studies
 ├── examples/             # Usage examples
 ├── experiments/          # Measurements and scripts behind the case studies
-├── js/                   # npm package: the kernel as WebAssembly with its loader
+├── js/
+│   ├── src/              # Library, CLI, HTTP service and browser
+│   └── tests/            # Tests and shared-kernel conformance
 ├── scripts/              # Rust scripts (via rust-script)
-├── src/
-│   ├── kernel/           # The frozen trust kernel
-│   ├── import/           # Readers of published ontology formats
-│   ├── lib.rs            # Library entry point
-│   └── main.rs           # Binary entry point
-├── tests/                # Unit and integration tests, fixtures
-├── wasm/                 # The kernel as a WebAssembly crate
+├── rust/
+│   ├── src/              # Library, CLI, HTTP service, importers, and kernel
+│   ├── tests/            # Unit and integration tests and fixtures
+│   └── wasm/             # WebAssembly crate and ABI tests
+├── deploy/helm/          # Helm chart
 ├── .gitignore            # Git ignore patterns
 ├── .pre-commit-config.yaml  # Pre-commit hooks
 ├── Cargo.toml            # Project configuration

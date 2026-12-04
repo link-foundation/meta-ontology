@@ -32,7 +32,7 @@ The notation `MUST` / `SHOULD` / `MAY` follows [RFC 2119](https://www.rfc-editor
 
 One ontology, two layers, one notation.
 
-- **The kernel** (`src/kernel/`, issue #11) is the foundation. It is small and
+- **The kernel** (`rust/src/kernel/`, issue #11) is the foundation. It is small and
   frozen: it stores duplet links `(id: source target)`, matches patterns over
   them, decides equivalence by bisimulation, and evaluates a goal relative to a
   context. It knows no set theory, no type theory, no OWL and no English.
@@ -158,7 +158,7 @@ Recommended endpoints: `GET /concepts`, `GET /concepts/:id`,
 The repository **MUST** ship a Web application that uses the same Rust core
 compiled to WebAssembly, with a React.js front‑end, deployed to GitHub Pages.
 The UI **MUST** show concepts and their relationships, including cycles. The
-WebAssembly build of the kernel (`wasm/`, `js/`) is the core it **MUST** use.
+WebAssembly build of the kernel (`rust/wasm/`, `js/`) is the core it **MUST** use.
 
 ## Licensing
 
@@ -188,7 +188,7 @@ indexing, associative pattern matching, cycle‑safe bisimulation with
 canonical normalisation, and context‑relative evaluation. Set theories, type
 theories, OWL/RDF, merge policies, inference rules and lexicons **MUST** be
 `.lino` data (`networks/`). Readers of foreign formats **MUST** live outside
-the kernel (`src/import/`).
+the kernel (`rust/src/import/`).
 
 ### R19 — One duplet primitive, self‑definition allowed (K5, K6, K8)
 `link`, `concept`, `type`, `term`, `object` and `class` **MUST** be instances

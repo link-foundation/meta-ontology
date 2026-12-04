@@ -78,7 +78,7 @@ requirement with its verification in
 
 | ID | Item | Status |
 |---|---|---|
-| R18 | Frozen kernel: store, match, bisimulate, evaluate (`src/kernel/`); importers outside it (`src/import/`) | ✅ |
+| R18 | Frozen kernel: store, match, bisimulate, evaluate (`rust/src/kernel/`); importers outside it (`rust/src/import/`) | ✅ |
 | R19 | Single duplet primitive, self‑definition, multiple inheritance (`networks/kernel/bootstrap.lino`) | ✅ |
 | R20 | RDF/RDFS, OWL 2 RL, ZFC, AFA, dependent type theory as `.lino`, each with a conformance suite | ✅ |
 | R21 | Data‑driven `merge` with provenance and context isolation, pattern typing, bisimulation prover, four‑valued evaluator with explicit `unknown` | ✅ |
@@ -98,7 +98,7 @@ requirement with its verification in
 | R35 | Plain text imported as tokens between positions; a chart parser written as six rules; grammars of English, Russian, Spanish and arithmetic as data | ✅ for the mechanism; 🚧 the grammars are small samples, not coverage of a language |
 
 **Exit criteria for M6 (met):** `meta-ontology kernel conformance networks/conformance -n networks`
-and `node js/conformance.mjs` pass the same corpus; `node js/parity.mjs`
+and `node js/tests/conformance.mjs` pass the same corpus; `node js/tests/parity.mjs`
 reports zero differences; `meta-ontology kernel lint networks data` reports no
 name defined twice; the audit lists one filed issue per affected repository.
 
@@ -119,7 +119,7 @@ name defined twice; the audit lists one filed issue per affected repository.
 
 Goal: deepen the dictionary without expanding scope. (This milestone was
 first called "make the kernel solid"; the word *kernel* now means
-`src/kernel/`.)
+`rust/src/kernel/`.)
 
 | Item | Status |
 |---|---|
@@ -152,42 +152,20 @@ Goal: deliver the full breadth of R2 and R3.
 **Exit:** all 65 primes have exponents in twenty languages; every mapped
 concept is aligned with its counterparts by data the kernel can prove with.
 
-## Milestone M3 — Microservice (R12) ⏳
+## Milestone M3 — Microservice (R12)
 
-Goal: serve the ontology over HTTP.
+The Rust and JavaScript CLIs both expose a `serve` command. They serve
+catalog queries in JSON or Links Notation and use the same kernel request
+contract. Docker Compose and Helm can run either service. See the
+[service guide](docs/plan/05-microservice.md).
 
-- A `meta-ontology-server` binary (or a `server` feature) using `axum` +
-  `tokio`.
-- Dictionary endpoints: `GET /healthz`, `GET /concepts`, `GET /concepts/:id`,
-  `GET /neighbors/:id`, `GET /search?q=`.
-- Kernel endpoint: `POST /kernel` takes the same JSON request the CLI
-  (`meta-ontology kernel api`) and the WebAssembly module take, and returns
-  the same response. Nothing is re‑implemented: the handler calls
-  `kernel::api::run_json`.
-- Content negotiation: `application/json` (default) and `text/lino` via
-  `Accept`.
-- Dockerfile and a smoke‑test workflow.
-- Plan: [`docs/plan/05-microservice.md`](docs/plan/05-microservice.md).
+## Milestone M4 — Web application (R13)
 
-**Exit:** a running container answers all endpoints; the parity script runs
-against the service and reports zero differences.
-
-## Milestone M4 — Web application (R13) ⏳
-
-Goal: see and explore the ontology in a browser.
-
-- The core is the package in `js/` (`meta-ontology-kernel`): the kernel
-  compiled to WebAssembly with a loader that has no dependencies. It is the
-  "same Rust core compiled to WebAssembly" that R13 asks for, and it exists.
-- A `web/` directory with `vite` + React: a graph view of concepts and links
-  with cycles emphasised, a concept panel (definitions, mappings, exponents),
-  search, a language switcher that renders through the lexicons, and a proof
-  view that shows the trace the kernel returns.
-- Deployed to GitHub Pages alongside the existing `cargo doc` artefact.
-- Plan: [`docs/plan/06-web-app.md`](docs/plan/06-web-app.md).
-
-**Exit:** `https://link-foundation.github.io/meta-ontology/app/` shows the
-graph; the existing docs page still works.
+The explorer in `js/src/browser/` provides concept search, cycle highlighting,
+source and mapping views, language selection, local import, and a kernel
+workbench. The Pages workflow builds and tests the project subpath before
+deploying it beside the Rust API docs. See the
+[browser guide](docs/plan/06-web-app.md).
 
 ## Milestone M5 — Hardening, polish, governance ⏳
 

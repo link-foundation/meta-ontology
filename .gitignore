@@ -59,3 +59,10 @@ ci-logs/
 # The kernel module copied beside its loader by `npm pack`, and the tarball
 js/kernel.wasm
 js/*.tgz
+js/catalog.json
+js/schema.json
+js/networks.json
+js/browser/dist/
+js/test-results/
+node_modules/
+js/LICENSE

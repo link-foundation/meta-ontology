@@ -1,0 +1,21 @@
+runtime: rust
+replicaCount: 1
+
+image:
+  registry: ghcr.io
+  repository: link-foundation/meta-ontology
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+service:
+  type: ClusterIP
+  port: 3000
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: "2"
+    memory: 512Mi

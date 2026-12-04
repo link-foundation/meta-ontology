@@ -1,0 +1,97 @@
+name: Repository Quality
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * 2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action || github.event_name }}-${{ (github.event.action == 'synchronize' && 'latest') || (github.event_name == 'push' && github.sha) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
+jobs:
+  quality:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check documentation and changed whitespace
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$DIFF_BASE^{commit}" 2>/dev/null; then
+            git diff --check "$DIFF_BASE" HEAD
+          fi
+          python3 scripts/check-surface-docs.py
+
+      - name: Check workflow types and shell syntax
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir=$(mktemp -d)
+          gh release download v1.7.12 -R rhysd/actionlint \
+            -p actionlint_1.7.12_linux_amd64.tar.gz -p actionlint_1.7.12_checksums.txt -D "$dir"
+          cd "$dir"
+          grep ' actionlint_1.7.12_linux_amd64.tar.gz$' actionlint_1.7.12_checksums.txt | sha256sum -c
+          tar -xzf actionlint_1.7.12_linux_amd64.tar.gz actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$dir/actionlint"
+
+      - name: Scan changes for secrets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          dir=$(mktemp -d)
+          gh release download v8.30.1 -R gitleaks/gitleaks \
+            -p gitleaks_8.30.1_linux_x64.tar.gz -p gitleaks_8.30.1_checksums.txt -D "$dir"
+          cd "$dir"
+          grep ' gitleaks_8.30.1_linux_x64.tar.gz$' gitleaks_8.30.1_checksums.txt | sha256sum -c
+          tar -xzf gitleaks_8.30.1_linux_x64.tar.gz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          if ! git cat-file -e "$DIFF_BASE^{commit}" 2>/dev/null; then
+            DIFF_BASE=HEAD^
+          fi
+          "$dir/gitleaks" git --redact --log-opts="$DIFF_BASE..HEAD"
+
+      - name: Audit workflow security
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false
+          min-severity: high
+          version: v1.33.1
+          inputs: .github/workflows
+
+  dependencies:
+    name: Audit Cargo and npm lockfiles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: npm --prefix js audit --audit-level=high
+      - name: Audit Rust dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir=$(mktemp -d)
+          gh release download cargo-audit/v0.23.0 -R rustsec/rustsec \
+            -p cargo-audit-x86_64-unknown-linux-gnu-v0.23.0.tgz -D "$dir"
+          tar -xzf "$dir/cargo-audit-x86_64-unknown-linux-gnu-v0.23.0.tgz" -C "$dir"
+          auditor=$(find "$dir" -type f -name cargo-audit)
+          "$auditor" audit

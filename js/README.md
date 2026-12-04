@@ -3,7 +3,7 @@
 The frozen duplet-link trust kernel of
 [meta-ontology](https://github.com/link-foundation/meta-ontology) as one
 WebAssembly module and a loader with no dependencies. It is the same source
-as the Rust build (`src/kernel` and `src/import`, compiled by path), it
+as the Rust build (`rust/src/kernel` and `rust/src/import`, compiled by path), it
 answers the same JSON command API, and CI compares the two answer by answer.
 
 ```js
@@ -56,17 +56,59 @@ selected context and package. [Semantic execution API](https://github.com/link-f
 `meta-ontology-kernel/networks` reads networks from disk under Node the way
 the Rust CLI does (a file, a directory, or `name=path`).
 
-## Working on it
+## Catalog, CLI, and HTTP
 
-```sh
-npm run build        # cargo build of the wasm crate
-npm test             # node:test cases
-npm run conformance  # the whole corpus under networks/conformance
-npm run parity       # the same requests to the Rust CLI and to the module
-npm run pack-check   # pack, unpack elsewhere, ask the packed kernel
-```
+~~~js
+import { loadKernel } from 'meta-ontology-kernel';
+import { loadCatalog, queryCatalog } from 'meta-ontology-kernel/catalog';
 
-`npm pack` copies the built module to `kernel.wasm` first (`prepack`), so the
-tarball is self-contained. Publishing it to a registry is a maintainer's
-step: it needs the registry's credentials, which this repository does not
-hold.
+const kernel = await loadKernel();
+const catalog = await loadCatalog();
+const response = queryCatalog(kernel, catalog, ['search'], { q: 'thing' });
+console.log(JSON.parse(response.body));
+~~~
+
+Install with `npm install -g meta-ontology-kernel` after publication. From
+a checkout, use `node js/src/cli.mjs` in place of `meta-ontology-js`.
+
+~~~sh
+meta-ontology-js show thing
+meta-ontology-js search thing --limit 3
+meta-ontology-js neighbors thing --lino
+meta-ontology-js kernel hash --network networks/kernel
+meta-ontology-js kernel api < requests.ndjson
+meta-ontology-js serve --bind 127.0.0.1:3000
+~~~
+
+The JSON API accepts every portable kernel operation. The native CLI also
+provides direct editing and validation of the Links Notation dictionary
+directory and native filesystem spill for large merges. The JavaScript
+service can read a replacement catalog snapshot with `--catalog`.
+
+In a bundler use `import wasm from 'meta-ontology-kernel/kernel.wasm?url'` and
+pass the URL to the browser `loadKernel` export. The browser catalog export
+accepts a source URL or object. See the [service guide](../docs/plan/05-microservice.md)
+and [browser guide](../docs/plan/06-web-app.md).
+
+## Development
+
+From the repository root:
+
+~~~sh
+rustup target add wasm32-unknown-unknown
+cargo build --locked --bin meta-ontology
+npm --prefix js ci
+npm --prefix js run build
+npm --prefix js run bundle
+npm --prefix js test
+npm --prefix js run conformance
+npm --prefix js run parity
+npm --prefix js run pack-check
+~~~
+
+Packing includes the built kernel, the catalog and schema, the network
+index, the CLI, and the runtime modules. The release workflow derives the npm
+version from the Cargo release tag. The first publication requires an npm
+package creation token stored as `NPM_TOKEN` and a `bootstrap-npm` release run on `main`.
+After publishing, register the `release.yml` GitHub Actions workflow as a
+trusted publisher in npm and remove the bootstrap secret.

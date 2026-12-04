@@ -346,3 +346,12 @@ too: allowlist english adverb
 twice: allowlist english adverb
 upload: allowlist programming term
 vision: allowlist english noun
+browse: allowlist english verb
+browser: allowlist programming term
+deployment: allowlist programming term
+explorer: allowlist programming term
+javascript: allowlist proper noun JavaScript language
+pages: allowlist proper noun GitHub Pages
+proof: allowlist mathematics term
+service: allowlist programming term
+workbench: allowlist programming term

@@ -1,0 +1,8 @@
+apiVersion: v2
+name: meta-ontology
+description: The meta-ontology catalog and shared kernel HTTP API
+type: application
+version: 0.1.0
+appVersion: latest
+sources:
+  - https://github.com/link-foundation/meta-ontology

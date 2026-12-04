@@ -157,7 +157,7 @@ inside its definition
 ## Validation rules
 
 Each rule is kept by a test over the shipped files
-(`tests/unit/dictionary.rs`, `tests/integration/kernel.rs`):
+(`tests/unit/dictionary.rs`, `rust/tests/integration/kernel.rs`):
 
 1. A name is defined once (`kernel lint data`), and no two files of `data/`
    define one name differently. Descriptions of one concept that stand in

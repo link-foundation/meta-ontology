@@ -1,7 +1,7 @@
 {
   "name": "meta-ontology-kernel",
   "version": "0.1.0",
-  "description": "The frozen duplet-link trust kernel of meta-ontology as a WebAssembly module with a dependency-free loader: one JSON command API, the same answers as the Rust build.",
+  "description": "Meta-ontology library, CLI, and service on the shared WebAssembly kernel.",
   "license": "Unlicense",
   "repository": {
     "type": "git",
@@ -9,28 +9,68 @@
     "directory": "js"
   },
   "type": "module",
-  "main": "./kernel.mjs",
+  "main": "./src/kernel.mjs",
   "exports": {
-    ".": "./kernel.mjs",
-    "./networks": "./networks.mjs",
-    "./kernel.wasm": "./kernel.wasm"
+    ".": {
+      "node": "./src/kernel.mjs",
+      "default": "./src/browser-kernel.mjs"
+    },
+    "./catalog": {
+      "node": "./src/node-catalog.mjs",
+      "default": "./src/catalog.mjs"
+    },
+    "./networks": "./src/networks.mjs",
+    "./service": "./src/service.mjs",
+    "./kernel.wasm": "./kernel.wasm",
+    "./catalog.json": "./catalog.json",
+    "./schema.json": "./schema.json",
+    "./networks.json": "./networks.json"
   },
   "files": [
-    "kernel.mjs",
-    "networks.mjs",
+    "src/*.mjs",
     "kernel.wasm",
-    "README.md"
+    "catalog.json",
+    "schema.json",
+    "networks.json",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "cargo build --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm --manifest-path ../Cargo.toml",
-    "bundle": "node bundle.mjs",
-    "prepack": "node bundle.mjs",
-    "test": "node --test test/*.test.mjs",
-    "conformance": "node conformance.mjs",
-    "parity": "node parity.mjs",
-    "pack-check": "node pack-check.mjs"
+    "bundle": "node scripts/bundle.mjs",
+    "prepack": "node scripts/bundle.mjs",
+    "test": "node --test --test-timeout=30000 tests/*.test.mjs",
+    "conformance": "node tests/conformance.mjs",
+    "parity": "node tests/parity.mjs",
+    "pack-check": "node tests/pack-check.mjs",
+    "web:build": "vite build browser --config browser/vite.config.mjs",
+    "web:dev": "vite browser --config browser/vite.config.mjs",
+    "web:preview": "vite preview browser --config browser/vite.config.mjs",
+    "web:test": "playwright test --config tests/browser/playwright.config.mjs",
+    "lint": "eslint src tests browser scripts",
+    "format": "prettier --write \"src/browser/**/*.{mjs,jsx,css}\" \"src/{browser-kernel,catalog,cli,node-catalog,service,wasm}.mjs\" \"tests/browser/*.mjs\" tests/surfaces.test.mjs scripts/release.mjs",
+    "format:check": "prettier --check \"src/browser/**/*.{mjs,jsx,css}\" \"src/{browser-kernel,catalog,cli,node-catalog,service,wasm}.mjs\" \"tests/browser/*.mjs\" tests/surfaces.test.mjs scripts/release.mjs"
   },
   "engines": {
     "node": ">=20"
+  },
+  "bin": {
+    "meta-ontology-js": "./src/cli.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/dm-sans": "5.2.8",
+    "@fontsource/ibm-plex-mono": "5.2.7",
+    "@link-foundation/ui-react": "0.1.1",
+    "@playwright/test": "1.61.0",
+    "@xyflow/react": "12.11.1",
+    "eslint": "10.16.0",
+    "prettier": "3.10.2",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "vite": "7.3.8"
+  },
+  "overrides": {
+    "rollup": "4.59.0",
+    "esbuild": "0.28.1"
   }
 }

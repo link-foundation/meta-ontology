@@ -3,8 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { loadKernel } from '../../js/kernel.mjs';
-import { DEFAULT_BIN, runNative } from '../../js/parity.mjs';
+import { loadKernel } from '../../js/src/kernel.mjs';
+import { DEFAULT_BIN, runNative } from '../../js/tests/parity.mjs';
 import { corpus } from './corpus.mjs';
 import { checkMappings, checkModels, interpretation } from './evaluate.mjs';
 import { inspect, readFragment } from './protocol.mjs';
