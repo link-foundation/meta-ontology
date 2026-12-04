@@ -24,6 +24,8 @@ comments or submitted reviews at the start of this continuation.
 - [x] Preserve the graph and mappings commands, catalog SDK and HTTP
   contracts, codec negotiation, CommonMark scanner, embedded catalog,
   meaning-comparison example, and the newly merged ontology data.
+- [x] Retain the deployed browser's whole-catalog overview, concept query
+  permalinks, and translated Links Notation alongside the consolidated UI.
 - [x] Retain dependency, documentation, workflow security and runtime-limit
   checks, with the current source and artifact paths.
 - [x] Run the configured hook checks directly because `pre-commit` is
@@ -43,13 +45,13 @@ existing distribution documentation must point to those maintained paths.
 
 The merged tree passed Rust formatting, Clippy with warnings denied, and
 318 native Rust tests (including the seven meaning-comparison example tests).
-The JavaScript suite passed 35 tests. The native/WASM parity battery compared
+The JavaScript suite passed 37 tests. The native/WASM parity battery compared
 168 requests with zero differences, and the conformance suites passed.
 The npm archive was installed outside the checkout and exercised through
 its kernel, CLI, and LiNo HTTP service. Its pack result parser supports both
 npm 11's array and npm 12's package-keyed object.
 
-Chromium passed both browser scenarios at `/meta-ontology/app/`: catalog
+Chromium passed five browser scenarios at `/meta-ontology/app/`: catalog
 navigation, cycles, search, translations, persistent links, a kernel proof,
 and a local Turtle import on a mobile viewport. The current
 [explorer](../../screenshots/ontology-explorer.png) and
@@ -72,6 +74,22 @@ and HTTP health checks. The production library export names remain available.
 The object-based compatibility service factory also reproduced an HTTP 500
 because it received JSON text instead of a parsed object. A mocked regression
 now passes, and both HTTP hosts retain their `Allow` headers on HTTP 405.
+
+A comparison with the deployed browser also reproduced three UI regressions:
+the consolidated graph lacked **Browse all**, ignored existing `?concept=…`
+links, and omitted the translated **Links Notation** view. Browser tests failed
+on each missing feature before the correction. The overview now displays all
+113 catalog concepts and 239 directed links, retains selection, and returns
+to **Focus concept**. Larger imports initially display 200 concepts with a
+progressive **Show more** action. Iterative strongly connected component
+traversals classify cycles once in linear time; small model tests distinguish
+cycle edges from bridges and verify bounded overviews of a 5,001-node chain.
+Old query links remain readable and migrate to hash links on navigation.
+The notation view normalizes the bundled concept network and renders its
+Spanish/Russian lexicons using the existing worker. All five browser cases
+pass, including translation back to English and mobile imports. Playwright
+captured and verified the [before](../../screenshots/ontology-overview-before.png)
+and [after](../../screenshots/ontology-overview-after.png) screenshots.
 
 The documentation, dependency-audit, and workflow-lint workflows inherited
 from `main` now use the same cancellation policy as the other checks:

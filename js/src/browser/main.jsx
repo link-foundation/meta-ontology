@@ -12,6 +12,7 @@ import { filterNodes, indexCatalog, indexFacts, neighborhood } from './model.mjs
 import { runKernel } from './kernel-client.mjs';
 import { Graph } from './graph.jsx';
 import { Workbench } from './workbench.jsx';
+import { Notation } from './notation.jsx';
 import './style.css';
 
 const catalogName = 'catalog';
@@ -57,7 +58,7 @@ function locationState() {
   const params = new URLSearchParams(location.hash.slice(1));
   return {
     source: params.get('network') || catalogName,
-    id: params.get('concept'),
+    id: params.get('concept') ?? new URLSearchParams(location.search).get('concept'),
     page: params.get('view') === 'kernel' ? 'kernel' : 'explore',
     embed: params.has('embed') || new URLSearchParams(location.search).get('embed') === '1',
   };
@@ -70,6 +71,13 @@ function go(state, changes) {
   if (id) params.set('concept', id);
   if (page === 'kernel') params.set('view', 'kernel');
   if (embed) params.set('embed', '1');
+  // Migrate old query permalinks when navigating so their selection cannot
+  // override a cleared concept in the canonical hash URL.
+  const url = new URL(location.href);
+  if (url.searchParams.has('concept')) {
+    url.searchParams.delete('concept');
+    history.replaceState(null, '', url);
+  }
   location.hash = params.toString();
 }
 
@@ -219,6 +227,7 @@ function Explorer({ state, catalog, networks, imported, setImported, setActiveNe
   const [query, setQuery] = useState('');
   const [direction, setDirection] = useState('both');
   const [mode, setMode] = useState('graph');
+  const [all, setAll] = useState(false);
   const [language, setLanguage] = useState('en');
   const [remote, setRemote] = useState(null);
   const [importStatus, setImportStatus] = useState('');
@@ -478,13 +487,22 @@ function Explorer({ state, catalog, networks, imported, setImported, setActiveNe
             <button aria-pressed={mode === 'source'} onClick={() => setMode('source')}>
               Source
             </button>
+            <button aria-pressed={mode === 'notation'} onClick={() => setMode('notation')}>
+              Links Notation
+            </button>
           </div>
+          {mode === 'graph' && (
+            <button className="quiet-button" aria-pressed={all} onClick={() => setAll(!all)}>
+              {all ? 'Focus concept' : 'Browse all'}
+            </button>
+          )}
           <label className="sr-only" htmlFor="direction">
             Relationship direction
           </label>
           <select
             id="direction"
-            value={direction}
+            value={all ? 'both' : direction}
+            disabled={all || mode !== 'graph'}
             onChange={(event) => setDirection(event.target.value)}
           >
             <option value="both">All directions</option>
@@ -504,7 +522,9 @@ function Explorer({ state, catalog, networks, imported, setImported, setActiveNe
             <option value="ru">Русский</option>
           </select>
         </div>
-        {mode === 'source' ? (
+        {mode === 'notation' ? (
+          <Notation entry={entry} networks={networks} language={language} />
+        ) : mode === 'source' ? (
           <div className="source-view">
             <div className="section-label">
               {entry
@@ -519,12 +539,13 @@ function Explorer({ state, catalog, networks, imported, setImported, setActiveNe
           </div>
         ) : selected ? (
           <Graph
-            key={selected.id}
+            key={`${state.source}-${selected.id}-${all}`}
             model={model}
             selected={selected}
             adjacent={adjacent}
             select={select}
             direction={direction}
+            all={all}
           />
         ) : (
           <div className="graph-message" role="status">

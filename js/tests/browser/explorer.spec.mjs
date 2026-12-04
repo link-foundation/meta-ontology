@@ -1,5 +1,53 @@
 import { expect, test } from '@playwright/test';
 
+test('browse the entire catalog and return to the selected concept', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByRole('heading', { name: 'Thing', level: 1, exact: true })).toBeVisible();
+  await page.getByLabel('Relationship direction').selectOption('out');
+  const graphNodes = page.locator('.react-flow__node');
+  const focusedCount = await graphNodes.count();
+  await expect(page.getByRole('button', { name: 'Browse all', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Browse all', exact: true }).click();
+  await expect(page.getByLabel('Relationship direction')).toBeDisabled();
+  await expect(page.getByLabel('Relationship direction')).toHaveValue('both');
+  const conceptCount = await page.locator('.list-heading span').last().textContent();
+  await expect(graphNodes).toHaveCount(Number(conceptCount));
+  expect(await graphNodes.count()).toBeGreaterThan(focusedCount);
+  await expect(page.locator('.react-flow__edge[aria-label$=", cycle"]').first()).toBeAttached();
+  await page.locator('.react-flow__node[aria-label="someone"]').click();
+  await expect(graphNodes).toHaveCount(Number(conceptCount));
+  await page.getByRole('button', { name: 'Focus concept', exact: true }).click();
+  await expect(page.getByLabel('Relationship direction')).toHaveValue('out');
+  await expect(page.getByRole('heading', { name: 'someone', level: 1, exact: true })).toBeVisible();
+  await expect.poll(() => graphNodes.count()).toBeLessThan(Number(conceptCount));
+});
+
+test('retain deployed concept links when navigating and reloading', async ({ page }) => {
+  await page.goto('./?concept=definition');
+  await expect(
+    page.getByRole('heading', { name: 'Definition', level: 1, exact: true }),
+  ).toBeVisible();
+  await page.getByRole('searchbox').fill('someone');
+  await page
+    .getByRole('list', { name: 'Matching concepts' })
+    .getByRole('button', { name: 'someone', exact: true })
+    .click();
+  expect(new URL(page.url()).searchParams.has('concept')).toBe(false);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'someone', level: 1, exact: true })).toBeVisible();
+});
+
+test('show translated Links Notation for the catalog', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByRole('button', { name: 'Links Notation', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Links Notation', exact: true }).click();
+  await expect(page.locator('.source-view pre')).toContainText('thing');
+  await page.getByLabel('Ontology language').selectOption('ru');
+  await expect(page.locator('.source-view pre')).toContainText(/\p{Script=Cyrillic}/u);
+  await page.getByLabel('Ontology language').selectOption('en');
+  await expect(page.locator('.source-view pre')).not.toContainText(/\p{Script=Cyrillic}/u);
+});
+
 test('browse catalog, follow cycle relationships and open the kernel workbench', async ({
   page,
 }) => {

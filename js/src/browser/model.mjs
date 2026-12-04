@@ -59,23 +59,56 @@ function indexGraph(nodes, rawEdges) {
     incoming.get(edge.to).push(indexed);
     outgoing.get(edge.from).push(indexed);
   }
+  const components = strongComponents(nodes, incoming, outgoing);
+  for (const edge of edges) edge.cycle = components.get(edge.from) === components.get(edge.to);
   return { nodes, byId, incoming, outgoing, edges };
 }
 
-function reaches(model, from, to) {
-  const seen = new Set([from]);
-  const pending = [from];
-  while (pending.length) {
-    const id = pending.pop();
-    if (id === to) return true;
-    for (const edge of model.outgoing.get(id)) {
-      if (!seen.has(edge.to)) {
+// Iterative Kosaraju traversal: mark every cycle in O(nodes + edges), including
+// imported networks whose depth would overflow a recursive traversal.
+function strongComponents(nodes, incoming, outgoing) {
+  const seen = new Set();
+  const order = [];
+  for (const { id } of nodes) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const pending = [[id, 0]];
+    while (pending.length) {
+      const frame = pending.at(-1);
+      const edge = outgoing.get(frame[0])[frame[1]++];
+      if (!edge) {
+        order.push(frame[0]);
+        pending.pop();
+      } else if (!seen.has(edge.to)) {
         seen.add(edge.to);
-        pending.push(edge.to);
+        pending.push([edge.to, 0]);
       }
     }
   }
-  return false;
+  const components = new Map();
+  for (const root of order.reverse()) {
+    if (components.has(root)) continue;
+    components.set(root, root);
+    const pending = [root];
+    while (pending.length) {
+      for (const { from } of incoming.get(pending.pop())) {
+        if (components.has(from)) continue;
+        components.set(from, root);
+        pending.push(from);
+      }
+    }
+  }
+  return components;
+}
+
+export function overview(model, selected, limit = 200) {
+  const nodes = model.nodes.slice(0, limit);
+  if (!nodes.some(({ id }) => id === selected.id)) nodes[nodes.length - 1] = selected;
+  const visible = new Set(nodes.map(({ id }) => id));
+  return {
+    nodes,
+    edges: model.edges.filter(({ from, to }) => visible.has(from) && visible.has(to)),
+  };
 }
 
 export function neighborhood(model, id, direction = 'both') {
@@ -84,15 +117,12 @@ export function neighborhood(model, id, direction = 'both') {
     ...(direction !== 'in' ? model.outgoing.get(id) : []),
   ];
   const seen = new Set();
-  const cycles = new Map();
   return adjacent.flatMap((edge) => {
     if (seen.has(edge.key)) return [];
     seen.add(edge.key);
     const outgoing = edge.from === id;
     const other = outgoing ? edge.to : edge.from;
-    const cacheKey = JSON.stringify([other, outgoing]);
-    if (!cycles.has(cacheKey)) cycles.set(cacheKey, reaches(model, edge.to, edge.from));
-    return [{ ...edge, outgoing, other, cycle: cycles.get(cacheKey) }];
+    return [{ ...edge, outgoing, other }];
   });
 }
 

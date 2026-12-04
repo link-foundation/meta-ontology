@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { overview } from './model.mjs';
 
 const edgeColor = '#638984';
 const cycleColor = '#e6ae73';
@@ -18,7 +19,7 @@ function ConceptNode({ data }) {
 
 const nodeTypes = { concept: ConceptNode };
 
-function layout(model, selected, adjacent, limit) {
+function layout(model, selected, adjacent, limit, all) {
   const incoming = [];
   const outgoing = [];
   const visible = new Set([selected.id]);
@@ -36,9 +37,16 @@ function layout(model, selected, adjacent, limit) {
     data: { label: model.byId.get(id).label, active: selected.id === id },
   });
   const col = (ids, x) => ids.map((id, i) => position(id, x, (i - (ids.length - 1) / 2) * 70));
+  const view = all ? overview(model, selected, limit) : null;
+  const columns = view ? Math.ceil(Math.sqrt(view.nodes.length)) : 0;
+  const nodes = view
+    ? view.nodes.map(({ id }, index) =>
+        position(id, (index % columns) * 235, Math.floor(index / columns) * 85),
+      )
+    : [...col(incoming, -320), position(selected.id, 0, 0), ...col(outgoing, 320)];
   const edges = new Map();
-  for (const edge of adjacent) {
-    if (!visible.has(edge.other)) continue;
+  for (const edge of view?.edges ?? adjacent) {
+    if (!all && !visible.has(edge.other)) continue;
     const key = JSON.stringify([edge.from, edge.to]);
     if (edges.has(key)) continue;
     const color = edge.cycle ? cycleColor : edgeColor;
@@ -46,7 +54,7 @@ function layout(model, selected, adjacent, limit) {
       id: key,
       source: edge.from,
       target: edge.to,
-      type: 'smoothstep',
+      type: all ? 'default' : 'smoothstep',
       markerEnd: { type: MarkerType.ArrowClosed, color },
       style: { stroke: color, strokeWidth: 1.5, strokeDasharray: edge.cycle ? '4 3' : undefined },
       ariaLabel: `${model.byId.get(edge.from).label} to ${model.byId.get(edge.to).label}${edge.cycle ? ', cycle' : ''}`,
@@ -54,22 +62,26 @@ function layout(model, selected, adjacent, limit) {
     });
   }
   return {
-    nodes: [...col(incoming, -320), position(selected.id, 0, 0), ...col(outgoing, 320)],
+    nodes,
     edges: [...edges.values()],
   };
 }
 
-export function Graph({ model, selected, adjacent, select, direction }) {
-  const [limit, setLimit] = useState(10);
+export function Graph({ model, selected, adjacent, select, direction, all }) {
+  const [page, setPage] = useState(1);
+  const step = all ? 200 : 10;
+  const limit = page * step;
   const { nodes, edges } = useMemo(
-    () => layout(model, selected, adjacent, limit),
-    [model, selected, adjacent, limit],
+    () => layout(model, selected, adjacent, limit, all),
+    [model, selected, adjacent, limit, all],
   );
-  const total = new Set(adjacent.map(({ other }) => other).filter((id) => id !== selected.id)).size;
+  const total = all
+    ? model.nodes.length
+    : new Set(adjacent.map(({ other }) => other).filter((id) => id !== selected.id)).size;
   return (
     <div className="graph-area" aria-label="Concept relationship graph">
       <ReactFlow
-        key={`${selected.id}-${limit}-${direction}`}
+        key={`${all ? 'all' : selected.id}-${limit}-${direction}`}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -90,6 +102,9 @@ export function Graph({ model, selected, adjacent, select, direction }) {
         <Controls showInteractive={false} />
       </ReactFlow>
       <div className="graph-legend">
+        <span aria-label="Graph size">
+          {nodes.length} concepts · {edges.length} links
+        </span>
         <span>
           <i /> Relationship
         </span>
@@ -97,7 +112,7 @@ export function Graph({ model, selected, adjacent, select, direction }) {
           <i className="cycle-line" /> Cycle
         </span>
         {total > limit && (
-          <button className="text-button" onClick={() => setLimit(limit + 10)}>
+          <button className="text-button" onClick={() => setPage(page + 1)}>
             Show more ({total - limit})
           </button>
         )}
