@@ -79,7 +79,7 @@ export async function createService({ catalogFile, wasm = DEFAULT_WASM } = {}) {
 export function createOntologyServer(catalog, kernel) {
   return ontologyServer(catalog.document, kernel, async (input) => ({
     status: 200,
-    body: kernel.runJson ? kernel.runJson(input) : JSON.stringify(kernel.run(input)),
+    body: kernel.runJson ? kernel.runJson(input) : JSON.stringify(kernel.run(JSON.parse(input))),
   }));
 }
 
@@ -92,7 +92,10 @@ function ontologyServer(catalog, kernel, run) {
       if (!media)
         return fail(response, 406, 'no available representation matches the Accept header');
       if (url.pathname === '/kernel') {
-        if (request.method !== 'POST') return fail(response, 405, 'method not allowed');
+        if (request.method !== 'POST') {
+          response.setHeader('Allow', 'POST');
+          return fail(response, 405, 'method not allowed');
+        }
         const type = request.headers['content-type']?.split(';')[0].trim().toLowerCase();
         if (type !== 'application/json' && !/^application\/[^/]+\+json$/.test(type ?? ''))
           return fail(response, 415, 'send the kernel request as application/json');
@@ -122,8 +125,10 @@ function ontologyServer(catalog, kernel, run) {
           response,
         );
       }
-      if (!['GET', 'HEAD'].includes(request.method))
+      if (!['GET', 'HEAD'].includes(request.method)) {
+        response.setHeader('Allow', 'GET, HEAD');
         return fail(response, 405, 'method not allowed');
+      }
       let path;
       try {
         path = url.pathname.slice(1).split('/').map(decodeURIComponent);

@@ -36,7 +36,7 @@ existing distribution documentation must point to those maintained paths.
 
 The merged tree passed Rust formatting, Clippy with warnings denied, and
 316 native Rust tests (including the five meaning-comparison example tests).
-The JavaScript suite passed 33 tests. The native/WASM parity battery compared
+The JavaScript suite passed 34 tests. The native/WASM parity battery compared
 168 requests with zero differences, and the conformance suites passed.
 The npm archive was installed outside the checkout and exercised through
 its kernel, CLI, and LiNo HTTP service. Its pack result parser supports both
@@ -62,6 +62,9 @@ environment variables, and multiword search arguments. These forms are restored
 alongside the new commands. `js/tests/cli-compatibility.test.mjs` reproduced the
 regressions before the correction and passes afterward, including service startup
 and HTTP health checks. The production library export names remain available.
+The object-based compatibility service factory also reproduced an HTTP 500
+because it received JSON text instead of a parsed object. A mocked regression
+now passes, and both HTTP hosts retain their `Allow` headers on HTTP 405.
 
 ## Production criteria still requiring external verification
 

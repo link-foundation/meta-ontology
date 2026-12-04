@@ -50,7 +50,7 @@ pub fn serve(bind: SocketAddr, ontology: &meta_ontology::Ontology) -> io::Result
                 Router::new()
                     .route(
                         "/kernel",
-                        post(kernel).fallback(|| async { error(405, "method not allowed") }),
+                        post(kernel).fallback(|| async { method_not_allowed("POST") }),
                     )
                     .fallback(catalog)
                     .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
@@ -80,13 +80,21 @@ fn error(status: u16, message: &str) -> Response {
     )
 }
 
+fn method_not_allowed(allow: &'static str) -> Response {
+    let mut response = error(405, "method not allowed");
+    response
+        .headers_mut()
+        .insert(header::ALLOW, allow.parse().expect("HTTP methods"));
+    response
+}
+
 async fn catalog(
     State(state): State<Server>,
     Query(query): Query<HashMap<String, String>>,
     request: Request,
 ) -> Response {
     if request.method() != Method::GET && request.method() != Method::HEAD {
-        return error(405, "method not allowed");
+        return method_not_allowed("GET, HEAD");
     }
     let raw = request.uri().path().trim_start_matches('/');
     let parts = raw.split('/').map(decode_path).collect::<Option<Vec<_>>>();

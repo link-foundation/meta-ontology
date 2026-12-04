@@ -75,6 +75,15 @@ test('native and WASM HTTP hosts expose the same catalog and proof', async (t) =
   }
 
   for (const url of [nativeUrl, jsUrl]) {
+    for (const [path, method, allow] of [
+      ['/kernel', 'GET', 'POST'],
+      ['/concepts', 'PUT', 'GET, HEAD'],
+    ]) {
+      const response = await fetch(url + path, { method });
+      assert.equal(response.status, 405);
+      assert.equal(response.headers.get('allow'), allow);
+      await response.body.cancel();
+    }
     const search = await fetch(`${url}/search?q=thing`);
     assert.ok(Array.isArray(await search.json()), 'search keeps its array response');
     const neighbors = await fetch(`${url}/neighbors/thing`);
@@ -130,4 +139,26 @@ test('native and WASM HTTP hosts expose the same catalog and proof', async (t) =
   const proof = await rust.json();
   assert.equal(proof.verdict, 'proven');
   assert.deepEqual(await js.json(), proof);
+});
+
+test('the compatibility service factory accepts an object-based kernel', async (t) => {
+  const catalog = openCatalog({ schema_version: 1, concepts: [], relationships: [] });
+  const request = { command: 'version' };
+  const result = { ok: true, api: '1' };
+  const server = createOntologyServer(catalog, {
+    run(input) {
+      assert.deepEqual(input, request);
+      return result;
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/kernel`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), result);
 });
