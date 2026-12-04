@@ -406,7 +406,11 @@ pub fn run_json(request: &str) -> String {
     serde_json::from_str::<Value>(request).map_or_else(
         // The kernel words the error for a request that is not JSON.
         |_| kernel::api::run_json(request),
-        |value| run_value(&value).to_string(),
+        |value| {
+            let mut response = run_value(&value);
+            response.sort_all_objects();
+            response.to_string()
+        },
     )
 }
 

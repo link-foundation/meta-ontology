@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { foundationCases, groundingDiagnostics, groundingRequests, mergedProofRequests,
-  mergeRequest, semanticRequests } from '../../examples/grounded/requests.mjs';
+import {
+  foundationCases,
+  groundingDiagnostics,
+  groundingRequests,
+  mergedProofRequests,
+  mergeRequest,
+  semanticRequests,
+} from '../../examples/grounded/requests.mjs';
 import { runEngines } from '../../examples/grounded/engines.mjs';
 import { loadKernel } from '../src/kernel.mjs';
 
@@ -28,8 +34,12 @@ test('grounded proofs run over replaceable foundations and replay in WebAssembly
   const documents = groundingRequests().filter(({ operation }) => operation === 'encode-document');
   for (const request of documents) {
     const packed = kernel.run(request);
-    const decoded = kernel.run({ command: 'grounded', operation: 'decode-document',
-      network: packed.network, entry: packed.entry });
+    const decoded = kernel.run({
+      command: 'grounded',
+      operation: 'decode-document',
+      network: packed.network,
+      entry: packed.entry,
+    });
     assert.deepEqual(decoded.document, request.document);
   }
 });
@@ -62,8 +72,19 @@ test('grounded diagnostics distinguish missing admission, malformed inputs and b
 test('semantic execution shares finite classes and replays only the admitted scope', async () => {
   const kernel = await loadKernel();
   const requests = semanticRequests();
-  const [inspect, original, alternate, occurrence, mirror, memberships, limit, cyclic,
-    merged, admitted, foreign] = requests.map((request) => kernel.run(request));
+  const [
+    inspect,
+    original,
+    alternate,
+    occurrence,
+    mirror,
+    memberships,
+    limit,
+    cyclic,
+    merged,
+    admitted,
+    foreign,
+  ] = requests.map((request) => kernel.run(request));
   assert.equal(inspect.links, 104);
   assert.equal(inspect.grounded_classes, 103);
   assert.equal(inspect.comparison.occurrence, false);

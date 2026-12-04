@@ -24,18 +24,18 @@ when running from a checkout.
 | GET | /catalog | Versioned catalog interchange document |
 | GET | /concepts | Page of concepts, with an exclusive name cursor in `next` |
 | GET | /concepts/{id} | Concept by ID, canonical name, or alias |
-| GET | /concepts/{id}/neighbors | Explicit and definition-word edges |
+| GET | /concepts/{id}/neighbors | Neighbor concepts with incoming and outgoing flags |
 | GET | /neighbors/{id} | Alias for the concept neighbors route |
 | GET | /search | Ranked matches from the catalog |
 | GET | /mappings/{id} | External vocabulary references |
 | GET | /exponents/{id} | Exponents by language |
 | POST | /kernel | Shared kernel JSON request and response |
 
-Use `limit` from 1 to 100 and `after` for listing, `q` and `limit` for
+Use `limit` (clamped to 1–250) and `after` for listing, `q` and `limit` for
 search, `dir=in|out|both` for neighbors, and `lang` for exponents. GET
 routes default to JSON and support `Accept: text/lino`. The latter represents
-objects, fields, arrays, and scalar values as typed Links Notation links.
-Errors and kernel responses use JSON.
+objects and scalar values with `lino-objects-codec`, matching the JavaScript SDK.
+Kernel responses also support this representation. Errors use JSON.
 
 Both hosts support `META_ONTOLOGY_BIND` and default to `127.0.0.1:3000`.
 The native binary also supports `--data` or `META_ONTOLOGY_DATA` to replace

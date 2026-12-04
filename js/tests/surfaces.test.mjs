@@ -85,7 +85,7 @@ test('native and JavaScript HTTP endpoints share catalog semantics and the kerne
     ['/search?q=thing', 200],
     ['/concepts/thing', 200, { accept: 'text/lino' }],
     ['/concepts/no-such-concept', 404],
-    ['/concepts?limit=0', 400],
+    ['/concepts?limit=invalid', 400],
     ['/concepts/thing/neighbors?dir=left', 400],
     ['/%C3', 400],
     ['/kernel', 405],
@@ -96,8 +96,8 @@ test('native and JavaScript HTTP endpoints share catalog semantics and the kerne
     ]);
     assert.equal(rustReply[0], status, path);
     assert.deepEqual(nodeReply, rustReply, path);
-    if (headers?.accept === 'text/lino') assert.match(rustReply[2], /^\(object \(field /);
-    if (path === '/search?q=thing') assert.equal(rustReply[2].items[0].concept.name, 'thing');
+    if (headers?.accept === 'text/lino') assert.match(rustReply[1], /^text\/lino/);
+    if (path === '/search?q=thing') assert.equal(rustReply[2][0].concept.name, 'thing');
   }
   const network = 'anchor: anchor anchor\n';
   const requests = [
@@ -114,6 +114,7 @@ test('native and JavaScript HTTP endpoints share catalog semantics and the kerne
     for (const server of [native, node]) {
       const response = await fetch(server + '/kernel', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(request),
       });
       assert.equal(response.status, 200, request.command);
@@ -121,11 +122,16 @@ test('native and JavaScript HTTP endpoints share catalog semantics and the kerne
     }
   }
   for (const server of [native, node]) {
-    const invalid = await fetch(server + '/kernel', { method: 'POST', body: '{' });
+    const invalid = await fetch(server + '/kernel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{',
+    });
     assert.equal(invalid.status, 400);
     assert.deepEqual(await invalid.json(), { ok: false, error: 'invalid JSON request' });
     const oversized = await fetch(server + '/kernel', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: 'x'.repeat(2 * 1024 * 1024 + 1),
     });
     assert.equal(oversized.status, 413);

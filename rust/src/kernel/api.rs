@@ -517,10 +517,11 @@ pub fn run_value(request: &Value) -> Value {
 /// Run one JSON request (as text) and return the response as text.
 #[must_use]
 pub fn run_json(request: &str) -> String {
-    let response = match serde_json::from_str::<Value>(request) {
+    let mut response = match serde_json::from_str::<Value>(request) {
         Ok(v) => run_value(&v),
         Err(e) => json!({ "ok": false, "error": format!("invalid JSON request: {e}") }),
     };
+    response.sort_all_objects();
     response.to_string()
 }
 

@@ -4,12 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 
 import { loadKernel } from './kernel.mjs';
-import { loadCatalog, queryCatalog } from './node-catalog.mjs';
+import { loadCatalog, openCatalog, queryCatalog } from './node-catalog.mjs';
 import { loadSpecs } from './networks.mjs';
 
 const help = `Usage: meta-ontology-js [options] <command>
 
   list / show <id> / langs / export-json / json-schema
+  graph [--json] / dot
   search <query> / neighbors <id> / mappings <id> / exponents <id>
   kernel api                         Read one JSON request per line on stdin
   kernel <command> [request.json]    Run one kernel command from JSON or --network
@@ -20,7 +21,7 @@ Options:
   --bind <address>   Address and port for serve (META_ONTOLOGY_BIND)
   --wasm <file>      Override the WebAssembly module
   --network, -n     Input .lino file, directory, or name=path (repeatable)
-  --limit <number>  Maximum search results (1–100)
+  --limit <number>  Maximum search results (up to 250)
   --lino            Return catalog queries in Links Notation
   --help            Show help
 `;
@@ -56,6 +57,7 @@ async function main() {
       network: { type: 'string', multiple: true, short: 'n' },
       limit: { type: 'string' },
       lino: { type: 'boolean' },
+      json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'V' },
     },
@@ -96,6 +98,18 @@ async function main() {
       ? catalog.concepts.map(({ name }) => name)
       : catalog.languages)
       console.log(word);
+    return;
+  }
+  if (command === 'graph' || command === 'dot') {
+    const graph = openCatalog(catalog).graph();
+    if (values.json && command === 'graph') print(graph);
+    else {
+      console.log('digraph ontology {');
+      for (const { name } of graph.nodes) console.log(`  ${JSON.stringify(name)};`);
+      for (const { source, target } of graph.edges)
+        console.log(`  ${JSON.stringify(source)} -> ${JSON.stringify(target)};`);
+      console.log('}');
+    }
     return;
   }
   const routes = {

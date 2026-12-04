@@ -25,7 +25,7 @@ The issue supplies fourteen distinguishing checks and six implementation stages.
 | Later comment · Relative Meta Logic | Pinned upstream checks and live round trip. Full adoption and proof-format parity in the upstream repository are open. See the [compatibility matrix](engines.md#relative-meta-logic-comparison). |
 | Later comment · research | Archived requirements, data and comparative measurements. The [research notes](engines.md#existing-components-and-research) identify reusable components. The table below records the previous open requirements and the work each would need. |
 
-The Rust cases are in [semantic_tests.rs](../../../src/kernel/grounded/semantic_tests.rs), with cross-runtime cases in [requests.mjs](../../../examples/grounded/requests.mjs) and [grounded.test.mjs](../../../js/test/grounded.test.mjs).
+The Rust cases are in [mod_semantic_tests.rs](../../../rust/tests/internal/kernel/grounded/semantic_tests.rs), with cross-runtime cases in [requests.mjs](../../../examples/grounded/requests.mjs) and [grounded.test.mjs](../../../js/tests/grounded.test.mjs).
 
 ## Earlier requirements revisited
 

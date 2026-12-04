@@ -13,6 +13,13 @@ repos:
 
   - repo: local
     hooks:
+      - id: javascript-quality
+        name: JavaScript formatting and lint
+        entry: npm --prefix js run check
+        language: system
+        files: ^js/.*\.(mjs|jsx|html|css)$
+        pass_filenames: false
+
       - id: cargo-fmt
         name: cargo fmt
         entry: cargo fmt --all --
@@ -32,18 +39,4 @@ repos:
         entry: cargo test
         language: system
         types: [rust]
-        pass_filenames: false
-
-      - id: js-format
-        name: JavaScript formatting
-        entry: npm --prefix js run format:check
-        language: system
-        files: ^js/
-        pass_filenames: false
-
-      - id: js-lint
-        name: JavaScript lint
-        entry: npm --prefix js run lint
-        language: system
-        files: ^js/
         pass_filenames: false

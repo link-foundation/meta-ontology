@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-export { queryCatalog } from './catalog.mjs';
+export { openCatalog, fetchCatalog, queryCatalog } from './catalog.mjs';
 
 /** Read the shipped interchange catalog or a caller-provided JSON snapshot. */
 export async function loadCatalog(file = new URL('../catalog.json', import.meta.url)) {

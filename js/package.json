@@ -48,11 +48,12 @@
     "web:preview": "vite preview browser --config browser/vite.config.mjs",
     "web:test": "playwright test --config tests/browser/playwright.config.mjs",
     "lint": "eslint src tests browser scripts",
-    "format": "prettier --write \"src/browser/**/*.{mjs,jsx,css}\" \"src/{browser-kernel,catalog,cli,node-catalog,service,wasm}.mjs\" \"tests/browser/*.mjs\" \"tests/{registry,surfaces}.test.mjs\" scripts/release.mjs",
-    "format:check": "prettier --check \"src/browser/**/*.{mjs,jsx,css}\" \"src/{browser-kernel,catalog,cli,node-catalog,service,wasm}.mjs\" \"tests/browser/*.mjs\" \"tests/{registry,surfaces}.test.mjs\" scripts/release.mjs"
+    "format": "prettier --write \"**/*.{mjs,jsx,css,html}\"",
+    "format:check": "prettier --check \"**/*.{mjs,jsx,css,html}\"",
+    "check": "npm run lint && npm run format:check"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.11.0"
   },
   "bin": {
     "meta-ontology-js": "./src/cli.mjs"
@@ -67,10 +68,15 @@
     "prettier": "3.10.2",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "vite": "7.3.8"
+    "vite": "7.3.8",
+    "@eslint/js": "10.0.1",
+    "globals": "17.15.0"
   },
   "overrides": {
     "rollup": "4.59.0",
     "esbuild": "0.28.1"
+  },
+  "dependencies": {
+    "lino-objects-codec": "0.9.4"
   }
 }

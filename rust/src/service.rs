@@ -94,12 +94,11 @@ async fn catalog(
         return error(400, "invalid URL encoding");
     };
     let path = parts.iter().map(String::as_str).collect::<Vec<_>>();
-    let (status, content_type, body) = catalog_response(
-        &state.catalog,
-        &path,
-        &json!(query),
-        prefers_lino(request.headers()),
-    );
+    let Some(media) = representation(request.headers()) else {
+        return error(406, "no available representation matches the Accept header");
+    };
+    let (status, content_type, body) =
+        catalog_response(&state.catalog, &path, &json!(query), media == LINO);
     response(
         status,
         content_type,
@@ -127,28 +126,74 @@ fn decode_path(part: &str) -> Option<String> {
     String::from_utf8(decoded).ok()
 }
 
-fn prefers_lino(headers: &HeaderMap) -> bool {
-    let preference = |mime| {
-        headers
-            .get_all(header::ACCEPT)
-            .iter()
-            .filter_map(|accept| accept.to_str().ok())
-            .flat_map(|accept| accept.split(','))
-            .filter_map(|part| {
-                let mut fields = part.split(';').map(str::trim);
-                (fields.next() == Some(mime)).then(|| {
-                    fields
-                        .find_map(|field| field.strip_prefix("q="))
-                        .map_or(1.0, |q| q.parse::<f32>().unwrap_or_default())
+const JSON: &str = "application/json";
+const LINO: &str = "text/lino";
+
+fn representation(headers: &HeaderMap) -> Option<&'static str> {
+    if !headers.contains_key(header::ACCEPT) {
+        return Some("application/json");
+    }
+    let mut scores = [(None, JSON), (None, LINO)];
+    for value in &headers.get_all(header::ACCEPT) {
+        for range in value.to_str().ok()?.split(',') {
+            let mut fields = range.split(';').map(str::trim);
+            let media = fields.next().unwrap_or_default().to_ascii_lowercase();
+            let quality = fields
+                .find_map(|field| {
+                    let (name, value) = field.split_once('=')?;
+                    name.eq_ignore_ascii_case("q").then_some(value)
                 })
-            })
-            .fold(0.0, f32::max)
-    };
-    let lino = preference("text/lino");
-    lino > 0.0 && lino >= preference("application/json")
+                .map_or(Some(1.0), |q| q.parse::<f32>().ok())?;
+            if !(0.0..=1.0).contains(&quality) {
+                return None;
+            }
+            for (score, option) in &mut scores {
+                if *option == LINO && !cfg!(feature = "codec") {
+                    continue;
+                }
+                let specificity = match media.as_str() {
+                    media if media == *option => 2,
+                    "application/*" if *option == JSON => 1,
+                    "text/*" if *option == LINO => 1,
+                    "*/*" => 0,
+                    _ => continue,
+                };
+                if score.is_none_or(|previous| (specificity, quality) > previous) {
+                    *score = Some((specificity, quality));
+                }
+            }
+        }
+    }
+    let [(json_score, _), (lino_score, _)] = scores;
+    let json_quality = json_score.map_or(0.0, |(_, quality)| quality);
+    let lino_quality = lino_score.map_or(0.0, |(_, quality)| quality);
+    match (json_quality > 0.0, lino_quality > json_quality) {
+        (_, true) => Some("text/lino"),
+        (true, false) => Some("application/json"),
+        _ => None,
+    }
 }
 
-async fn kernel(State(state): State<Server>, body: Result<Bytes, BytesRejection>) -> Response {
+async fn kernel(
+    State(state): State<Server>,
+    headers: HeaderMap,
+    body: Result<Bytes, BytesRejection>,
+) -> Response {
+    let Some(media) = representation(&headers) else {
+        return error(406, "no available representation matches the Accept header");
+    };
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    if content_type != JSON
+        && !(content_type.starts_with("application/") && content_type.ends_with("+json"))
+    {
+        return error(415, "send the kernel request as application/json");
+    }
     let body = match body {
         Ok(body) => body,
         Err(rejection) if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => {
@@ -163,7 +208,20 @@ async fn kernel(State(state): State<Server>, body: Result<Bytes, BytesRejection>
         return error(503, "kernel is busy");
     };
     match tokio::time::timeout(Duration::from_secs(10), run_kernel(&state, &input)).await {
-        Ok(Ok(output)) => response(200, "application/json", output),
+        Ok(Ok(output)) => {
+            #[cfg(feature = "codec")]
+            if media == LINO {
+                if let Ok(value) = serde_json::from_str::<Value>(&output) {
+                    return response(
+                        200,
+                        "text/lino; charset=utf-8",
+                        meta_ontology::surface::lino(&value),
+                    );
+                }
+            }
+            let _ = media;
+            response(200, JSON, output)
+        }
         Ok(Err(_)) => error(422, "kernel could not complete the request"),
         Err(_) => error(504, "kernel request timed out"),
     }

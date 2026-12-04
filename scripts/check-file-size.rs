@@ -2,99 +2,43 @@
 //! Check for files exceeding the maximum allowed line count
 //! Exits with error code 1 if any files exceed the limit
 //!
-//! Usage: rust-script scripts/check-file-size.rs
-//!
-//! ```cargo
-//! [dependencies]
-//! walkdir = "2"
-//! ```
+//! Usage: rustc scripts/check-file-size.rs -o /tmp/check-file-size
+//! Run the resulting executable from the repository root.
 
 use std::fs;
 use std::path::Path;
-use std::process::exit;
-use walkdir::WalkDir;
+use std::process::{exit, Command};
 
-const MAX_LINES: usize = 1000;
-const FILE_EXTENSIONS: &[&str] = &[".rs", ".mjs", ".jsx", ".css"];
-const EXCLUDE_PATTERNS: &[&str] = &["target", ".git", "node_modules", "dist", "test-results"];
-
-fn should_exclude(path: &Path) -> bool {
-    let path_str = path.to_string_lossy();
-    EXCLUDE_PATTERNS.iter().any(|pattern| path_str.contains(pattern))
-}
-
-fn has_valid_extension(path: &Path) -> bool {
-    if let Some(ext) = path.extension() {
-        let ext_with_dot = format!(".{}", ext.to_string_lossy());
-        FILE_EXTENSIONS.contains(&ext_with_dot.as_str())
-    } else {
-        false
+fn line_limit(path: &Path) -> Option<usize> {
+    match path.extension()?.to_str()? {
+        "rs" | "mjs" | "js" | "jsx" | "css" | "html" => Some(1_000),
+        "md" if path != Path::new("CHANGELOG.md") => Some(2_500),
+        // The release workflow appends generated entries to this file.
+        _ => None,
     }
 }
 
-fn count_lines(path: &Path) -> Result<usize, std::io::Error> {
-    let content = fs::read_to_string(path)?;
-    Ok(content.lines().count())
-}
-
-struct Violation {
-    file: String,
-    lines: usize,
-}
-
-fn main() {
-    println!("\nChecking implementation files for maximum {} lines...\n", MAX_LINES);
-
-    let cwd = std::env::current_dir().expect("Failed to get current directory");
-    let mut violations: Vec<Violation> = Vec::new();
-
-    for entry in WalkDir::new(&cwd)
-        .into_iter()
-        .filter_map(|e| e.ok())
-        .filter(|e| e.file_type().is_file())
-    {
-        let path = entry.path();
-
-        if should_exclude(path) {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let output = Command::new("git").args(["ls-files", "-z"]).output()?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned().into());
+    }
+    let tracked = String::from_utf8(output.stdout)?;
+    let mut violations = 0;
+    for name in tracked.split_terminator('\0') {
+        let path = Path::new(name);
+        let Some(limit) = line_limit(path) else {
             continue;
-        }
-
-        if !has_valid_extension(path) {
-            continue;
-        }
-
-        match count_lines(path) {
-            Ok(line_count) => {
-                if line_count > MAX_LINES {
-                    let relative_path = path
-                        .strip_prefix(&cwd)
-                        .unwrap_or(path)
-                        .to_string_lossy()
-                        .to_string();
-                    violations.push(Violation {
-                        file: relative_path,
-                        lines: line_count,
-                    });
-                }
-            }
-            Err(e) => {
-                eprintln!("Warning: Could not read {}: {}", path.display(), e);
-            }
+        };
+        let lines = fs::read_to_string(path)?.lines().count();
+        if lines > limit {
+            eprintln!("::error file={name}::{lines} lines (limit {limit})");
+            violations += 1;
         }
     }
-
-    if violations.is_empty() {
-        println!("All files are within the line limit\n");
-        exit(0);
-    } else {
-        println!("Found files exceeding the line limit:\n");
-        for violation in &violations {
-            println!(
-                "  {}: {} lines (exceeds {})",
-                violation.file, violation.lines, MAX_LINES
-            );
-        }
-        println!("\nPlease refactor these files to be under {} lines\n", MAX_LINES);
+    if violations > 0 {
         exit(1);
     }
+    println!("Tracked Rust, JavaScript, browser, and documentation files fit their line limits");
+    Ok(())
 }

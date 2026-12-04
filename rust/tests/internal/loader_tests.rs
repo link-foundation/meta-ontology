@@ -2,6 +2,20 @@
 
 use super::*;
 
+#[test]
+fn embedded_catalog_matches_the_on_disk_default() {
+    let embedded = load_embedded().expect("embedded dataset");
+    let disk = load_from_dir("data").expect("data directory");
+    assert_eq!(
+        embedded.to_json_pretty().expect("embedded document"),
+        disk.to_json_pretty().expect("on-disk document")
+    );
+    assert_eq!(
+        embedded.languages().collect::<Vec<_>>(),
+        disk.languages().collect::<Vec<_>>()
+    );
+}
+
 fn parse(text: &str) -> Vec<LiNo<String>> {
     parse_lino_to_links(text)
         .expect("fixture parses")

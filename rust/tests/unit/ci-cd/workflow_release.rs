@@ -46,4 +46,6 @@ fn documentation_deploy_is_independent_from_release_publication() {
     assert!(!deploy_docs.contains("needs.manual-release.result"));
     assert!(deploy_docs.contains("name: browser-app"));
     assert!(deploy_docs.contains("actions/deploy-pages@"));
+    assert!(deploy_docs.contains("path: target/doc/app"));
+    assert!(!deploy_docs.contains("needs.publish-js.result"));
 }

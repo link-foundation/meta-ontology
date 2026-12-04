@@ -2,7 +2,6 @@
 name = "meta-ontology"
 version = "0.15.0"
 edition = "2021"
-build = "rust/build.rs"
 description = "A self-describing meta-ontology stored in Links Notation on a frozen duplet-link kernel: library, CLI and WebAssembly package (public domain)."
 readme = "README.md"
 license = "Unlicense"
@@ -26,12 +25,15 @@ path = "rust/src/main.rs"
 
 [dependencies]
 axum = "0.8"
+include_dir = "0.7"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
 links-notation = "0.32"
 lino-arguments = "0.3"
+lino-objects-codec = { version = "=0.9.4", features = ["serde_json"], optional = true }
 clap = { version = "4.4", features = ["derive", "env"] }
 jsonschema = { version = "=0.33.0", default-features = false }
 meta-language = { version = "=0.54.0", default-features = false }
+pulldown-cmark = { version = "0.13", default-features = false }
 schemars = "1.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -45,11 +47,8 @@ regex = "1"
 tempfile = "3"
 
 [features]
-default = []
-# Optional encoding/decoding via lino-objects-codec. The crate isn't yet on
-# crates.io so it stays a feature flag; enable when shipping the microservice
-# (M3) or web app (M4).
-codec = []
+default = ["codec"]
+codec = ["dep:lino-objects-codec"]
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -80,6 +79,10 @@ path = "experiments/lino_and_spellings.rs"
 [[example]]
 name = "lino_parser_limits"
 path = "experiments/lino_parser_limits.rs"
+
+[[example]]
+name = "meaning_comparison"
+test = true
 
 [[test]]
 name = "unit"

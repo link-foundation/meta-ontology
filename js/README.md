@@ -2,7 +2,7 @@
 
 The frozen duplet-link trust kernel of
 [meta-ontology](https://github.com/link-foundation/meta-ontology) as one
-WebAssembly module and a loader with no dependencies. It is the same source
+WebAssembly module and a small loader. It is the same source
 as the Rust build (`rust/src/kernel` and `rust/src/import`, compiled by path), it
 answers the same JSON command API, and CI compares the two answer by answer.
 
@@ -75,6 +75,8 @@ a checkout, use `node js/src/cli.mjs` in place of `meta-ontology-js`.
 meta-ontology-js show thing
 meta-ontology-js search thing --limit 3
 meta-ontology-js neighbors thing --lino
+meta-ontology-js graph --json
+meta-ontology-js mappings thing
 meta-ontology-js kernel hash --network networks/kernel
 meta-ontology-js kernel api < requests.ndjson
 meta-ontology-js serve --bind 127.0.0.1:3000
@@ -87,7 +89,7 @@ service can read a replacement catalog snapshot with `--catalog`.
 
 In a bundler use `import wasm from 'meta-ontology-kernel/kernel.wasm?url'` and
 pass the URL to the browser `loadKernel` export. The browser catalog export
-accepts a source URL or object. See the [service guide](../docs/plan/05-microservice.md)
+exports `fetchCatalog(url)` and `openCatalog(document)`. See the [service guide](../docs/plan/05-microservice.md)
 and [browser guide](../docs/plan/06-web-app.md).
 
 ## Development

@@ -235,7 +235,7 @@ the `platform-*` crates that superseded platform-rs.
   "The new endpoints are unconstrained. They may be zero, the link itself,
   other live links, or unallocated addresses (the split layout indexes the
   latter externally)."
-  (https://github.com/linksplatform/doublets-rs/blob/main/doublets/docs/deletion.md)
+  (https://github.com/linksplatform/doublets-rs/blob/main/docs/deletion.md)
 - Cycle handling: `doublets/src/decorators/usages.rs` lines 60-130,
   `CascadeUsagesResolver` doc: "# Deviation from C#: C# recurses through the
   facade and keeps no record of what it has already visited, so a reference

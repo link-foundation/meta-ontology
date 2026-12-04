@@ -577,7 +577,9 @@ fn jsonld(triples: &[Triple]) -> String {
             })),
         }
     }
-    let mut text = serde_json::to_string_pretty(&Value::Array(top)).unwrap_or_default();
+    let mut document = Value::Array(top);
+    document.sort_all_objects();
+    let mut text = serde_json::to_string_pretty(&document).unwrap_or_default();
     text.push('\n');
     text
 }

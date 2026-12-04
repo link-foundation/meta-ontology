@@ -4,7 +4,6 @@
 !LICENSE
 !README.md
 !rust/
-!rust/build.rs
 !rust/src/
 !rust/src/**
 !rust/wasm/
@@ -17,6 +16,7 @@
 !networks/**
 !js/
 !js/package.json
+!js/package-lock.json
 !js/src/
 !js/src/*.mjs
 !js/scripts/

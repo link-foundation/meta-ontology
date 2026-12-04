@@ -721,8 +721,10 @@ impl Reader<'_> {
 
 /// Read a JSON-LD document into `sink`.
 pub fn read(text: &str, options: &Options, sink: &mut Sink) -> Result<(), ImportError> {
-    let value: Value = serde_json::from_str(text)
+    let mut value: Value = serde_json::from_str(text)
         .map_err(|e| ImportError::at(e.line(), format!("not JSON: {e}")))?;
+    // RDF JSON literals need stable lexical forms across serde_json map backends.
+    value.sort_all_objects();
     let mut reader = Reader {
         sink,
         base: options.base.clone(),

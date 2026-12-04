@@ -12,8 +12,14 @@ const packageDir = path.join(root, 'js');
 const native = process.env.META_ONTOLOGY_BIN;
 
 function exportNative(command) {
-  const args = native ? [command] : ['run', '--quiet', '--locked', '--bin', 'meta-ontology', '--', command];
-  return execFileSync(native ?? 'cargo', args, { cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+  const args = native
+    ? [command]
+    : ['run', '--quiet', '--locked', '--bin', 'meta-ontology', '--', command];
+  return execFileSync(native ?? 'cargo', args, {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
+  });
 }
 
 function exportNetworks() {

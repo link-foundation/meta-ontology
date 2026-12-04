@@ -1,0 +1,54 @@
+# The R2 language list is pinned in the NSM research case study.
+# A provisional base is a slot for a source-checked local exponent table.
+ar: lexicon ar
+  label Arabic
+  coverage provisional
+bn: lexicon bn
+  label Bengali
+  coverage provisional
+de: lexicon de
+  label German
+  coverage provisional
+fa: lexicon fa
+  label Persian
+  coverage provisional
+fr: lexicon fr
+  label French
+  coverage provisional
+hi: lexicon hi
+  label Hindi
+  coverage provisional
+# The region-qualified tags avoid the defined terms `id` and `it`.
+id-ID: lexicon id-ID
+  label Indonesian
+  coverage provisional
+it-IT: lexicon it-IT
+  label Italian
+  coverage provisional
+ja: lexicon ja
+  label Japanese
+  coverage provisional
+ko: lexicon ko
+  label Korean
+  coverage provisional
+pa: lexicon pa
+  label Punjabi
+  coverage provisional
+pl: lexicon pl
+  label Polish
+  coverage provisional
+pt: lexicon pt
+  label Portuguese
+  coverage provisional
+tr: lexicon tr
+  label Turkish
+  coverage provisional
+uk: lexicon uk
+  label Ukrainian
+  coverage provisional
+vi: lexicon vi
+  label Vietnamese
+  coverage provisional
+zh: lexicon zh
+  label 'Mandarin Chinese'
+  coverage provisional

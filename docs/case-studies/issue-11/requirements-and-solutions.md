@@ -21,7 +21,7 @@ natural-language parsing.
 
 Paths are relative to the repository root. "Suite" means a file under
 `networks/conformance/` executed by `meta-ontology kernel conformance` and by
-`node js/conformance.mjs`. Design details are in
+`node js/tests/conformance.mjs`. Design details are in
 [`architecture.md`](architecture.md).
 
 ## A. Vision and architectural invariants
@@ -127,7 +127,7 @@ Paths are relative to the repository root. "Suite" means a file under
   trip with the structural hash unchanged;
   `tests/integration/kernel_cli.rs`
   `render_rewrites_into_another_language_base_losslessly`;
-  `js/test/kernel.test.mjs` "rendering into another language base is
+  `js/tests/kernel.test.mjs` "rendering into another language base is
   lossless"; `rewrite.rs` unit tests cover ambiguity and missing words.
 
 ## B. Core technical requirements
@@ -303,7 +303,7 @@ Paths are relative to the repository root. "Suite" means a file under
   regardless of names (structural mode) or of storage order (both modes).
 - **Verification.** Suite `bootstrap.lino` pins the hash of a 3-cycle;
   the same constant is asserted by `tests/integration/kernel_cli.rs` and
-  `js/test/kernel.test.mjs`, which is the Rust/JS parity anchor. Five
+  `js/tests/kernel.test.mjs`, which is the Rust/JS parity anchor. Five
   serialisations of one vocabulary hash alike
   (`five_serialisations_of_one_vocabulary_hash_alike`).
 
@@ -326,7 +326,7 @@ Paths are relative to the repository root. "Suite" means a file under
   611 checks, written with the directives `case`, `given`, `include`,
   `bounds`, `foundation` and `expect`, and answering 35 query kinds (the list
   is data, K17). Executed by Rust (`tests/integration/kernel.rs`,
-  `kernel conformance`) and by Node (`js/conformance.mjs`) through the
+  `kernel conformance`) and by Node (`js/tests/conformance.mjs`) through the
   identical JSON request.
 - **Verification.** CI job "Kernel Parity (Rust/WASM/JS)"; JS test "the whole
   conformance corpus passes in JS".
@@ -335,17 +335,17 @@ Paths are relative to the repository root. "Suite" means a file under
 
 - **Solution.** `wasm/` compiles `src/kernel` and `src/import` to
   `wasm32-unknown-unknown` (zero imports, no binding generator) exposing
-  `kernel_run_json`; `js/kernel.mjs` loads it; `js/parity.mjs` sends 86
+  `kernel_run_json`; `js/src/kernel.mjs` loads it; `js/tests/parity.mjs` sends 86
   requests covering every command (including every conformance suite and the
   nine foreign formats, plain text, the four export formats and a replaced
   table of prefixes) to both `meta-ontology kernel api` and the WASM build
   and requires identical responses. `KERNEL_VERSION` is a constant shared by
   all hosts; the host crate version is reported separately.
-  `js/` is the npm package `meta-ontology-kernel`: `js/bundle.mjs` puts the
-  WASM module and the networks into it, and `js/pack-check.mjs` installs the
+  `js/` is the npm package `meta-ontology-kernel`: `js/scripts/bundle.mjs` puts the
+  WASM module and the networks into it, and `js/tests/pack-check.mjs` installs the
   packed tarball into an empty project and runs the kernel from there.
-- **Verification.** `node js/parity.mjs` → `86 requests, 0 differences`;
-  `node js/pack-check.mjs`; both run in the CI job.
+- **Verification.** `node js/tests/parity.mjs` → `86 requests, 0 differences`;
+  `node js/tests/pack-check.mjs`; both run in the CI job.
 - **Not done here.** Uploading the package to the npm registry needs the
   registry credentials of the organisation; the package is built and checked,
   not published.

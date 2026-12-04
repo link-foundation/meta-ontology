@@ -6,7 +6,7 @@ that feed it (`src/import/`) and the three hosts (Rust CLI, WASM module, Node
 package) that embed it. It is the normative reference for anyone porting the
 kernel to another runtime: a port is correct when it passes
 `networks/conformance/` and produces the same JSON responses as the Rust
-build for the battery in `js/parity.mjs`.
+build for the battery in `js/tests/parity.mjs`.
 
 How the notation is spelled, and why, is argued in [`notation.md`](notation.md);
 what was done wrong on the way, and what replaced it, is recorded in

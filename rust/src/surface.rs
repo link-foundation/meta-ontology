@@ -1,9 +1,6 @@
 //! Shared catalog queries and Links Notation serialization for native and WASM hosts.
 
 use serde_json::{json, Value};
-use std::fmt::Write as _;
-
-use crate::kernel::Term;
 
 /// Maximum HTTP request body accepted by the kernel endpoint.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -82,14 +79,18 @@ fn search(catalog: &Value, query: &str, limit: usize) -> Value {
         b.cmp(a)
             .then_with(|| text(left, "name").cmp(text(right, "name")))
     });
-    json!({ "items": hits.into_iter().take(limit).map(|(score, concept)| json!({ "concept": concept, "score": score })).collect::<Vec<_>>() })
+    json!(hits
+        .into_iter()
+        .take(limit)
+        .map(|(score, concept)| json!({ "concept": concept, "score": score }))
+        .collect::<Vec<_>>())
 }
 
 fn neighbors(catalog: &Value, concept: &Value, direction: &str) -> Value {
     let mut result = Vec::new();
     let selected = &concept["id"];
     let mut add = |from: &Value, to: &Value, kind: &Value| {
-        if (from == selected && direction != "in") || (to == selected && direction != "out") {
+        if from == selected || to == selected {
             result.push(json!({ "from": from, "to": to, "kind": kind }));
         }
     };
@@ -116,18 +117,29 @@ fn neighbors(catalog: &Value, concept: &Value, direction: &str) -> Value {
         ])
     });
     result.dedup();
-    json!({ "items": result })
+    json!(items(&catalog["concepts"])
+        .filter_map(|neighbor| {
+            let incoming = result
+                .iter()
+                .any(|edge| edge["from"] == neighbor["id"] && edge["to"] == *selected);
+            let outgoing = result
+                .iter()
+                .any(|edge| edge["to"] == neighbor["id"] && edge["from"] == *selected);
+            ((incoming && direction != "out") || (outgoing && direction != "in"))
+                .then(|| json!({ "concept": neighbor, "incoming": incoming, "outgoing": outgoing }))
+        })
+        .collect::<Vec<_>>())
 }
 
-fn limit(query: &Value) -> Result<usize, (u16, &'static str)> {
+fn limit(query: &Value, fallback: usize) -> Result<usize, (u16, &'static str)> {
     if query["limit"].is_null() {
-        return Ok(20);
+        return Ok(fallback);
     }
     text(query, "limit")
         .parse::<usize>()
         .ok()
-        .filter(|n| (1..=100).contains(n))
-        .ok_or((400, "limit must be an integer from 1 to 100"))
+        .map(|n| n.min(250))
+        .ok_or((400, "limit must be an unsigned integer"))
 }
 
 fn query_catalog(
@@ -139,7 +151,7 @@ fn query_catalog(
         ["healthz"] => json!({ "status": "ok" }),
         ["catalog"] => catalog.clone(),
         ["concepts"] => {
-            let limit = limit(query)?;
+            let limit = limit(query, 50)?.max(1);
             let after = text(query, "after");
             let mut concepts = items(&catalog["concepts"])
                 .filter(|concept| text(concept, "name") > after)
@@ -153,22 +165,27 @@ fn query_catalog(
             };
             json!({ "items": concepts, "next": next })
         }
-        ["search"] => search(catalog, text(query, "q"), limit(query)?),
+        ["search"] => {
+            if query["q"].is_null() {
+                return Err((400, "missing query parameter q"));
+            }
+            search(catalog, text(query, "q"), limit(query, 20)?)
+        }
         ["concepts" | "neighbors" | "mappings" | "exponents", id]
         | ["concepts", id, "neighbors"] => {
             let concept = find(catalog, id).ok_or((404, "concept not found"))?;
             match path {
-                ["mappings", _] => json!({ "items": concept["mappings"] }),
+                ["mappings", _] => concept["mappings"].clone(),
                 ["exponents", _] => {
                     let language = text(query, "lang");
                     if language.is_empty() {
-                        json!({ "items": concept["exponents"] })
+                        concept["exponents"].clone()
                     } else {
                         let mut exponents = serde_json::Map::new();
                         if let Some(exponent) = concept["exponents"].get(language) {
                             exponents.insert(language.to_owned(), exponent.clone());
                         }
-                        json!({ "items": exponents })
+                        json!(exponents)
                     }
                 }
                 ["concepts", _] => concept.clone(),
@@ -185,30 +202,11 @@ fn query_catalog(
     })
 }
 
-fn lino(value: &Value) -> String {
-    match value {
-        Value::Object(object) => {
-            let mut output = String::from("(object");
-            for (key, value) in object {
-                let _ = write!(output, " (field {} {})", Term::name(key), lino(value));
-            }
-            output.push(')');
-            output
-        }
-        Value::Array(values) => {
-            let mut output = String::from("(array");
-            for entry in values {
-                output.push(' ');
-                output.push_str(&lino(entry));
-            }
-            output.push(')');
-            output
-        }
-        Value::String(value) => format!("(string {})", Term::name(value)),
-        Value::Number(value) => format!("(number {value})"),
-        Value::Bool(value) => format!("(boolean {value})"),
-        Value::Null => "(null)".to_owned(),
-    }
+/// Serialize a response using the shared Links Notation object codec.
+#[must_use]
+#[cfg(feature = "codec")]
+pub fn lino(value: &Value) -> String {
+    lino_objects_codec::encode(&lino_objects_codec::LinoValue::from(value.clone()))
 }
 
 /// Query the catalog. All path segments and query values are URL-decoded by the host.
@@ -220,10 +218,16 @@ pub fn catalog_response(
     as_lino: bool,
 ) -> (u16, &'static str, String) {
     match query_catalog(catalog, path, query) {
+        #[cfg(feature = "codec")]
         Ok(value) if as_lino => (
             200,
             "text/lino; charset=utf-8",
             format!("{}\n", lino(&value)),
+        ),
+        Ok(_) if as_lino => (
+            406,
+            "application/json",
+            json!({ "ok": false, "error": "Links Notation codec is disabled" }).to_string(),
         ),
         Ok(value) => (200, "application/json", value.to_string()),
         Err((status, error)) => (

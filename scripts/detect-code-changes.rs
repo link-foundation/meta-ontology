@@ -1,14 +1,15 @@
 #!/usr/bin/env rust-script
 //! Detect code changes for CI/CD pipeline
 //!
-//! This script detects what types of files have changed in the latest commit
+//! This script detects what types of files have changed in the revision under test
 //! and outputs the results for use in GitHub Actions workflow conditions.
 //!
 //! Key behavior:
-//! - For PRs: detects GitHub Actions' synthetic merge commit and uses
+//! - For draft PRs: detects GitHub Actions' synthetic merge commit and uses
 //!   HEAD^2^..HEAD^2 to get the per-commit diff of the actual PR head,
 //!   so a commit touching only non-code files correctly skips CI jobs
 //!   even when earlier commits in the same PR touched code files.
+//! - For ready PRs: compares the synthetic merge commit against its base
 //! - For pushes: compares HEAD against HEAD^
 //! - Excludes certain folders and file types from "code changes" detection
 //!
@@ -24,6 +25,7 @@
 //! Environment variables (set by GitHub Actions):
 //!   - DIFF_BASE: optional known-good or PR base SHA to compare with the tested tree
 //!   - GITHUB_EVENT_NAME: 'pull_request' or 'push'
+//!   - DETECT_FULL_PULL_REQUEST: 'true' on ready pull requests
 //!
 //! Outputs (written to GITHUB_OUTPUT):
 //!   - rs-changed: 'true' if any .rs files changed
@@ -32,17 +34,12 @@
 //!   - docs-changed: 'true' if any .md files changed
 //!   - workflow-changed: 'true' if any .github/workflows/ files changed
 //!   - any-code-changed: 'true' if any code files changed (excludes docs, changelog.d, experiments, examples)
-//!
-//! ```cargo
-//! [dependencies]
-//! regex = "1"
-//! ```
 
 use std::env;
 use std::fs;
 use std::io::Write;
+use std::path::Path;
 use std::process::Command;
-use regex::Regex;
 
 fn exec(command: &str, args: &[&str]) -> String {
     match Command::new(command).args(args).output() {
@@ -94,8 +91,15 @@ fn get_changed_files() -> Vec<String> {
     // is the actual PR head. To get the per-commit diff (what the latest
     // push actually changed), we compare HEAD^2^ to HEAD^2.
     // For push events, HEAD is the real commit, so HEAD^ to HEAD works.
-    if is_merge_commit() {
+    if env::var("GITHUB_EVENT_NAME").as_deref() != Ok("push") && is_merge_commit() {
         println!("Merge commit detected (pull_request event)");
+        if env::var("DETECT_FULL_PULL_REQUEST").as_deref() == Ok("true") {
+            println!("Comparing HEAD^ to HEAD (full ready PR merge result)");
+            return exec("git", &["diff", "--name-only", "HEAD^", "HEAD"])
+                .lines()
+                .map(String::from)
+                .collect();
+        }
         println!("Comparing HEAD^2^ to HEAD^2 (per-commit diff of PR head)");
         let output = exec("git", &["diff", "--name-only", "HEAD^2^", "HEAD^2"]);
         if !output.is_empty() {
@@ -197,9 +201,18 @@ fn main() {
     }
     println!();
 
-    // Check if any code files changed (.rs, .toml, .mjs, .yml, .yaml, or workflow files)
-    let code_pattern = Regex::new(r"\.(rs|toml|mjs|js|yml|yaml)$|\.github/workflows/").unwrap();
-    let code_changed = code_changed_files.iter().any(|f| code_pattern.is_match(f));
+    let code_changed = code_changed_files.iter().any(|f| {
+        let path = Path::new(f);
+        f.starts_with(".github/workflows/")
+            || matches!(
+                path.file_name().and_then(|name| name.to_str()),
+                Some("Cargo.lock" | "Dockerfile" | ".dockerignore")
+            )
+            || matches!(
+                path.extension().and_then(|extension| extension.to_str()),
+                Some("rs" | "toml" | "mjs" | "js" | "jsx" | "css" | "html" | "json" | "lino" | "yml" | "yaml")
+            )
+    });
     set_output("any-code-changed", if code_changed { "true" } else { "false" });
 
     println!("\nChange detection completed.");

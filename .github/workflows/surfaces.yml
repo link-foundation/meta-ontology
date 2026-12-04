@@ -2,7 +2,7 @@ name: Deployable Surfaces
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [synchronize, ready_for_review]
     paths:
       - '.github/workflows/surfaces.yml'
       - '.dockerignore'
@@ -71,7 +71,7 @@ jobs:
         (github.event_name == 'pull_request' && !github.event.pull_request.draft)
       )
     needs: [chart, registry-preflight]
-    timeout-minutes: 40
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

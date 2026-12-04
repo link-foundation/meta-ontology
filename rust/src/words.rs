@@ -7,6 +7,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use pulldown_cmark::{Event, LinkType, Options, Parser, Tag};
 use unicode_segmentation::UnicodeSegmentation;
 use walkdir::WalkDir;
 
@@ -22,16 +23,12 @@ pub struct UnknownWord {
 
 /// Default repo‑relative directories the scanner skips entirely.
 const SKIP_DIRS: &[&str] = &[
-    ".git",
-    ".github",
     "target",
     "node_modules",
-    "data",
-    "scripts",
-    "experiments",
-    "examples",
-    "changelog.d",
-    "tests",
+    "dist",
+    "fixtures",
+    "playwright-report",
+    "test-results",
     "ci-logs",
 ];
 
@@ -50,15 +47,12 @@ pub fn scan_path(root: &Path, ontology: &Ontology) -> Result<Vec<UnknownWord>, s
         // Skip listed directories and any dotfile dirs (.git, .github, etc.)
         if e.file_type().is_dir() {
             let name = e.file_name().to_string_lossy();
-            if name.starts_with('.') && e.depth() > 0 {
-                return false;
-            }
-            !SKIP_DIRS.contains(&name.as_ref())
+            e.depth() == 0 || (!name.starts_with('.') && !SKIP_DIRS.contains(&name.as_ref()))
         } else {
             true
         }
     }) {
-        let Ok(entry) = entry else { continue };
+        let entry = entry?;
         if !entry.file_type().is_file() {
             continue;
         }
@@ -81,143 +75,73 @@ fn scan_file(
     unknown: &mut BTreeSet<UnknownWord>,
 ) -> Result<(), std::io::Error> {
     let text = std::fs::read_to_string(path)?;
-    let mut in_code_block = false;
-    for (lineno, line) in text.lines().enumerate() {
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("```") {
-            in_code_block = !in_code_block;
-            continue;
-        }
-        if in_code_block {
-            continue;
-        }
-        let stripped = strip_inline_noise(line);
-        for word in tokenize(&stripped) {
-            let normalized = normalize(&word);
-            if normalized.is_empty() {
-                continue;
-            }
-            // Skip single-letter words — they're invariably milestone IDs
-            // (M3, M4), section numbers, list bullets in disguise, etc.
-            if normalized.chars().count() <= 1 {
-                continue;
-            }
-            if ontology.covers(&normalized) {
-                continue;
-            }
-            // also try stripped trailing 's' / 'es' / 'ed' / 'ing' for trivial
-            // English plural / past forms
-            if try_lemmas(&normalized).any(|lemma| ontology.covers(&lemma)) {
-                continue;
-            }
+    for (word, line) in markdown_words(&text) {
+        let word = normalize(&word);
+        // Ignore lone letters such as a bullet rendered as text.
+        if word.chars().count() > 1
+            && !ontology.covers(&word)
+            && !try_lemmas(&word).any(|lemma| ontology.covers(&lemma))
+        {
             unknown.insert(UnknownWord {
-                word: normalized,
+                word,
                 file: path.to_path_buf(),
-                line: lineno + 1,
+                line,
             });
         }
     }
     Ok(())
 }
 
-/// Remove inline code spans, image refs, links (text + url), HTML
-/// tags, and bare URLs from a Markdown line so the tokenizer doesn't
-/// see identifier noise.
-fn strip_inline_noise(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut chars = line.chars().peekable();
-    let mut in_code = false;
-    while let Some(c) = chars.next() {
-        match c {
-            '`' => {
-                in_code = !in_code;
-                out.push(' ');
+/// The parser reports byte ranges in the source, including for blocks
+/// nested in lists and quotations. Keep prose and link labels, and skip
+/// code, images, HTML and automatic address links.
+fn markdown_words(text: &str) -> impl Iterator<Item = (String, usize)> + '_ {
+    let line_breaks: Vec<usize> = text
+        .bytes()
+        .enumerate()
+        .filter_map(|(offset, byte)| (byte == b'\n').then_some(offset))
+        .collect();
+    let mut skipped = Vec::new();
+    Parser::new_ext(text, Options::ENABLE_TABLES | Options::ENABLE_GFM)
+        .into_offset_iter()
+        .filter_map(move |(event, range)| match event {
+            Event::Start(
+                tag @ (Tag::CodeBlock(_)
+                | Tag::Image { .. }
+                | Tag::Link {
+                    link_type: LinkType::Autolink | LinkType::Email,
+                    ..
+                }),
+            ) => {
+                skipped.push(tag.to_end());
+                None
             }
-            _ if in_code => out.push(' '),
-            '<' => {
-                // skip to '>'
-                for c2 in chars.by_ref() {
-                    if c2 == '>' {
-                        break;
-                    }
-                }
-                out.push(' ');
+            Event::End(tag) if skipped.last() == Some(&tag) => {
+                skipped.pop();
+                None
             }
-            '!' if chars.peek() == Some(&'[') => {
-                // image: ![alt](url) — drop alt and url entirely
-                chars.next(); // consume '['
-                let mut depth = 1;
-                for c2 in chars.by_ref() {
-                    if c2 == '[' {
-                        depth += 1;
-                    } else if c2 == ']' {
-                        depth -= 1;
-                        if depth == 0 {
-                            break;
-                        }
-                    }
-                }
-                if chars.peek() == Some(&'(') {
-                    chars.next();
-                    let mut pdepth = 1;
-                    for c2 in chars.by_ref() {
-                        if c2 == '(' {
-                            pdepth += 1;
-                        } else if c2 == ')' {
-                            pdepth -= 1;
-                            if pdepth == 0 {
-                                break;
-                            }
-                        }
-                    }
-                }
-                out.push(' ');
+            Event::Text(content) if skipped.is_empty() => {
+                let line = line_breaks.partition_point(|&offset| offset < range.start) + 1;
+                Some((content, line))
             }
-            '[' => {
-                // [text](url) — keep text, drop url
-                let mut depth = 1;
-                for c2 in chars.by_ref() {
-                    if c2 == '[' {
-                        depth += 1;
-                    } else if c2 == ']' {
-                        depth -= 1;
-                        if depth == 0 {
-                            break;
-                        }
-                    } else {
-                        out.push(c2);
-                    }
-                }
-                if chars.peek() == Some(&'(') {
-                    chars.next();
-                    let mut pdepth = 1;
-                    for c2 in chars.by_ref() {
-                        if c2 == '(' {
-                            pdepth += 1;
-                        } else if c2 == ')' {
-                            pdepth -= 1;
-                            if pdepth == 0 {
-                                break;
-                            }
-                        }
-                    }
-                }
-                out.push(' ');
-            }
-            _ => out.push(c),
-        }
-    }
-    // Strip bare URLs (http(s)://… and www.…) by replacing whole
-    // tokens that look like URLs with spaces.
-    let mut cleaned = String::with_capacity(out.len());
-    for token in out.split_whitespace() {
-        let stripped = token.trim_end_matches(|c: char| !c.is_alphanumeric() && c != '/');
-        if !looks_like_url_or_path(stripped) {
-            cleaned.push_str(token);
-        }
-        cleaned.push(' ');
-    }
-    cleaned
+            _ => None,
+        })
+        .flat_map(|(content, line)| {
+            tokenize_markdown_text(&content)
+                .into_iter()
+                .map(move |word| (word, line))
+        })
+}
+
+fn tokenize_markdown_text(content: &str) -> Vec<String> {
+    content
+        .split_whitespace()
+        .filter(|token| {
+            let tail = token.trim_end_matches(|c: char| !c.is_alphanumeric() && c != '/');
+            !looks_like_url_or_path(tail)
+        })
+        .flat_map(tokenize)
+        .collect()
 }
 
 fn looks_like_url_or_path(token: &str) -> bool {
@@ -275,7 +199,7 @@ fn tokenize(s: &str) -> Vec<String> {
 }
 
 fn normalize(word: &str) -> String {
-    let lower = word.to_ascii_lowercase();
+    let lower = word.to_lowercase();
     // Trim leading/trailing apostrophes and hyphens.
     let trimmed = lower
         .trim_start_matches(['\'', '-'])

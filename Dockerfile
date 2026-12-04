@@ -35,11 +35,13 @@ COPY --from=native-build /usr/local/bin/meta-ontology /usr/local/bin/meta-ontolo
 COPY data ./data
 COPY networks ./networks
 COPY js ./js
+RUN npm ci --prefix js --omit=dev --ignore-scripts
 RUN META_ONTOLOGY_BIN=/usr/local/bin/meta-ontology node js/scripts/bundle.mjs
 
 FROM node:24-bookworm-slim AS js
 LABEL org.opencontainers.image.source="https://github.com/link-foundation/meta-ontology"
 WORKDIR /opt/meta-ontology
+COPY --from=node-bundle /work/js/node_modules ./node_modules
 COPY --from=node-bundle /work/js/src ./src
 COPY --from=node-bundle /work/js/package.json /work/js/kernel.wasm /work/js/catalog.json /work/js/schema.json /work/js/networks.json ./
 ENV META_ONTOLOGY_BIND=0.0.0.0:3000

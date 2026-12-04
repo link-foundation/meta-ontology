@@ -168,7 +168,7 @@ impl Ontology {
             .any(|c| c.allolexes.iter().any(|a| a == word))
     }
 
-    /// Iterate all languages with at least one declared exponent.
+    /// Iterate declared languages, including provisional lexicons.
     pub fn languages(&self) -> impl Iterator<Item = &str> {
         self.languages.iter().map(String::as_str)
     }

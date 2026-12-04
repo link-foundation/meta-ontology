@@ -53,6 +53,10 @@ bsd: allowlist acronym BSD license
 url: allowlist acronym Uniform Resource Locator
 uri: allowlist acronym Uniform Resource Identifier
 http: allowlist acronym HTTP protocol
+javascript: allowlist proper noun JavaScript language
+helm: allowlist proper noun Helm package manager
+docker: allowlist proper noun Docker container toolkit
+pages: allowlist proper noun GitHub Pages
 https: allowlist acronym HTTPS protocol
 tcp: allowlist acronym TCP protocol
 tls: allowlist acronym TLS protocol
@@ -350,8 +354,6 @@ browse: allowlist english verb
 browser: allowlist programming term
 deployment: allowlist programming term
 explorer: allowlist programming term
-javascript: allowlist proper noun JavaScript language
-pages: allowlist proper noun GitHub Pages
 proof: allowlist mathematics term
 service: allowlist programming term
 workbench: allowlist programming term

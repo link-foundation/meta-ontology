@@ -92,6 +92,7 @@ impl Writer {
                 [array, tail]
             }
             Value::Object(entries) => {
+                let entries: BTreeMap<_, _> = entries.iter().collect();
                 let mut tail = nil;
                 for (key, value) in entries.iter().rev() {
                     let key = self.text(key, work)?;

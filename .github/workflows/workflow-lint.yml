@@ -1,0 +1,47 @@
+name: Workflow lint
+
+on:
+  pull_request:
+    types: [synchronize, ready_for_review]
+    paths: ['.github/**']
+  push:
+    branches: [main]
+    paths: ['.github/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    name: Workflow syntax and security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check that every job has a bounded runtime
+        run: |
+          ruby -ryaml - .github/workflows/*.yml <<'RUBY'
+          failures = []
+          ARGV.each do |path|
+            YAML.safe_load_file(path).fetch('jobs').each do |name, job|
+              next if job.key?('uses') # Called workflows declare their own job limits.
+
+              minutes = job['timeout-minutes']
+              next if minutes.is_a?(Integer) && minutes.between?(1, 30)
+
+              failures << "#{path}: #{name} needs a timeout-minutes value from 1 to 30"
+            end
+          end
+          abort failures.join("\n") unless failures.empty?
+          RUBY
+      - name: Lint workflow syntax and shell scripts
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
+        with:
+          args: -color
+      - name: Audit workflow permissions and input handling
+        uses: docker://ghcr.io/zizmorcore/zizmor@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 # 1.33.1
+        with:
+          args: --offline --strict-collection --min-confidence medium --format github .github/workflows

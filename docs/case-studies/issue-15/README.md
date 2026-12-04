@@ -20,10 +20,10 @@ With the `wasm32-unknown-unknown` target installed, run the shared runtime and i
 
 ```sh
 CARGO_BUILD_JOBS=1 cargo build --locked --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm
-node --test js/test/*.test.mjs
-node js/conformance.mjs
-node js/parity.mjs
-node js/pack-check.mjs
+node --test js/tests/*.test.mjs
+node js/tests/conformance.mjs
+node js/tests/parity.mjs
+node js/tests/pack-check.mjs
 ```
 
 The [performance sample](data/metrics.json) uses the same amended 104-occurrence package, context and alias query for 100 fresh requests per profile, sent to one native process per profile. Linux child-process CPU time and maximum RSS include JSON parsing, graph construction, rule execution and serialization. Each profile returns 14 facts with two inference steps. Occurrence mode allocates four additional occurrences. Semantic mode allocates four additional classes. The sample measures this fixture and host configuration. Its output volume differs between the two profiles because the semantic response also carries scoped admission evidence and class keys.

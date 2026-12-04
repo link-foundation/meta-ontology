@@ -12,10 +12,10 @@ node experiments/issue-13/foundations.mjs
 node experiments/issue-13/describe.mjs
 node experiments/issue-13/operational.mjs
 cargo build --locked --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm
-node --test js/test/*.test.mjs
-node js/conformance.mjs
-node js/parity.mjs
-node js/pack-check.mjs
+node --test js/tests/*.test.mjs
+node js/tests/conformance.mjs
+node js/tests/parity.mjs
+node js/tests/pack-check.mjs
 ```
 
 The Python program is the issue's own executable witness. Its 13 checks passed against the archived issue body. The native tests run the same 103 declarations under the grounded API with the anchor called `type` and the derived category renamed to `type-category`. The conversion test runs JavaScript and Python with the same typed program using a versioned external package.
@@ -30,7 +30,7 @@ To reproduce the operational comparison, the script changes the round default fr
 
 The finite description probe reads the poles of every occurrence in all eleven bases. It encodes the complete catalog in 717 duplets and attaches it to each foundation. Every host recovered all eleven records, including itself and the mutually recursive basis. The merged carriers contain 722–724 duplets each. These are stored descriptions with explicit associations and a known codec. [Description probe](../../../experiments/issue-13/describe.mjs)
 
-Run `cargo test --locked rdfs_entailment_survives_a_dataset_round_trip_with_scoped_blank_nodes` for the RDF/RDFS slice. Two Turtle documents reuse `_:learner`. After N-Quads export and reimport, the named network hash matches the original. The RDFS rules derive subclass transitivity and inherited type for the course's learner. The catalog's learner retains its own type and the inherited claim about it is `unknown`. This exercises the existing RDF adapter and finite RDFS rules. [Import and proof regression](../../../src/import/api.rs)
+Run `cargo test --locked rdfs_entailment_survives_a_dataset_round_trip_with_scoped_blank_nodes` for the RDF/RDFS slice. Two Turtle documents reuse `_:learner`. After N-Quads export and reimport, the named network hash matches the original. The RDFS rules derive subclass transitivity and inherited type for the course's learner. The catalog's learner retains its own type and the inherited claim about it is `unknown`. This exercises the existing RDF adapter and finite RDFS rules. [Import and proof regression](../../../rust/src/import/api.rs)
 
 ## Stage and additional scope
 

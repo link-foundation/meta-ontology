@@ -172,5 +172,8 @@ The roadmap addresses this in Milestone **M2 — Multilingual exponents**.
 - [Natural Semantic Metalanguage — Wikipedia](https://en.wikipedia.org/wiki/Natural_semantic_metalanguage)
 - [NSM Approach — Resources](https://nsm-approach.net/resources)
 - [Semantic Primes catalogue](https://nsm-approach.net/archives/category/nsm-toolkit/semantic-primes)
-- [Griffith chart v19 (PDF)](https://intranet.secure.griffith.edu.au/__data/assets/pdf_file/0019/346033/NSM_Chart_ENGLISH_v19_April_12_2017_Greyscale.pdf)
+- [NSM English chart v20 (PDF)](https://nsm-approach.net/wp-content/uploads/2022/05/Chart-of-NSM-Semantic-Primes_English_v20_May-2022.pdf)
+- The archived Griffith chart v19 was cited at
+  `https://intranet.secure.griffith.edu.au/__data/assets/pdf_file/0019/346033/NSM_Chart_ENGLISH_v19_April_12_2017_Greyscale.pdf`.
+  The link returned HTTP 404 in the issue #20 audit.
 - [Casey Keith — Semantic Primes summary](https://caseykeith.me/semantic-primes/)
