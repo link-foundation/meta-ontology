@@ -18,7 +18,7 @@ const executable =
   );
 
 test('native and WASM HTTP hosts expose the same catalog and proof', async (t) => {
-  const native = spawn(executable, ['--data', 'data', 'serve', '--bind', '127.0.0.1:0'], {
+  const native = spawn(executable, ['serve', '--bind', '127.0.0.1:0'], {
     cwd: root,
     stdio: ['ignore', 'ignore', 'pipe'],
   });
@@ -43,7 +43,7 @@ test('native and WASM HTTP hosts expose the same catalog and proof', async (t) =
 
   const source = JSON.parse(await readFile(new URL('../catalog.json', import.meta.url), 'utf8'));
   const catalog = openCatalog(source);
-  const nativeGraph = execFileSync(executable, ['--data', 'data', 'graph', '--json'], {
+  const nativeGraph = execFileSync(executable, ['graph', '--json'], {
     cwd: root,
   });
   assert.deepEqual(catalog.graph(), JSON.parse(nativeGraph));

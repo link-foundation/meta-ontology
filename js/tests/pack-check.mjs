@@ -22,7 +22,8 @@ try {
       shell: process.platform === 'win32',
     }),
   );
-  const [{ filename, files, size }] = packed;
+  // npm 12 keys the result by package name; earlier versions return an array.
+  const [{ filename, files, size }] = Array.isArray(packed) ? packed : Object.values(packed);
   if (size > 1024 * 1024) throw new Error(`The npm archive exceeds 1 MiB (${size} bytes)`);
   const names = files.map((f) => f.path).sort();
   const wanted = [
