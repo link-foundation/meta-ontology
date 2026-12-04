@@ -88,6 +88,7 @@ test('native and JavaScript HTTP endpoints share catalog semantics and the kerne
     ['/concepts?limit=0', 400],
     ['/concepts/thing/neighbors?dir=left', 400],
     ['/%C3', 400],
+    ['/kernel', 405],
   ]) {
     const [rustReply, nodeReply] = await Promise.all([
       get(native, path, headers),
@@ -122,10 +123,13 @@ test('native and JavaScript HTTP endpoints share catalog semantics and the kerne
   for (const server of [native, node]) {
     const invalid = await fetch(server + '/kernel', { method: 'POST', body: '{' });
     assert.equal(invalid.status, 400);
+    assert.deepEqual(await invalid.json(), { ok: false, error: 'invalid JSON request' });
     const oversized = await fetch(server + '/kernel', {
       method: 'POST',
       body: 'x'.repeat(2 * 1024 * 1024 + 1),
     });
     assert.equal(oversized.status, 413);
+    assert.equal(oversized.headers.get('content-type'), 'application/json');
+    assert.deepEqual(await oversized.json(), { ok: false, error: 'request body is too large' });
   }
 });

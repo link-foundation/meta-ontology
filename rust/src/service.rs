@@ -7,6 +7,7 @@ use std::{
 
 use axum::{
     body::Bytes,
+    extract::rejection::BytesRejection,
     extract::{DefaultBodyLimit, Query, Request, State},
     http::{header, HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
@@ -47,7 +48,10 @@ pub fn serve(bind: SocketAddr, ontology: &meta_ontology::Ontology) -> io::Result
             axum::serve(
                 listener,
                 Router::new()
-                    .route("/kernel", post(kernel))
+                    .route(
+                        "/kernel",
+                        post(kernel).fallback(|| async { error(405, "method not allowed") }),
+                    )
                     .fallback(catalog)
                     .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
                     .with_state(state),
@@ -144,7 +148,14 @@ fn prefers_lino(headers: &HeaderMap) -> bool {
     lino > 0.0 && lino >= preference("application/json")
 }
 
-async fn kernel(State(state): State<Server>, body: Bytes) -> Response {
+async fn kernel(State(state): State<Server>, body: Result<Bytes, BytesRejection>) -> Response {
+    let body = match body {
+        Ok(body) => body,
+        Err(rejection) if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+            return error(413, "request body is too large");
+        }
+        Err(_) => return error(400, "invalid JSON request"),
+    };
     let Ok(input) = serde_json::from_slice::<Value>(&body) else {
         return error(400, "invalid JSON request");
     };
