@@ -1,10 +1,14 @@
-# Integration with PR #23
+# Integration with main
 
 PR #23 merged as `6869b3f` after the initial verification of
 [PR #24](https://github.com/link-foundation/meta-ontology/pull/24).
 Its overlapping implementations were reconciled without losing behavior.
 The later automated v0.16.0 release (`48a8d64`) was also merged; its generated
 changelog needed a final newline to satisfy the configured file checks.
+PR #22 subsequently merged as `c8b9afd` while verification was running.
+Its two additional meaning-comparison regressions and case-study evidence
+are retained in the existing Rust test tree. The example now covers seven
+cases, including negative inference provenance and fact-budget boundaries.
 Issue #21 and the paginated comments and sub-issue endpoint contain no
 additional requirements or required sub-issues. PR #24 has no inline review
 comments or submitted reviews at the start of this continuation.
@@ -35,7 +39,7 @@ existing distribution documentation must point to those maintained paths.
 ## Integration evidence
 
 The merged tree passed Rust formatting, Clippy with warnings denied, and
-316 native Rust tests (including the five meaning-comparison example tests).
+318 native Rust tests (including the seven meaning-comparison example tests).
 The JavaScript suite passed 35 tests. The native/WASM parity battery compared
 168 requests with zero differences, and the conformance suites passed.
 The npm archive was installed outside the checkout and exercised through
