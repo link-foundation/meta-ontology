@@ -115,7 +115,10 @@ fn load_embedded() -> Result<Ontology, LoadError> {
     lino_files(&DATA, &mut files);
     files.sort_unstable_by_key(|file| file.path());
     load_sources(files.into_iter().map(|file| {
-        let path = Path::new("data").join(file.path());
+        // The archive uses `/` on every platform. Rebuild the path using
+        // native separators, as the disk loader does for provenance.
+        let mut path = PathBuf::from("data");
+        path.extend(file.path().components());
         let text = file.contents_utf8().ok_or_else(|| LoadError::Parse {
             path: path.clone(),
             message: String::from("invalid UTF-8"),
