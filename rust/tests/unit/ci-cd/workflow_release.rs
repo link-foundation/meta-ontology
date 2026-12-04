@@ -36,16 +36,21 @@ fn job_block<'a>(workflow: &'a str, job_name: &str) -> &'a str {
 #[test]
 fn documentation_deploy_is_independent_from_release_publication() {
     let workflow = release_workflow();
+    let pages_artifact = job_block(&workflow, "pages-artifact");
     let deploy_docs = job_block(&workflow, "deploy-docs");
 
-    assert!(deploy_docs.contains("needs: [kernel-parity]"));
-    assert!(deploy_docs.contains("needs.kernel-parity.result == 'success'"));
-    assert!(deploy_docs.contains("github.ref == 'refs/heads/main'"));
-    assert!(deploy_docs.contains("name: ontology-browser"));
-    assert!(deploy_docs.contains("path: target/doc/app"));
+    assert!(pages_artifact.contains("needs: [kernel-parity]"));
+    assert!(pages_artifact.contains("needs.kernel-parity.result == 'success'"));
+    assert!(pages_artifact.contains("github.ref == 'refs/heads/main'"));
+    assert!(pages_artifact.contains("name: ontology-browser"));
+    assert!(pages_artifact.contains("path: target/doc/app"));
+    assert!(deploy_docs.contains("needs: [pages-artifact]"));
+    assert!(deploy_docs.contains("needs.pages-artifact.result == 'success'"));
     assert!(deploy_docs.contains("uses: actions/deploy-pages@"));
-    assert!(!deploy_docs.contains("needs: [auto-release, manual-release]"));
-    assert!(!deploy_docs.contains("needs.auto-release.result"));
-    assert!(!deploy_docs.contains("needs.manual-release.result"));
-    assert!(!deploy_docs.contains("needs.publish-npm.result"));
+    for job in [pages_artifact, deploy_docs] {
+        assert!(!job.contains("needs: [auto-release, manual-release]"));
+        assert!(!job.contains("needs.auto-release.result"));
+        assert!(!job.contains("needs.manual-release.result"));
+        assert!(!job.contains("needs.publish-npm.result"));
+    }
 }
