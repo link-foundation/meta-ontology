@@ -77,15 +77,16 @@ publishing even when registry publication fails. PRs #12, #14, #16, and
 | Libraries and CLIs in both languages | Keep the native crate and CLI. Export browser and Node loaders, catalog clients, the service factory, and the CLI from the npm package. Generate the snapshot and network index from checked-in data. | Node unit tests, packed CLI and library smoke checks, native CLI tests. |
 | HTTP service | Share catalog path dispatch, sorting, simple pagination, content negotiation, and kernel command semantics. Keep transport limits in each host. | Compare HTTP status, content type, response value, and proof results against both hosts. |
 | Docker and Helm | Build two service images from the shared inputs. Parameterize the chart by runtime and pin the published chart to the source image tag. | Compose validation, chart lint and template checks, native amd64/arm64 service smoke tests. |
-| Ontology browser | Build a searchable keyboard list and directed focus graph, cycle markings, language selection, source, metadata, local files, links, and a kernel request workbench. | Playwright checks browsing, cycles, language, permanent links, import, and local WASM proofs. See the [browser guide](../../plan/06-web-app.md). |
+| Ontology browser | Build a searchable keyboard list, whole-catalog and focused graphs, cycle markings, language selection, source and translated notation, metadata, local files, links, and a kernel request workbench. | Playwright checks overview/focus navigation, cycles, language, legacy/current permanent links, notation, import, and local WASM proofs. See the [browser guide](../../plan/06-web-app.md). |
 | Direct Pages access | Exercise the project subpath before deployment and place Rust API docs beside the tested app. | Playwright serves the Pages subpath. The live URL can be verified after a default-branch deployment. |
 | Use Link Foundation UI and guidelines | Render Links Notation navigation through `UiView`. Align interaction states, labels, focus, and layout with the published components. | Real-browser accessibility snapshots and desktop and mobile layout checks. |
 | Multi-language CI/CD | Classify shared data, Rust, WASM, JS, and deployment changes. Exercise PR merge commits with a full ready tier and production publishing from `main`. | Workflow lint, unit and integration CI, browser artifact, dry-run Cargo publication and npm pack, registry checks. |
 | Case study in one PR | Collect repository facts and external research here and link the implemented guides and acceptance tests. | Local documentation link check and PR #24 diff. |
 
 The browser deliberately works as a static client. It can load files up to
-1 MiB and focuses each view on direct relationships so the graph stays
-usable. The catalog query and kernel operations are portable. Rust's
+1 MiB. Focus mode shows direct relationships; the whole-network overview
+expands progressively for larger imports. The catalog query and kernel
+operations are portable. Rust's
 existing source-directory validator, whole-repository word scanner and
 disk-spilling importer are native maintenance tools.
 

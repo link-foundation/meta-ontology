@@ -8,10 +8,18 @@ keyboard, and examine its definitions, exponents, mappings, provenance,
 source, and incoming and outgoing links. A cycle edge connects two members
 of the same strongly connected component or is a self-loop.
 
+Use **Browse all** for an overview of the entire catalog and **Focus concept**
+to return to the selected concept's neighborhood. Larger imported networks
+start with 200 concepts; **Show more** expands the graph. The selected concept
+stays visible. Direction filters apply in focus mode.
+
 Choose a language to see catalog exponents or render network names through
 the corresponding kernel lexicon. Copy a concept link to share the selected
 bundled ontology and concept. Add `?embed=1` before the hash to use the graph
 without the surrounding navigation. A local file has no shareable permalink.
+Existing `?concept=thing` links still open their concept. **Links Notation**
+shows the normalized network and renders it in the chosen language; **Source**
+retains the original source or catalog JSON.
 
 The workbench runs editable JSON requests for proofs, rule derivation,
 grounded operations, import, export, merging, and conformance. It runs the
