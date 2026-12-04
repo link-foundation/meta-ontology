@@ -132,7 +132,7 @@ first called "make the kernel solid"; the word *kernel* now means
 | A stricter tokenizer for contractions, hyphenation and irregular plurals | ⏳ |
 | `check-words` in CI over every Markdown file | ⏳ Directory scans inventory uncovered words in the research notes, transcripts and other files |
 | `check-words` over Rust doc comments and over the other languages of the lexicons | ⏳ |
-| `meta-ontology dot` / `graph --json` for drawing the dictionary | ⏳ superseded in part: `kernel normalize -n data` already prints the dictionary as links for any tool that reads `.lino` |
+| `meta-ontology dot` / `graph --json` for drawing the dictionary | ✅ Exports directed definition and relationship edges |
 
 **Exit:** `data/` needs no allowed English word; the scanner reads every
 documentation file of the repository.
@@ -148,7 +148,7 @@ Goal: deliver the full breadth of R2 and R3.
 | Mappings to Schema.org, OWL, RDF/RDFS, SKOS, SUMO, Wikidata, Cyc, Dublin Core and FOAF, under the names the importers write | ✅ |
 | The mappings are joined by the alignment network, so mapped classes are provably one class | ✅ for the top classes (`networks/alignments/upper.lino`); ⏳ below the top |
 | Exponent tables for the other seventeen of the twenty most spoken languages | ⏳ All seventeen are declared with `coverage provisional` |
-| `meta-ontology mappings <name>` | ⏳ `show <name>` lists them today |
+| `meta-ontology mappings <name>` | ✅ Outputs mapping records as JSON |
 
 **Exit:** all 65 primes have exponents in twenty languages; every mapped
 concept is aligned with its counterparts by data the kernel can prove with.

@@ -8,6 +8,9 @@ const usage = `Usage: meta-ontology-js [--catalog path] [--wasm path] <command>
 
   list                     List concept names
   show <name>              Show definitions, mappings and exponents
+  mappings <name>          Show cross-ontology mappings as JSON
+  graph [--json]           Export the directed graph
+  dot                      Export the graph as Graphviz DOT
   search <query>           Search the catalog
   langs                    List catalog languages
   export-json              Emit the versioned interchange document
@@ -29,6 +32,7 @@ async function main() {
       wasm: { type: 'string' },
       host: { type: 'string' },
       port: { type: 'string' },
+      json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -52,10 +56,25 @@ async function main() {
     case 'list':
       console.log(document.concepts.map(({ name }) => name).join('\n'));
       break;
-    case 'show': {
+    case 'show':
+    case 'mappings': {
       const concept = catalog.find(args[0]);
       if (!concept) throw new Error(`unknown concept: ${args[0] ?? '(missing)'}`);
-      console.log(JSON.stringify(concept, null, 2));
+      console.log(command === 'mappings' ? JSON.stringify(concept.mappings) : JSON.stringify(concept, null, 2));
+      break;
+    }
+    case 'graph':
+    case 'dot': {
+      const graph = catalog.graph();
+      if (command === 'graph' && values.json) {
+        console.log(JSON.stringify(graph));
+        break;
+      }
+      const quote = (name) => JSON.stringify(name);
+      console.log('digraph ontology {');
+      for (const { name } of graph.nodes) console.log(`  ${quote(name)};`);
+      for (const { source, target } of graph.edges) console.log(`  ${quote(source)} -> ${quote(target)};`);
+      console.log('}');
       break;
     }
     case 'search':

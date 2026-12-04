@@ -35,6 +35,39 @@ fn show_prints_concept_detail() {
 }
 
 #[test]
+fn graph_and_mapping_commands_keep_the_directed_seed_cycle() {
+    let graph = Command::new(ensure_built())
+        .args(["graph", "--json"])
+        .output()
+        .expect("graph");
+    assert!(graph.status.success());
+    let graph: serde_json::Value = serde_json::from_slice(&graph.stdout).expect("graph JSON");
+    let edges = graph["edges"].as_array().expect("edges");
+    assert!(edges.contains(&serde_json::json!({"source": "thing", "target": "concept"})));
+    assert!(edges.contains(&serde_json::json!({"source": "concept", "target": "thing"})));
+
+    let dot = Command::new(ensure_built())
+        .arg("dot")
+        .output()
+        .expect("DOT");
+    assert!(dot.status.success());
+    assert!(String::from_utf8_lossy(&dot.stdout).contains(r#""thing" -> "concept";"#));
+
+    let mappings = Command::new(ensure_built())
+        .args(["mappings", "thing"])
+        .output()
+        .expect("mappings");
+    assert!(mappings.status.success());
+    let mappings: serde_json::Value =
+        serde_json::from_slice(&mappings.stdout).expect("mapping JSON");
+    assert!(mappings
+        .as_array()
+        .expect("mappings list")
+        .iter()
+        .any(|mapping| mapping["external"] == "schema.Thing"));
+}
+
+#[test]
 fn check_words_passes_on_known_word() {
     let dir = tempfile::tempdir().expect("tempdir");
     std::fs::write(dir.path().join("good.md"), "thing concept link").unwrap();

@@ -23,6 +23,7 @@ use lino_arguments::Parser;
 use meta_ontology::loader::{load_default, load_from_dir};
 use meta_ontology::words::scan_path;
 
+mod graph_cli;
 mod kernel_cli;
 mod service;
 
@@ -43,6 +44,15 @@ enum Cmd {
     List,
     /// Print a concept's label, definitions, and mappings.
     Show { name: String },
+    /// Print the cross-ontology mappings for a concept as JSON.
+    Mappings { name: String },
+    /// Export the directed concept graph as DOT or JSON.
+    Graph {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export the directed concept graph as Graphviz DOT.
+    Dot,
     /// Fail (exit 1) if any human-language word in `path` is not in the
     /// ontology and not on the allow-list.
     CheckWords { path: PathBuf },
@@ -167,6 +177,25 @@ fn main() -> ExitCode {
                     println!("  - {lang}: {form}");
                 }
             }
+            ExitCode::SUCCESS
+        }
+        Cmd::Mappings { name } => {
+            let Some(concept) = ontology.find(&name) else {
+                eprintln!("unknown concept: {name}");
+                return ExitCode::FAILURE;
+            };
+            println!("{}", serde_json::json!(concept.mappings));
+            ExitCode::SUCCESS
+        }
+        Cmd::Graph { json: true } => {
+            println!(
+                "{}",
+                serde_json::json!(graph_cli::Graph::from_catalog(&ontology))
+            );
+            ExitCode::SUCCESS
+        }
+        Cmd::Dot | Cmd::Graph { json: false } => {
+            graph_cli::Graph::from_catalog(&ontology).print_dot();
             ExitCode::SUCCESS
         }
         Cmd::CheckWords { path } => match scan_path(&path, &ontology) {

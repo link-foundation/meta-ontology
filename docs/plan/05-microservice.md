@@ -29,6 +29,8 @@ the Rust binary, `--no-default-features` disables the codec and serves JSON.
 The native bind address can also be set with `META_ONTOLOGY_BIND`.
 The installed Rust binary carries the seed catalog, and `--data` or
 `META_ONTOLOGY_DATA` selects a catalog on disk.
+Both CLIs provide `graph --json`, `dot` and `mappings <name>`. Graph
+exports preserve the direction of definition edges and relationships.
 
 ## JavaScript and containers
 

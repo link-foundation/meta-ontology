@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
@@ -37,7 +37,10 @@ test('native and WASM HTTP hosts expose the same catalog and proof', async (t) =
   ]);
 
   const source = JSON.parse(await readFile(new URL('../catalog.json', import.meta.url), 'utf8'));
-  const server = createOntologyServer(openCatalog(source), await loadKernel());
+  const catalog = openCatalog(source);
+  const nativeGraph = execFileSync(executable, ['--data', 'data', 'graph', '--json'], { cwd: root });
+  assert.deepEqual(catalog.graph(), JSON.parse(nativeGraph));
+  const server = createOntologyServer(catalog, await loadKernel());
   t.after(() => new Promise((resolve) => server.close(resolve)));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -67,7 +70,7 @@ test('native and WASM HTTP hosts expose the same catalog and proof', async (t) =
   }
 
   for (const url of [nativeUrl, jsUrl]) {
-    const response = await fetch(`${url}/concepts/thing`, { headers: { Accept: 'application/json;q=0.1, text/lino' } });
+    const response = await fetch(`${url}/concepts/thing`, { headers: { Accept: 'application/json;Q=0.1, text/lino' } });
     assert.match(response.headers.get('content-type'), /^text\/lino/);
     assert.equal(response.headers.get('vary'), 'Accept');
     const decoded = decode({ notation: await response.text() });

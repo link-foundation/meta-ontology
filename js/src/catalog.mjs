@@ -27,9 +27,16 @@ export function openCatalog(document) {
 
   return {
     find,
+    graph() {
+      return {
+        nodes: concepts.map(({ name, id }) => ({ name, id })),
+        edges: concepts.flatMap(({ name: source }) => [...outgoing.get(source)].sort(compare)
+          .map((target) => ({ source, target }))),
+      };
+    },
     list({ after = null, limit = 50 } = {}) {
       const limitCount = Math.min(250, Math.max(1, limit));
-      const items = concepts.filter(({ name }) => after === null || name > after).slice(0, limitCount + 1);
+      const items = concepts.filter(({ name }) => after === null || compare(name, after) > 0).slice(0, limitCount + 1);
       const next = items.length > limitCount ? items[limitCount - 1].name : null;
       return { items: items.slice(0, limitCount), next };
     },
@@ -57,8 +64,13 @@ export function openCatalog(document) {
 }
 
 function compare(a, b) {
-  if (a === b) return 0;
-  return a < b ? -1 : 1;
+  for (let i = 0; i < Math.min(a.length, b.length);) {
+    const left = a.codePointAt(i);
+    const right = b.codePointAt(i);
+    if (left !== right) return left - right;
+    i += left > 0xffff ? 2 : 1;
+  }
+  return a.length - b.length;
 }
 
 function rank(concept, needle) {

@@ -56,7 +56,10 @@ fn representation(headers: &HeaderMap) -> Option<&'static str> {
             let mut fields = range.split(';').map(str::trim);
             let media = fields.next().unwrap_or_default().to_ascii_lowercase();
             let quality = fields
-                .find_map(|field| field.strip_prefix("q="))
+                .find_map(|field| {
+                    let (name, value) = field.split_once('=')?;
+                    name.eq_ignore_ascii_case("q").then_some(value)
+                })
                 .map_or(Some(1.0), |q| q.parse::<f32>().ok())?;
             if !(0.0..=1.0).contains(&quality) {
                 return None;
