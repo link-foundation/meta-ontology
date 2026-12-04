@@ -17,5 +17,7 @@ abort 'Immediate same-job lookup races artifact visibility' if upload_job == dep
 abort 'Deployment must wait for upload' unless Array(jobs.fetch(deploy_job).fetch('needs')).include?(upload_job)
 artifact = upload.fetch('with').fetch('name')
 abort 'Reruns must not create ambiguous artifact names' unless artifact.include?('github.run_attempt')
-abort 'Deployment must select the uploaded artifact' unless artifact == deploy.fetch('with').fetch('artifact_name')
+abort 'Upload must preserve its artifact name for deployment-only retries' unless artifact == jobs.fetch(upload_job).fetch('outputs', {})['artifact-name']
+reference = "${{ needs.#{upload_job}.outputs.artifact-name }}"
+abort 'Deployment-only retries must reuse the successful upload attempt' unless reference == deploy.fetch('with').fetch('artifact_name')
 puts 'Pages delivery: dependent jobs and isolated rerun artifacts verified'
