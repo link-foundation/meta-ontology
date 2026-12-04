@@ -66,3 +66,4 @@ js/web/public/assets/
 js/web/test-results/
 js/web/playwright-report/
 .playwright-mcp/
+js/networks/

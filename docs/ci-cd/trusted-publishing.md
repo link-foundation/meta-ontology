@@ -92,3 +92,8 @@ registration, pagination, retry, permission failure, response checks, and safe
 authorization diagnostics. `python3 experiments/test-bootstrap-publish.py` checks
 the actual bootstrap shell with local stubs, including the project User-Agent
 required for registry requests.
+
+JavaScript releases now also deliver an installable archive independently of
+registry account setup. See [JavaScript release artifacts and npm trusted
+publishing](javascript-releases.md) for clean installation, checksums, first npm
+publication and the matching `release.yml` publisher settings.

@@ -96,3 +96,17 @@ WebAssembly module into the tarball. The CI package check unpacks it outside
 the checkout and runs both the kernel and the CLI. The main-branch release
 workflow can publish the verified tarball in `npm` mode after the package
 owner configures [trusted publishing](https://docs.npmjs.com/trusted-publishers).
+
+## Install a release
+
+The first release containing PR #26 ships a checksum-addressed npm archive with
+WASM, the catalog and all networks. Download its `release.json`, `SHA256SUMS`
+and `.tgz`, verify the checksum and run `npm install ./<archive>.tgz`. Older
+releases, including v0.15.0, do not have these assets. Package versions in release
+archives match the release tag. See the
+[installation and trusted publishing guide](https://github.com/link-foundation/meta-ontology/blob/main/docs/ci-cd/javascript-releases.md)
+for exact commands and owner setup.
+
+`meta-ontology-kernel/networks` exports `BUNDLED_NETWORKS` (a directory URL) and
+`loadBundledNetworks()` so an installed consumer can load the bundled foundations,
+rules, theories, lexicons and conformance suites without a repository checkout.
