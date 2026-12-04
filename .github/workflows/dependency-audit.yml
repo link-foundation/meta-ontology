@@ -1,0 +1,36 @@
+name: Dependency audit
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/dependency-audit.yml
+      - Cargo.lock
+      - js/package-lock.json
+      - js/web/package-lock.json
+  schedule:
+    - cron: '37 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit Rust and JavaScript lockfiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        with:
+          tool: cargo-audit@0.23.0
+      - name: Audit Cargo.lock
+        run: cargo audit --file Cargo.lock
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Audit the SDK and explorer lockfiles
+        run: |
+          npm audit --prefix js --package-lock-only --audit-level=high
+          npm audit --prefix js/web --package-lock-only --audit-level=high

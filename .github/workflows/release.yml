@@ -41,13 +41,16 @@ env:
 
 jobs:
   delivery-lint:
-    name: Workflow and JavaScript dependency checks
+    name: Workflow and secret checks
     runs-on: ubuntu-latest
     permissions:
       contents: read
     if: github.event_name != 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Lint workflows and their shell scripts
         uses: docker://rhysd/actionlint:1.7.12
         with:
@@ -56,13 +59,13 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Test draft and ready PR change detection
         run: bash experiments/test-detect-code-changes.sh
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-      - name: Audit the SDK and explorer lockfiles
+      - name: Test file size limits
+        run: bash experiments/test-check-file-size.sh
+      - name: Scan the tested history for secrets
         run: |
-          npm audit --prefix js --package-lock-only --audit-level=high
-          npm audit --prefix js/web --package-lock-only --audit-level=high
+          docker run --rm --volume "$GITHUB_WORKSPACE:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --redact=100 --no-banner --log-opts=HEAD /repo
 
   # === DETECT CHANGES - determines which jobs should run ===
   detect-changes:
@@ -155,7 +158,8 @@ jobs:
         needs.detect-changes.outputs.rs-changed == 'true' ||
         needs.detect-changes.outputs.toml-changed == 'true' ||
         needs.detect-changes.outputs.docs-changed == 'true' ||
-        needs.detect-changes.outputs.workflow-changed == 'true'
+        needs.detect-changes.outputs.workflow-changed == 'true' ||
+        needs.detect-changes.outputs.any-code-changed == 'true'
       )
     steps:
       - uses: actions/checkout@v6
@@ -196,11 +200,13 @@ jobs:
               assert os.environ['RELEASE_VERSION'] == tomllib.load(manifest)['package']['version']
           PY
 
+      - name: Check file size limit
+        run: |
+          rustc --edition 2021 scripts/check-file-size.rs -o "$RUNNER_TEMP/check-file-size"
+          "$RUNNER_TEMP/check-file-size"
+
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features
-
-      - name: Check file size limit
-        run: rust-script scripts/check-file-size.rs
 
       - name: Test publishing authentication and failures without uploading
         run: python3 experiments/test-publish-auth.py

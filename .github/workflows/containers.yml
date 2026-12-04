@@ -76,12 +76,29 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: docker/setup-buildx-action@v3
-      - name: Build and verify both runtimes
+      - name: Build the Rust service
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          target: rust-service
+          load: true
+          tags: ${{ env.IMAGE }}:rust-${{ github.sha }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=ontology-rust-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=ontology-rust-${{ matrix.arch }}
+      - name: Build the JavaScript service
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          target: js-service
+          load: true
+          tags: ${{ env.IMAGE }}:js-${{ github.sha }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=ontology-js-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=ontology-js-${{ matrix.arch }}
+      - name: Verify both runtimes over HTTP
         run: |
           for runtime in rust js; do
-            echo "Building and testing the $runtime service"
+            echo "Testing the $runtime service"
             image="$IMAGE:$runtime-$GITHUB_SHA-$ARCH"
-            docker buildx build --load --target "$runtime-service" --tag "$image" .
             container=$(docker run --read-only --detach --publish 127.0.0.1::3000 "$image")
             trap 'docker logs "$container"; docker rm --force "$container"' EXIT
             url="http://$(docker port "$container" 3000/tcp)"
@@ -123,3 +140,15 @@ jobs:
           done
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify published manifests anonymously
+        run: |
+          docker logout ghcr.io
+          for runtime in rust js; do
+            image="$IMAGE:$runtime-$GITHUB_SHA"
+            if ! docker buildx imagetools inspect --raw "$image" > "$RUNNER_TEMP/manifest.json"; then
+              echo "::error::Cannot read $image anonymously. Verify GHCR availability and make the package public in its GitHub package settings."
+              exit 1
+            fi
+            jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | unique == ["amd64", "arm64"]' \
+              "$RUNNER_TEMP/manifest.json"
+          done
