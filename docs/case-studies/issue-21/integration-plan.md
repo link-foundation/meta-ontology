@@ -51,7 +51,7 @@ The npm archive was installed outside the checkout and exercised through
 its kernel, CLI, and LiNo HTTP service. Its pack result parser supports both
 npm 11's array and npm 12's package-keyed object.
 
-Chromium passed five browser scenarios at `/meta-ontology/app/`: catalog
+Chromium passed six browser scenarios at `/meta-ontology/app/`: catalog
 navigation, cycles, search, translations, persistent links, a kernel proof,
 and a local Turtle import on a mobile viewport. The current
 [explorer](../../screenshots/ontology-explorer.png) and
@@ -90,10 +90,18 @@ discarding local imports. A reproducing browser case also covers query-only
 navigation: `history.replaceState` does not emit a hash-change notification,
 so the router explicitly synchronizes when the hash itself stays unchanged.
 The notation view normalizes the bundled concept network and renders its
-Spanish/Russian lexicons using the existing worker. All five browser cases
+Spanish/Russian lexicons using the existing worker. All six browser cases
 pass, including translation back to English and mobile imports. Playwright
 captured and verified the [before](../../screenshots/ontology-overview-before.png)
 and [after](../../screenshots/ontology-overview-after.png) screenshots.
+
+The default graph renderer also collapsed self-cycles into horizontal paths
+behind their nodes. A geometry regression failed with a zero-height path
+against the node's 41-pixel height. A custom cubic edge now extends above
+the node in both focused and overview graphs; the same regression passes
+with a 60-pixel path height. The overview leaves space between rows for
+these loops. Both updated graph screenshots were captured in a real browser
+and visually inspected.
 
 The documentation, dependency-audit, and workflow-lint workflows inherited
 from `main` now use the same cancellation policy as the other checks:

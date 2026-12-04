@@ -1,5 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Background, Controls, Handle, MarkerType, Position, ReactFlow } from '@xyflow/react';
+import {
+  Background,
+  BaseEdge,
+  Controls,
+  Handle,
+  MarkerType,
+  Position,
+  ReactFlow,
+} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { overview } from './model.mjs';
 
@@ -18,6 +26,25 @@ function ConceptNode({ data }) {
 }
 
 const nodeTypes = { concept: ConceptNode };
+
+function SelfCycle({ id, sourceX, sourceY, targetX, targetY, markerEnd, style, label }) {
+  return (
+    <BaseEdge
+      id={id}
+      path={`M${sourceX},${sourceY} C${sourceX + 55},${sourceY - 80} ${targetX - 55},${targetY - 80} ${targetX},${targetY}`}
+      markerEnd={markerEnd}
+      style={style}
+      label={label}
+      labelX={(sourceX + targetX) / 2}
+      labelY={(sourceY + targetY) / 2 - 60}
+      labelStyle={{ fill: cycleColor, fontSize: 10 }}
+      labelBgStyle={{ fill: '#18231e' }}
+      labelBgPadding={[6, 3]}
+    />
+  );
+}
+
+const edgeTypes = { selfCycle: SelfCycle };
 
 function layout(model, selected, adjacent, limit, all) {
   const incoming = [];
@@ -41,7 +68,7 @@ function layout(model, selected, adjacent, limit, all) {
   const columns = view ? Math.ceil(Math.sqrt(view.nodes.length)) : 0;
   const nodes = view
     ? view.nodes.map(({ id }, index) =>
-        position(id, (index % columns) * 235, Math.floor(index / columns) * 85),
+        position(id, (index % columns) * 235, Math.floor(index / columns) * 110),
       )
     : [...col(incoming, -320), position(selected.id, 0, 0), ...col(outgoing, 320)];
   const edges = new Map();
@@ -54,11 +81,11 @@ function layout(model, selected, adjacent, limit, all) {
       id: key,
       source: edge.from,
       target: edge.to,
-      type: all ? 'default' : 'smoothstep',
+      type: edge.from === edge.to ? 'selfCycle' : all ? 'default' : 'smoothstep',
       markerEnd: { type: MarkerType.ArrowClosed, color },
       style: { stroke: color, strokeWidth: 1.5, strokeDasharray: edge.cycle ? '4 3' : undefined },
       ariaLabel: `${model.byId.get(edge.from).label} to ${model.byId.get(edge.to).label}${edge.cycle ? ', cycle' : ''}`,
-      ...(edge.from === edge.to ? { label: 'Self-cycle' } : {}),
+      ...(edge.from === edge.to && !all ? { label: 'Self-cycle' } : {}),
     });
   }
   return {
@@ -85,6 +112,7 @@ export function Graph({ model, selected, adjacent, select, direction, all }) {
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodeClick={(_, node) => select(node.id)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && event.target.dataset.id) select(event.target.dataset.id);

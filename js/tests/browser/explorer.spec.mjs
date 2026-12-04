@@ -1,5 +1,18 @@
 import { expect, test } from '@playwright/test';
 
+test('draw self-cycles outside the concept in focused and overview graphs', async ({ page }) => {
+  await page.goto('./');
+  const node = page.locator('.react-flow__node[aria-label="Thing"]');
+  const loop = page.locator(
+    '.react-flow__edge[aria-label="Thing to Thing, cycle"] .react-flow__edge-path',
+  );
+  await expect(node).toBeVisible();
+  const height = await node.evaluate((element) => element.offsetHeight);
+  await expect.poll(() => loop.evaluate((path) => path.getBBox().height)).toBeGreaterThan(height);
+  await page.getByRole('button', { name: 'Browse all', exact: true }).click();
+  await expect.poll(() => loop.evaluate((path) => path.getBBox().height)).toBeGreaterThan(height);
+});
+
 test('browse the entire catalog and return to the selected concept', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Thing', level: 1, exact: true })).toBeVisible();
