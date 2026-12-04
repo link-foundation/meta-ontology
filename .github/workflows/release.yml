@@ -40,6 +40,26 @@ env:
   RUSTFLAGS: -Dwarnings
 
 jobs:
+  delivery-lint:
+    name: Workflow and JavaScript dependency checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    if: github.event_name != 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v6
+      - name: Lint workflows and their shell scripts
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Audit the SDK and explorer lockfiles
+        run: |
+          npm audit --prefix js --package-lock-only --audit-level=high
+          npm audit --prefix js/web --package-lock-only --audit-level=high
+
   # === DETECT CHANGES - determines which jobs should run ===
   detect-changes:
     name: Detect Changes
