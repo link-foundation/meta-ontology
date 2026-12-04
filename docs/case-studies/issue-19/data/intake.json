@@ -1,0 +1,18 @@
+{
+  "issue": {
+    "body": "Operations on meaning, like meaning equality checks, difference and so on should be added either in codebase or into examples.\n\nSo we have can answer about multiple similar expressions if they have exactly the same meaning, or similar meaning and so on.\n\nWe need to collect data related about the issue to this repository, make sure we compile that data to `./docs/case-studies/issue-{id}` folder, and use it to do deep case study analysis (also make sure to search online for additional facts and data), list of each and all requirements from the issue, and propose possible solutions and solution plans for each requirement (we should also check known existing components/libraries, that solve similar problem or can help in solutions).\n\nPlease plan and execute everything in this single pull request, you have unlimited time and context, as context auto-compacts and you can continue indefinitely, until each and every requirement fully addressed, and everything is totally done.",
+    "number": 19,
+    "state": "OPEN",
+    "title": "We need to double check our competitors on operations on top of meaning, and include it either in the codebase, or into examples",
+    "url": "https://github.com/link-foundation/meta-ontology/issues/19"
+  },
+  "issue_comments": [],
+  "sub_issues": [],
+  "pull_request": {
+    "number": 22,
+    "url": "https://github.com/link-foundation/meta-ontology/pull/22",
+    "conversation": [],
+    "inline_comments": [],
+    "reviews": []
+  }
+}
