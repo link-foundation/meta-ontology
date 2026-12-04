@@ -170,3 +170,69 @@ fn batch_reports_every_pair_and_keeps_unresolved_inputs_in_place() {
         Relation::Equivalent
     );
 }
+
+#[test]
+fn negative_closure_preserves_provenance_and_redundant_denials() {
+    let profile = Profile::load();
+    let bounds = profile.network.bounds();
+    let denied = profile.interpret("The robin is not an animal.", bounds);
+    let redundant = profile.interpret(
+        "The redbreast is not avian. The robin is not a vertebrate. The robin is not an animal.",
+        bounds,
+    );
+    let Interpretation::Grounded {
+        asserted, inferred, ..
+    } = &denied
+    else {
+        panic!("the negative animal claim is covered by the profile");
+    };
+    assert_eq!(
+        asserted,
+        &BTreeSet::from([claim("robin", "animal", Polarity::Denied)])
+    );
+    assert_eq!(inferred.len(), 2);
+    assert!(inferred.iter().all(|step| step.rule == "negative-subclass"));
+    let comparison = compare(&denied, &redundant).unwrap();
+    assert_eq!(comparison.relation, Relation::Equivalent);
+    assert_eq!(
+        comparison.shared,
+        [
+            &claim("robin", "animal", Polarity::Denied),
+            &claim("robin", "bird", Polarity::Denied),
+            &claim("robin", "vertebrate", Polarity::Denied),
+        ]
+    );
+    assert_eq!(comparison.conflicts, Vec::<&Claim>::new());
+}
+
+#[test]
+fn fact_budget_requires_complete_positive_and_negative_closures() {
+    let profile = Profile::load();
+    let bounds = profile.network.bounds();
+    for expression in ["The robin is a bird.", "The robin is not an animal."] {
+        let complete = profile.interpret(expression, bounds);
+        let exact_budget = profile.interpret(
+            expression,
+            Bounds {
+                max_facts: 2,
+                ..bounds
+            },
+        );
+        assert_eq!(
+            compare(&complete, &exact_budget).unwrap().relation,
+            Relation::Equivalent
+        );
+        for max_facts in [0, 1] {
+            let partial = profile.interpret(
+                expression,
+                Bounds {
+                    max_facts,
+                    ..bounds
+                },
+            );
+            assert!(matches!(partial, Interpretation::Bounded));
+            assert!(compare(&complete, &partial).is_none());
+            assert!(compare(&partial, &complete).is_none());
+        }
+    }
+}
