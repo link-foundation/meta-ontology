@@ -66,6 +66,12 @@ The object-based compatibility service factory also reproduced an HTTP 500
 because it received JSON text instead of a parsed object. A mocked regression
 now passes, and both HTTP hosts retain their `Allow` headers on HTTP 405.
 
+The documentation, dependency-audit, and workflow-lint workflows inherited
+from `main` now use the same cancellation policy as the other checks:
+superseded synchronization runs stop, while ready, scheduled, manual, and
+production runs remain independent. Workflow syntax and security checks
+validate the combined configuration.
+
 ## Production criteria still requiring external verification
 
 The [main deployment job](https://github.com/link-foundation/meta-ontology/actions/runs/47401500396/job/145288002801)
