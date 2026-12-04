@@ -269,7 +269,7 @@ read it before changing how a file is laid out. Three rules matter most:
   several links at once (the premises of a rule), and a union type is
   defined with `or`.
 - **Meaning is data.** A new theory, rule, policy or language is a `.lino`
-  file with a conformance suite, not a change to `src/kernel/`, which is
+  file with a conformance suite, not a change to `rust/src/kernel/`, which is
   frozen.
 
 After changing data, run:
@@ -282,7 +282,7 @@ cargo run -- check-words README.md         # every word of the README is covered
 cargo test
 ```
 
-A change to `src/kernel/` or `src/import/` also has to keep the WebAssembly
+A change to `rust/src/kernel/` or `rust/src/import/` also has to keep the WebAssembly
 build answering like the native one: `node js/conformance.mjs` and
 `node js/parity.mjs` (see [`js/README.md`](js/README.md)).
 
@@ -299,15 +299,12 @@ build answering like the native one: `node js/conformance.mjs` and
 ├── docs/                 # Plans and case studies
 ├── examples/             # Usage examples
 ├── experiments/          # Measurements and scripts behind the case studies
-├── js/                   # npm package: the kernel as WebAssembly with its loader
+├── js/                   # JavaScript package, source, tests and ontology browser
 ├── scripts/              # Rust scripts (via rust-script)
-├── src/
-│   ├── kernel/           # The frozen trust kernel
-│   ├── import/           # Readers of published ontology formats
-│   ├── lib.rs            # Library entry point
-│   └── main.rs           # Binary entry point
-├── tests/                # Unit and integration tests, fixtures
-├── wasm/                 # The kernel as a WebAssembly crate
+├── rust/
+│   ├── src/              # Library, frozen kernel, importers, CLI and HTTP service
+│   └── tests/            # Internal, unit and integration tests, and fixtures
+├── wasm/                 # Cargo manifest for the shared WebAssembly build
 ├── .gitignore            # Git ignore patterns
 ├── .pre-commit-config.yaml  # Pre-commit hooks
 ├── Cargo.toml            # Project configuration

@@ -1,0 +1,122 @@
+name: Ontology service images
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/containers.yml'
+      - '.dockerignore'
+      - 'Dockerfile'
+      - 'Cargo.*'
+      - 'data/**'
+      - 'deploy/**'
+      - 'js/package*.json'
+      - 'js/kernel.mjs'
+      - 'js/src/**'
+      - 'networks/**'
+      - 'rust/**'
+      - 'wasm/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/containers.yml'
+      - '.dockerignore'
+      - 'Dockerfile'
+      - 'Cargo.*'
+      - 'data/**'
+      - 'deploy/**'
+      - 'js/package*.json'
+      - 'js/kernel.mjs'
+      - 'js/src/**'
+      - 'networks/**'
+      - 'rust/**'
+      - 'wasm/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  helm:
+    name: Validate Helm chart
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.21.1
+      - run: |
+          helm lint deploy/helm --strict
+          helm template rust-ontology deploy/helm --set image.tag=rust-main > "$RUNNER_TEMP/rust.yaml"
+          helm template js-ontology deploy/helm --set image.tag=js-main > "$RUNNER_TEMP/js.yaml"
+
+  image:
+    name: Services (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and verify both runtimes
+        run: |
+          for runtime in rust js; do
+            image="$IMAGE:$runtime-$GITHUB_SHA-$ARCH"
+            docker buildx build --load --target "$runtime-service" --tag "$image" .
+            container=$(docker run --read-only --detach --publish 127.0.0.1::3000 "$image")
+            trap 'docker logs "$container"; docker rm --force "$container"' EXIT
+            url="http://$(docker port "$container" 3000/tcp)"
+            curl --fail --silent --show-error --retry 10 --retry-connrefused "$url/healthz" | jq -e '.status == "ok"'
+            curl --fail --silent --show-error "$url/concepts/thing" | jq -e '.name == "thing"'
+            curl --fail --silent --show-error --json '{"command":"prove","network":"type: type type\nclass: type class","goal":"class: type class"}' "$url/kernel" | jq -e '.verdict == "proven"'
+            docker rm --force "$container"
+            trap - EXIT
+          done
+        env:
+          ARCH: ${{ matrix.arch }}
+      - name: Publish verified architecture images
+        if: github.ref == 'refs/heads/main'
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:rust-$GITHUB_SHA-$ARCH"
+          docker push "$IMAGE:js-$GITHUB_SHA-$ARCH"
+        env:
+          ARCH: ${{ matrix.arch }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  manifest:
+    name: Publish multi-architecture images
+    needs: [helm, image]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - name: Publish both runtime manifests
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for runtime in rust js; do
+            docker buildx imagetools create --tag "$IMAGE:$runtime-$GITHUB_SHA" --tag "$IMAGE:$runtime-main" \
+              "$IMAGE:$runtime-$GITHUB_SHA-amd64" "$IMAGE:$runtime-$GITHUB_SHA-arm64"
+          done
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}

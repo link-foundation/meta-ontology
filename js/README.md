@@ -1,10 +1,9 @@
 # meta-ontology-kernel
 
 The frozen duplet-link trust kernel of
-[meta-ontology](https://github.com/link-foundation/meta-ontology) as one
-WebAssembly module and a loader with no dependencies. It is the same source
-as the Rust build (`src/kernel` and `src/import`, compiled by path), it
-answers the same JSON command API, and CI compares the two answer by answer.
+[meta-ontology](https://github.com/link-foundation/meta-ontology) with a WebAssembly kernel, a read-only catalog, a CLI and an HTTP service.
+The Node and browser kernel loaders have no dependencies and compile from
+the same source as the Rust CLI. CI compares the JSON answers across hosts.
 
 ```js
 import { loadKernel } from 'meta-ontology-kernel';
@@ -34,8 +33,7 @@ kernel.run({
 `loadKernel(source?)` takes the path of a `.wasm` file or its bytes; without
 an argument it reads the module shipped beside the loader. `run(request)`
 takes and returns objects, `runJson(text)` takes and returns JSON text. The
-module has no imports, so it runs wherever `WebAssembly` does; in a browser,
-fetch `meta-ontology-kernel/kernel.wasm` and pass its bytes.
+browser export accepts a URL or bytes and defaults to the packaged module.
 
 Every command (`version`, `foundation`, `lint`, `normalize`, `hash`,
 `equivalent`, `bisimilar`, `prove`, `entails`, `value`, `derive`, `merge`,
@@ -56,17 +54,43 @@ selected context and package. [Semantic execution API](https://github.com/link-f
 `meta-ontology-kernel/networks` reads networks from disk under Node the way
 the Rust CLI does (a file, a directory, or `name=path`).
 
-## Working on it
+## Catalog and CLI
 
-```sh
-npm run build        # cargo build of the wasm crate
-npm test             # node:test cases
-npm run conformance  # the whole corpus under networks/conformance
-npm run parity       # the same requests to the Rust CLI and to the module
-npm run pack-check   # pack, unpack elsewhere, ask the packed kernel
+```js
+import { openCatalog } from 'meta-ontology-kernel/catalog';
+import { createOntologyServer } from 'meta-ontology-kernel/service';
+
+const catalog = openCatalog(exportedCatalog); // `meta-ontology export-json`
+console.log(catalog.find('thing'));
+console.log(catalog.search('definition', 5));
+
+const server = createOntologyServer(catalog, await loadKernel());
+server.listen(3000, '127.0.0.1');
 ```
 
-`npm pack` copies the built module to `kernel.wasm` first (`prepack`), so the
-tarball is self-contained. Publishing it to a registry is a maintainer's
-step: it needs the registry's credentials, which this repository does not
-hold.
+The packaged `meta-ontology-js` command ships the catalog and WASM module.
+Use `list`, `show thing`, `search definition`, `langs`, `export-json`,
+`kernel request.json`, or `serve`. Pass `--catalog` or `--wasm` to replace
+the packaged assets. See the [HTTP service guide](https://github.com/link-foundation/meta-ontology/blob/main/docs/plan/05-microservice.md).
+
+## Build and verification
+
+Run these commands from the repository root.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo build --locked --bin meta-ontology
+npm ci --prefix js
+npm run build --prefix js
+node js/catalog-build.mjs
+npm test --prefix js
+npm run conformance --prefix js
+npm run parity --prefix js
+npm run pack-check --prefix js
+```
+
+`npm pack` generates the catalog from the native CLI and copies the built
+WebAssembly module into the tarball. The CI package check unpacks it outside
+the checkout and runs both the kernel and the CLI. The main-branch release
+workflow can publish the verified tarball in `npm` mode after the package
+owner configures [trusted publishing](https://docs.npmjs.com/trusted-publishers).

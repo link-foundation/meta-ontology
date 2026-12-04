@@ -37,7 +37,7 @@ export function parityRequests() {
     ['kernel', 'semantics', 'foundations', 'theorems'].map((d) => `${d}=${path.join(root, 'networks', d)}`),
   );
   // Foreign ontologies: the importers are compiled into both runtimes.
-  const fixtures = path.join(root, 'tests', 'fixtures', 'ontologies');
+  const fixtures = path.join(root, 'rust', 'tests', 'fixtures', 'ontologies');
   const fixture = (name) => readFileSync(path.join(fixtures, name), 'utf8');
   const sources = loadSpecs([
     `schema=${path.join(fixtures, 'schema.ttl')}`,

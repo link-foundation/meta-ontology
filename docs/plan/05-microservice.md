@@ -1,81 +1,62 @@
-# 05 — HTTP Microservice (M3)
+# HTTP service (M3)
 
-Goal: serve the ontology over HTTP so other services and the web app can
-consume it without bundling the data.
+The Rust binary serves the loaded catalog with Axum and Tokio. The JavaScript
+service reads the catalog's versioned JSON export and runs the same Rust
+kernel compiled to WebAssembly.
 
-Status: **planned for M3** — not implemented. Nothing in issue #11 asks for
-it; what issue #11 changed is what the service will stand on: the kernel
-already answers every question through one JSON API
-(`meta_ontology::kernel::api::run_json`), the same in the CLI
-(`meta-ontology kernel api`) and in WebAssembly, so the service adds a
-transport and no behaviour.
+```sh
+cargo run -- serve --bind 127.0.0.1:3000
+curl 'http://127.0.0.1:3000/search?q=definition&limit=5'
+curl -H 'Accept: text/lino' http://127.0.0.1:3000/concepts/thing
+curl --json '{"command":"prove","network":"type: type type\nclass: type class","goal":"class: type class"}' \
+  http://127.0.0.1:3000/kernel
+```
 
-## Stack
+| Request | Response |
+| --- | --- |
+| `GET /healthz` | `{"status":"ok"}` when the catalog is ready |
+| `GET /concepts?limit=50&after=concept` | Concepts sorted by name and a `next` cursor, up to 250 entries |
+| `GET /concepts/:id` | Concept by name or stable ID |
+| `GET /concepts/:id/neighbors?dir=both` | Adjacency with distinct incoming and outgoing flags. `/neighbors/:id` is an alias |
+| `GET /search?q=link&limit=20` | Ranked matches including name, ID, aliases and definitions |
+| `GET /mappings/:id` | Cross-ontology mappings for a concept |
+| `GET /exponents/:id?lang=en` | Exponents, with an optional locale filter |
+| `POST /kernel` | The [kernel JSON command API](../case-studies/issue-11/architecture.md) with a 1 MiB request body limit |
 
-- `axum` (Tokio‑based HTTP framework, minimal, mature in 2026).
-- `tokio` 1.x with multi‑threaded runtime.
-- `tower-http` for tracing, CORS, compression.
-- `serde` + `serde_json` for JSON; `lino-objects-codec` for `text/lino`.
-- `tracing` + `tracing-subscriber` for structured logs.
+The default response is JSON. `Accept: text/lino` requests the object-codec
+representation. HTTP 406 indicates an unsupported response media type. For
+the Rust binary, `--no-default-features` disables the codec and serves JSON.
+The native bind address can also be set with `META_ONTOLOGY_BIND`.
 
-## Endpoints
+## JavaScript and containers
 
-| Method | Path | Purpose | Notes |
-|--------|------|---------|-------|
-| `GET` | `/healthz` | Liveness probe | Returns `{"status":"ok"}` |
-| `GET` | `/concepts` | List concepts | Paginated; `?limit=`, `?after=` |
-| `GET` | `/concepts/:id` | Concept detail | 404 if unknown |
-| `GET` | `/concepts/:id/neighbors` | Adjacency | Direction via `?dir=in|out|both` |
-| `GET` | `/search` | Substring + label search | `?q=`, `?limit=` |
-| `GET` | `/mappings/:id` | Cross‑ontology mappings | |
-| `GET` | `/exponents/:id` | Language exponents | `?lang=` filter |
-| `POST` | `/kernel` | The kernel's JSON API | One request object in, one response object out; the commands are those of [`architecture.md`](../case-studies/issue-11/architecture.md) (`prove`, `entails`, `value`, `equivalent`, `merge`, `import`, `render`, …) |
+Build the Rust CLI and WebAssembly module, then install the locked package
+dependencies and export the catalog. See the [JavaScript package guide](../../js/README.md).
 
-### Content negotiation
+```sh
+cargo build --locked --bin meta-ontology
+npm ci --prefix js
+npm run build --prefix js
+node js/catalog-build.mjs
+node js/src/cli.mjs serve --port 3001
+```
 
-- Default `application/json`.
-- `Accept: text/lino` returns Links Notation: the canonical serialisation
-  the kernel already writes (`normalize`), and `lino-objects-codec` for
-  plain objects once that crate is published (R9).
-- `Accept: application/x-lino+json` returns the JSON form of the lino value
-  (useful for debugging).
+Both images use the same Dockerfile and listen on port 3000.
 
-## Configuration
+```sh
+docker build --target rust-service -t meta-ontology-rust .
+docker build --target js-service -t meta-ontology-js .
+docker run --rm -p 127.0.0.1:3000:3000 meta-ontology-rust
+helm upgrade --install ontology deploy/helm --set image.tag=rust-main
+```
 
-Use `lino-arguments` for CLI flags + `.lenv`:
+Use `image.tag=js-main` for the JavaScript service, or use a commit-specific
+tag from the container workflow for a repeatable deployment.
 
-| Flag | Env | Default | Purpose |
-|------|-----|---------|---------|
-| `--bind` | `META_ONTOLOGY_BIND` | `127.0.0.1:3000` | Listen address |
-| `--data` | `META_ONTOLOGY_DATA` | `data` | Path to data/ |
-| `--log-level` | `META_ONTOLOGY_LOG_LEVEL` | `info` | tracing filter |
-| `--cors-origin` | `META_ONTOLOGY_CORS_ORIGIN` | `*` | Comma‑separated list |
+## Verification
 
-## Performance
-
-- The ontology is small enough to load once at startup and keep in memory
-  behind an `Arc<Ontology>` shared across requests.
-- All endpoints are read‑only; no mutex contention.
-- Cache `ETag` based on a hash of the data folder so clients can skip
-  unchanged responses.
-
-## Security
-
-- Read‑only: no auth required for MVP.
-- Rate limit via `tower::limit::ConcurrencyLimitLayer` to prevent trivial
-  abuse.
-- CORS open by default but configurable.
-
-## Testing
-
-- Spin up a server in a `tokio::test` and hit each endpoint with `reqwest`.
-- Run the request list of `js/parity.mjs` against `POST /kernel` and compare
-  with the CLI: the service must answer byte for byte like the other hosts.
-- Add a `cargo run --bin meta-ontology-server` smoke test in CI on PR.
-
-## Deployment
-
-- Dockerfile based on `rust:slim` → distroless.
-- A sample `docker-compose.yml` for local dev.
-- A GitHub Actions workflow that builds and pushes the image to GHCR on
-  each main commit.
+Run `npm test --prefix js` after building both hosts and exporting the
+catalog. It starts both local services, compares catalog answers and proof
+receipts, and decodes each host's Links Notation response. The container
+workflow verifies the health, catalog and proof endpoints on native amd64
+and arm64 runners and renders the Helm chart for both hosts.

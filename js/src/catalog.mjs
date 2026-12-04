@@ -1,0 +1,74 @@
+/** Read-only queries over the Rust catalog's versioned interchange document. */
+export function openCatalog(document) {
+  if (document.schema_version !== 1 || !Array.isArray(document.concepts) || !Array.isArray(document.relationships)) {
+    throw new Error('expected a version 1 catalog document');
+  }
+  const concepts = [...document.concepts].sort((a, b) => compare(a.name, b.name));
+  const byName = new Map(concepts.map((concept) => [concept.name, concept]));
+  const byId = new Map(concepts.map((concept) => [concept.id, concept]));
+  const find = (key) => byName.get(key) ?? byId.get(key);
+  const outgoing = new Map(concepts.map(({ name }) => [name, new Set()]));
+  const incoming = new Map(concepts.map(({ name }) => [name, new Set()]));
+
+  function connect(from, to) {
+    if (!outgoing.has(from) || !incoming.has(to)) return;
+    outgoing.get(from).add(to);
+    incoming.get(to).add(from);
+  }
+
+  for (const { name, definitions } of concepts) {
+    for (const { words } of definitions) {
+      for (const word of words) connect(name, word);
+    }
+  }
+  for (const { from, to } of document.relationships) {
+    connect(byId.get(from)?.name, byId.get(to)?.name);
+  }
+
+  return {
+    find,
+    list({ after = null, limit = 50 } = {}) {
+      const limitCount = Math.min(250, Math.max(1, limit));
+      const items = concepts.filter(({ name }) => after === null || name > after).slice(0, limitCount + 1);
+      const next = items.length > limitCount ? items[limitCount - 1].name : null;
+      return { items: items.slice(0, limitCount), next };
+    },
+    neighbors(key, direction = 'both') {
+      const concept = find(key);
+      if (!concept) return undefined;
+      const inLinks = incoming.get(concept.name);
+      const outLinks = outgoing.get(concept.name);
+      return concepts.flatMap((neighbor) => {
+        const inLink = inLinks.has(neighbor.name);
+        const outLink = outLinks.has(neighbor.name);
+        if (!(direction !== 'out' && inLink) && !(direction !== 'in' && outLink)) return [];
+        return [{ concept: neighbor, incoming: inLink, outgoing: outLink }];
+      });
+    },
+    search(query, limit = 20) {
+      const needle = query.trim().toLowerCase();
+      if (!needle) return [];
+      return concepts.map((concept) => ({ concept, score: rank(concept, needle) }))
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score || compare(a.concept.name, b.concept.name))
+        .slice(0, Math.min(250, limit));
+    },
+  };
+}
+
+function compare(a, b) {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+function rank(concept, needle) {
+  const { name, id, label, aliases, allolexes, definitions } = concept;
+  const identities = [name.toLowerCase(), id.toLowerCase()];
+  const heading = label.toLowerCase();
+  const contains = (text) => text.toLowerCase().includes(needle);
+  const identityScore = identities.includes(needle) ? 100 : identities.some(contains) ? 50 : 0;
+  const labelScore = heading === needle ? 80 : contains(heading) ? 40 : 0;
+  const aliasScore = [...aliases, ...allolexes].some(contains) ? 30 : 0;
+  const definitionScore = definitions.some(({ words }) => contains(words.join(' '))) ? 20 : 0;
+  return identityScore + labelScore + aliasScore + definitionScore;
+}

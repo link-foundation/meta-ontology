@@ -5,7 +5,7 @@ on:
     branches:
       - main
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       release_mode:
@@ -17,6 +17,7 @@ on:
           - instant
           - changelog-pr
           - bootstrap
+          - npm
       bump_type:
         description: 'Version bump type'
         required: true
@@ -287,6 +288,10 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            js/package-lock.json
+            js/web/package-lock.json
 
       - name: Cache cargo registry
         uses: actions/cache@v5
@@ -311,8 +316,14 @@ jobs:
       - name: Build native CLI
         run: cargo build --bin meta-ontology
 
+      - name: Install JavaScript dependencies
+        run: npm ci --prefix js
+
+      - name: Export the shared catalog
+        run: node js/catalog-build.mjs
+
       - name: JS kernel tests
-        run: node --test js/test/*.test.mjs
+        run: npm test --prefix js
 
       - name: Conformance corpus through WASM
         run: node js/conformance.mjs
@@ -342,6 +353,36 @@ jobs:
 
       - name: Pack the npm package and ask the packed kernel
         run: node js/pack-check.mjs
+
+      - name: Prepare npm package artifact
+        run: mkdir -p "$RUNNER_TEMP/npm" && npm pack --pack-destination "$RUNNER_TEMP/npm"
+        working-directory: js
+
+      - name: Upload npm package
+        uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/npm/*.tgz
+          if-no-files-found: error
+
+      - name: Install ontology browser dependencies
+        run: npm ci --prefix js/web
+
+      - name: Test and build the ontology browser
+        run: npm test --prefix js/web && npm run build --prefix js/web
+
+      - name: Test the built site in Chromium
+        working-directory: js/web
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: Upload ontology browser
+        uses: actions/upload-artifact@v7
+        with:
+          name: ontology-browser
+          path: js/web/dist/
+          if-no-files-found: error
 
   # === CODE COVERAGE ===
   # Generate and upload code coverage using cargo-llvm-cov
@@ -660,26 +701,48 @@ jobs:
             2. Merge this PR to main
             3. The automated release workflow will publish to crates.io and create a GitHub release
 
+  publish-npm:
+    name: Publish JavaScript package
+    needs: [kernel-parity]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_mode == 'npm'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-package
+      - name: Publish the verified tarball using npm trusted publishing
+        run: npm publish ./meta-ontology-kernel-*.tgz --access public
+
   # === DEPLOY DOCUMENTATION ===
-  # Deploy Rust API documentation to GitHub Pages after a successful package build.
-  # Keep this independent from package/GitHub release publication so the website
-  # still updates when the release path fails.
+  # Publish the tested browser and Rust API docs independently of registry releases.
   deploy-docs:
-    name: Deploy Rust Documentation
-    needs: [build]
+    name: Deploy documentation and ontology browser
+    needs: [kernel-parity]
     if: |
       !cancelled() &&
-      needs.build.result == 'success' && (
+      needs.kernel-parity.result == 'success' && github.ref == 'refs/heads/main' && (
         (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
         (github.event_name == 'workflow_dispatch' && github.event.inputs.release_mode == 'instant')
       )
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy-pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
-        with:
-          ref: main
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -687,8 +750,20 @@ jobs:
       - name: Build documentation
         run: cargo doc --no-deps --all-features
 
-      - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
+      - name: Add the tested ontology browser
+        uses: actions/download-artifact@v8
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: target/doc
+          name: ontology-browser
+          path: target/doc/app
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: target/doc
+
+      - name: Deploy to GitHub Pages
+        id: deploy-pages
+        uses: actions/deploy-pages@v4

@@ -1,6 +1,6 @@
 # Theory fragment 1
 
-A consumer first calls `grounded / decode-document` with a LiNo network and an explicit entry occurrence. The existing document transport represents each ordered list as a chain of duplets. Object members, record fields, strings and tagged arrays are also composed of binary links. The theory reader consumes those records as a typed AST. It resolves every reference and checks term and formula sorts without invoking either theory. [Document codec](../../../src/kernel/grounded/document.rs) · [Fragment reader](../../../examples/theory-fragment/protocol.mjs)
+A consumer first calls `grounded / decode-document` with a LiNo network and an explicit entry occurrence. The existing document transport represents each ordered list as a chain of duplets. Object members, record fields, strings and tagged arrays are also composed of binary links. The theory reader consumes those records as a typed AST. It resolves every reference and checks term and formula sorts without invoking either theory. [Document codec](../../../rust/src/kernel/grounded/document.rs) · [Fragment reader](../../../examples/theory-fragment/protocol.mjs)
 
 ## Records and scope
 
