@@ -128,8 +128,9 @@ first called "make the kernel solid"; the word *kernel* now means
 | Every word of every definition in `data/` is a concept or an allowed word | ✅ (test `every_word_of_a_definition_is_a_concept_or_an_allowed_word`) |
 | `check-words` tests for the passing and the failing path | ✅ |
 | Every word used inside `data/` is itself a concept (no allow‑list needed for the data folder) | ⏳ `data/allowlist-english.lino` still lets common English words through |
-| A stricter tokenizer: contractions, hyphenation, irregular plurals, a CommonMark parser instead of line patterns | ⏳ |
-| `check-words` in CI over every Markdown file, not `README.md` alone (`check-words .` reports about 3,500 distinct words today, most of them in the changelog and the research notes) | ⏳ |
+| CommonMark parser with source locations | ✅ |
+| A stricter tokenizer for contractions, hyphenation and irregular plurals | ⏳ |
+| `check-words` in CI over every Markdown file | ⏳ Directory scans inventory uncovered words in the research notes, transcripts and other files |
 | `check-words` over Rust doc comments and over the other languages of the lexicons | ⏳ |
 | `meta-ontology dot` / `graph --json` for drawing the dictionary | ⏳ superseded in part: `kernel normalize -n data` already prints the dictionary as links for any tool that reads `.lino` |
 
@@ -146,7 +147,7 @@ Goal: deliver the full breadth of R2 and R3.
 | Kernel lexicons naming every word of the shipped networks in `ru` and `es` | ✅ (M6) |
 | Mappings to Schema.org, OWL, RDF/RDFS, SKOS, SUMO, Wikidata, Cyc, Dublin Core and FOAF, under the names the importers write | ✅ |
 | The mappings are joined by the alignment network, so mapped classes are provably one class | ✅ for the top classes (`networks/alignments/upper.lino`); ⏳ below the top |
-| Exponent tables for the other seventeen of the twenty most spoken languages; `coverage provisional` where no authoritative table exists | ⏳ |
+| Exponent tables for the other seventeen of the twenty most spoken languages | ⏳ All seventeen are declared with `coverage provisional` |
 | `meta-ontology mappings <name>` | ⏳ `show <name>` lists them today |
 
 **Exit:** all 65 primes have exponents in twenty languages; every mapped

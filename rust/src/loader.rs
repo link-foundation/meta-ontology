@@ -70,16 +70,18 @@ pub enum LoadError {
     Parse { path: PathBuf, message: String },
 }
 
-/// Load the in‑repo `data/` folder relative to the current crate
-/// (works from `cargo test` and `cargo run`).
+/// Load the default catalog. Source checkouts use their `data/` folder.
+/// A distributed binary can fall back to the catalog embedded at build time.
 pub fn load_default() -> Result<Ontology, LoadError> {
-    let manifest_dir = env!("CARGO_MANIFEST_DIR");
-    load_from_dir(Path::new(manifest_dir).join("data"))
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
+    match std::fs::metadata(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => load_embedded(),
+        _ => load_from_dir(path),
+    }
 }
 
 /// Load every `*.lino` file under `dir` (recursively) into one ontology.
 pub fn load_from_dir<P: AsRef<Path>>(dir: P) -> Result<Ontology, LoadError> {
-    let mut ontology = Ontology::default();
     let mut paths = Vec::new();
     for entry in WalkDir::new(dir.as_ref()) {
         let entry = entry?;
@@ -93,8 +95,43 @@ pub fn load_from_dir<P: AsRef<Path>>(dir: P) -> Result<Ontology, LoadError> {
         paths.push(path.to_path_buf());
     }
     paths.sort();
-    let sources = paths.iter().map(|path| read_source(path));
-    absorb_sources(&sources.collect::<Result<Vec<_>, _>>()?, &mut ontology)?;
+    load_sources(paths.iter().map(|path| read_source(path)))
+}
+
+fn load_embedded() -> Result<Ontology, LoadError> {
+    static DATA: include_dir::Dir<'static> = include_dir::include_dir!("$CARGO_MANIFEST_DIR/data");
+
+    fn lino_files<'a>(dir: &'a include_dir::Dir<'a>, files: &mut Vec<&'a include_dir::File<'a>>) {
+        files.extend(
+            dir.files()
+                .filter(|file| file.path().extension().is_some_and(|ext| ext == "lino")),
+        );
+        for child in dir.dirs() {
+            lino_files(child, files);
+        }
+    }
+
+    let mut files = Vec::new();
+    lino_files(&DATA, &mut files);
+    files.sort_unstable_by_key(|file| file.path());
+    load_sources(files.into_iter().map(|file| {
+        let path = Path::new("data").join(file.path());
+        let text = file.contents_utf8().ok_or_else(|| LoadError::Parse {
+            path: path.clone(),
+            message: String::from("invalid UTF-8"),
+        })?;
+        parse_source(path, text.to_owned())
+    }))
+}
+
+fn load_sources(
+    sources: impl IntoIterator<Item = Result<Source, LoadError>>,
+) -> Result<Ontology, LoadError> {
+    let mut ontology = Ontology::default();
+    absorb_sources(
+        &sources.into_iter().collect::<Result<Vec<_>, _>>()?,
+        &mut ontology,
+    )?;
     ontology.refresh_catalog_state();
     ontology.rebuild_network();
     Ok(ontology)
@@ -149,6 +186,10 @@ fn read_source(path: &Path) -> Result<Source, LoadError> {
         Ok(text) => text,
         Err(source) => return Err(LoadError::Io { path, source }),
     };
+    parse_source(path, text)
+}
+
+fn parse_source(path: PathBuf, text: String) -> Result<Source, LoadError> {
     let mut source = Source {
         path,
         text,

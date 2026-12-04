@@ -29,7 +29,7 @@ mod service;
 #[derive(Parser, Debug)]
 #[command(name = "meta-ontology", about = "Meta-ontology library + CLI", version)]
 struct Cli {
-    /// Override the data directory (defaults to <crate>/data).
+    /// Load a custom directory instead of the default catalog.
     #[arg(long, env = "META_ONTOLOGY_DATA")]
     data: Option<PathBuf>,
 
@@ -46,7 +46,7 @@ enum Cmd {
     /// Fail (exit 1) if any human-language word in `path` is not in the
     /// ontology and not on the allow-list.
     CheckWords { path: PathBuf },
-    /// List languages with declared exponents.
+    /// List the declared lexicon languages.
     Langs,
     /// Validate all catalog contract layers.
     Validate {

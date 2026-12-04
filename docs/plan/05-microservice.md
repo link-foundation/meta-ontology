@@ -27,6 +27,8 @@ The default response is JSON. `Accept: text/lino` requests the object-codec
 representation. HTTP 406 indicates an unsupported response media type. For
 the Rust binary, `--no-default-features` disables the codec and serves JSON.
 The native bind address can also be set with `META_ONTOLOGY_BIND`.
+The installed Rust binary carries the seed catalog, and `--data` or
+`META_ONTOLOGY_DATA` selects a catalog on disk.
 
 ## JavaScript and containers
 

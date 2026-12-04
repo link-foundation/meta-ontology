@@ -351,5 +351,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[cfg(test)]
-#[path = "meaning_comparison/tests.rs"]
+#[path = "../rust/tests/internal/meaning_comparison.rs"]
 mod tests;
