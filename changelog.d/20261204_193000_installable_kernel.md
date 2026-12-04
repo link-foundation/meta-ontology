@@ -5,3 +5,4 @@
 
 ### Fixed
 - Build and deploy Pages in separate jobs with attempt-specific artifact names to avoid immediate lookup races and ambiguous artifacts on reruns.
+- Recover release pushes after the version commit reaches the remote: synchronize committed files before tagging the final commit, retry only the release tag, and report actionable failures after three attempts.

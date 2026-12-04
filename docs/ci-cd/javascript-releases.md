@@ -15,9 +15,9 @@ Every automatic or instant release produced by `release.yml` attaches:
 - `release.json`: package name, package/release version, source commit, filename
   and digest. The package version matches the Rust release version.
 
-The first release with this contract will be the release containing PR #26;
-older releases, including v0.17.0, have no JavaScript assets. Select that release
-or a newer one. These commands use v0.18.0 as an example; check its assets before
+The first release with this contract will be the release containing PR #26.
+Earlier versions have no JavaScript assets. Select that release or a newer one.
+These commands use the forthcoming v0.18.0 as an example; check its assets before
 using the version. Asset filenames are content addressed and are never replaced.
 The manifest binds the compiled assets to the release source commit.
 
@@ -59,6 +59,12 @@ bytes. Release jobs repackage the tested assets with the final release version,
 repeat the clean installation, and attach those final bytes. A regression test
 rejects archives with a missing WASM module or bootstrap suite and checks release
 version repackaging. No package is published from a pull request.
+
+Release preparation commits version files before synchronizing concurrent pushes,
+then tags the final pushed commit. Tag uploads retry at most three times without
+replacing existing tags or pushing unrelated local tags. Persistent rejection
+stops release creation with instructions to check tag permissions and repository
+rules and retry the workflow on the latest `main`.
 
 ## npm trusted publishing
 

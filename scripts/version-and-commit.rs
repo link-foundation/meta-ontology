@@ -38,6 +38,9 @@ mod rust_paths;
 #[path = "release-lockfile.rs"]
 mod release_lockfile;
 
+#[path = "release-git.rs"]
+mod release_git;
+
 fn get_arg(name: &str) -> Option<String> {
     let args: Vec<String> = env::args().collect();
     let flag = format!("--{}", name);
@@ -466,22 +469,8 @@ fn main() {
         return;
     }
 
-    // Fetch latest remote state before committing (supports concurrent release workflows)
+    // Commit the version files before synchronizing with concurrent release pushes.
     let current_branch = exec("git", &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|_| "main".to_string());
-    if let Err(e) = exec("git", &["fetch", "origin", &current_branch]) {
-        eprintln!("Warning: Could not fetch origin/{}: {}", current_branch, e);
-    } else {
-        let local = exec("git", &["rev-parse", "HEAD"]).unwrap_or_default();
-        let remote = exec("git", &["rev-parse", &format!("origin/{}", current_branch)]).unwrap_or_default();
-        if !local.is_empty() && !remote.is_empty() && local != remote {
-            println!("Local branch is behind remote, rebasing...");
-            if let Err(e) = exec("git", &["rebase", &format!("origin/{}", current_branch)]) {
-                eprintln!("Error rebasing onto origin/{}: {}", current_branch, e);
-                let _ = exec("git", &["rebase", "--abort"]);
-                exit(1);
-            }
-        }
-    }
 
     // Commit changes
     let label_suffix = release_label.as_ref().map(|l| format!(" ({})", l)).unwrap_or_default();
@@ -496,43 +485,15 @@ fn main() {
     }
     println!("Committed version {}", new_version);
 
-    // Create tag
+    // Synchronize the committed version before creating and pushing its tag.
     let tag_name = format!("{}{}", tag_prefix, new_version);
     let tag_msg = match &description {
         Some(desc) => format!("Release {}{}\n\n{}", tag_name, label_suffix, desc),
         None => format!("Release {}{}", tag_name, label_suffix),
     };
 
-    if let Err(e) = exec("git", &["tag", "-a", &tag_name, "-m", &tag_msg]) {
-        eprintln!("Error creating tag: {}", e);
-        exit(1);
-    }
-    println!("Created tag {}", tag_name);
-
-    // Push changes and tag with retry (handles concurrent pushes in multi-workflow repos)
-    let max_push_attempts = 3;
-    for attempt in 1..=max_push_attempts {
-        match exec("git", &["push"]) {
-            Ok(_) => break,
-            Err(e) => {
-                if attempt < max_push_attempts {
-                    eprintln!("Push failed (attempt {}/{}): {}", attempt, max_push_attempts, e);
-                    eprintln!("Pulling with rebase and retrying...");
-                    if let Err(rebase_err) = exec("git", &["pull", "--rebase", "origin", &current_branch]) {
-                        eprintln!("Error during pull --rebase: {}", rebase_err);
-                        let _ = exec("git", &["rebase", "--abort"]);
-                        exit(1);
-                    }
-                } else {
-                    eprintln!("Error pushing after {} attempts: {}", max_push_attempts, e);
-                    exit(1);
-                }
-            }
-        }
-    }
-
-    if let Err(e) = exec("git", &["push", "--tags"]) {
-        eprintln!("Error pushing tags: {}", e);
+    if let Err(e) = release_git::push_release(Path::new("."), &current_branch, &tag_name, &tag_msg) {
+        eprintln!("Error publishing release refs: {}", e);
         exit(1);
     }
     println!("Pushed changes and tags");
