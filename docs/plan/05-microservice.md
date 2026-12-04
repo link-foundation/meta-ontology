@@ -66,6 +66,9 @@ main workflow tests both architectures on native runners, then publishes
 `ghcr.io/link-foundation/meta-ontology-js` with `latest` and `sha-<commit>`
 tags. The OCI chart under
 `oci://ghcr.io/link-foundation/charts/meta-ontology` uses that immutable tag.
+The publication workflow checks anonymous access to both images and the
+chart. If GHCR creates a package as private on first publication, the
+package owner must set its visibility to public in the GitHub package settings.
 
 To verify a change locally, run `bash scripts/verify-chart.sh`,
 `docker compose config --quiet`, and the JavaScript test command. The HTTP

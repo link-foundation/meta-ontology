@@ -1,8 +1,11 @@
 const registry = 'https://ghcr.io';
-const [mode, tag] = process.argv.slice(2);
+const [mode, imageTag, chartVersion] = process.argv.slice(2);
 const access = mode === 'push' ? 'pull,push' : 'pull';
 const repository = process.env.GITHUB_REPOSITORY?.toLowerCase();
 if (!repository || !['push', 'public'].includes(mode)) throw new Error('Choose a registry check');
+if (mode === 'public' && (!imageTag || !chartVersion)) {
+  throw new Error('Provide the image tag and chart version to verify');
+}
 
 async function request(path, options = {}) {
   const url = new URL(path, registry);
@@ -22,8 +25,7 @@ function requireStatus(response, expected, description) {
   }
 }
 
-async function check(runtime) {
-  const image = repository + '-' + runtime;
+async function check(image, tag) {
   const credentials = mode === 'push'
     ? { Authorization: 'Basic ' + Buffer.from(process.env.GITHUB_ACTOR + ':' + process.env.GH_TOKEN).toString('base64') }
     : {};
@@ -44,14 +46,19 @@ async function check(runtime) {
     requireStatus(cleanup, 204, image + ' preflight cleanup');
   } else {
     const manifest = await request(path + '/manifests/' + tag, {
-      headers: { ...headers, Accept: 'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' },
+      headers: { ...headers, Accept: 'application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' },
     });
     requireStatus(manifest, 200, image + ':' + tag + ' anonymous pull');
   }
   console.log(image + ' verified for ' + mode);
 }
 
-const results = await Promise.allSettled(['rust', 'js'].map(check));
+const owner = repository.split('/')[0];
+const results = await Promise.allSettled([
+  check(repository + '-rust', imageTag),
+  check(repository + '-js', imageTag),
+  check(owner + '/charts/meta-ontology', chartVersion),
+]);
 const failed = results.filter(({ status }) => status === 'rejected');
 for (const { reason } of failed) console.error(reason.message);
 if (failed.length) process.exitCode = 1;

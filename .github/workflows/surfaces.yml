@@ -126,6 +126,8 @@ jobs:
     concurrency:
       group: ghcr-publish
       cancel-in-progress: false
+    outputs:
+      chart-version: ${{ steps.chart.outputs.version }}
     permissions:
       contents: read
       packages: write
@@ -144,12 +146,21 @@ jobs:
           version: v3.21.1
       - name: Combine and verify native manifests
         run: |
-          current=$(git ls-remote origin refs/heads/main | cut -f1)
+          git fetch --depth=2 --no-tags origin refs/heads/main
+          current=$(git rev-parse FETCH_HEAD)
+          source="$current"
+          # A concurrent Cargo release may have added a version-only commit.
+          if [[ $(git show -s --format=%s "$current") =~ ^chore:\ release\ v[0-9]+\.[0-9]+\.[0-9]+$ ]] &&
+            git diff --quiet "$current^" "$current" -- . ':!Cargo.toml' ':!Cargo.lock' ':!CHANGELOG.md' ':!changelog.d'; then
+            source=$(git rev-parse "$current^")
+          fi
           for runtime in rust js; do
             name="ghcr.io/$GITHUB_REPOSITORY-$runtime"
             tag="$name:sha-$GITHUB_SHA"
             tags=(--tag "$tag")
-            if [[ "$current" == "$GITHUB_SHA" ]]; then tags+=(--tag "$name:latest"); fi
+            if [[ "$current" == "$GITHUB_SHA" || "$source" == "$GITHUB_SHA" ]]; then
+              tags+=(--tag "$name:latest")
+            fi
             refs=()
             for arch in amd64 arm64; do
               digest=$(docker buildx imagetools inspect "$tag-$arch" --format '{{json .Manifest.Digest}}' | jq -er .)
@@ -160,15 +171,18 @@ jobs:
               jq -e '[.manifests[].platform.architecture] | sort == ["amd64","arm64"]'
           done
       - name: Publish the chart with the verified image tag
+        id: chart
         run: |
           dir=$(mktemp -d)
           version="0.1.$GITHUB_RUN_NUMBER"
           helm package deploy/helm/meta-ontology --destination "$dir" \
             --version "$version" --app-version "sha-$GITHUB_SHA"
-          helm push "$dir/meta-ontology-$version.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY%/*}/charts"
+          helm push "$dir/meta-ontology-$version.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY%/*}/charts" \
+            --registry-config "${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  public-images:
-    name: Verify anonymous image access
+  public-artifacts:
+    name: Verify anonymous image and chart access
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     needs: publish
@@ -179,4 +193,6 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - run: node scripts/verify-ghcr.mjs public "sha-$GITHUB_SHA"
+      - run: node scripts/verify-ghcr.mjs public "sha-$GITHUB_SHA" "$CHART_VERSION"
+        env:
+          CHART_VERSION: ${{ needs.publish.outputs.chart-version }}

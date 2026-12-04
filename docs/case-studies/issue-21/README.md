@@ -95,7 +95,7 @@ disk-spilling importer are native maintenance tools.
 | Hive Mind principle | Application in this repository |
 |---|---|
 | 1 · Relevant changes and check tiers | Paths classify language, shared input, and packaging changes. PRs use an ancestor with a successful workflow when available or compare with the target branch. A ready PR runs the browser and both architecture jobs. Main validates the full build. |
-| 2 · File size limits | The file-size script limits Rust, JS, and documentation source. Packaging measures the actual npm tarball. |
+| 2 · File size limits | The file-size script limits Rust and JS source. Packaging measures the actual npm tarball. |
 | 3 · Formatting | Rustfmt, checked JavaScript formatting, and whitespace hooks keep the two trees consistent. |
 | 4 · Static analysis | Clippy, JavaScript lint, and workflow lint run in quality checks. |
 | 5 · Job ordering | Job prerequisites keep packaging behind test and lint, and container builds behind chart validation and registry preflight. |
