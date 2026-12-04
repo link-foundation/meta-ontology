@@ -79,7 +79,10 @@ meta-ontology-js graph --json
 meta-ontology-js mappings thing
 meta-ontology-js kernel hash --network networks/kernel
 meta-ontology-js kernel api < requests.ndjson
+meta-ontology-js kernel request.json
+meta-ontology-js kernel - < request.json
 meta-ontology-js serve --bind 127.0.0.1:3000
+meta-ontology-js serve --host 127.0.0.1 --port 3000
 ~~~
 
 The JSON API accepts every portable kernel operation. The native CLI also

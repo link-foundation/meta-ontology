@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
 import { loadKernel } from './kernel.mjs';
@@ -13,12 +14,14 @@ const help = `Usage: meta-ontology-js [options] <command>
   graph [--json] / dot
   search <query> / neighbors <id> / mappings <id> / exponents <id>
   kernel api                         Read one JSON request per line on stdin
+  kernel [file|-]                    Run a whole JSON request from a file or stdin
   kernel <command> [request.json]    Run one kernel command from JSON or --network
   serve                              Start the HTTP service
 
 Options:
   --catalog <file>   Interchange JSON snapshot (META_ONTOLOGY_CATALOG)
   --bind <address>   Address and port for serve (META_ONTOLOGY_BIND)
+  --host / --port    Separate serve address options (META_ONTOLOGY_HOST / PORT)
   --wasm <file>      Override the WebAssembly module
   --network, -n     Input .lino file, directory, or name=path (repeatable)
   --limit <number>  Maximum search results (up to 250)
@@ -29,12 +32,23 @@ Options:
 const print = (value) => process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
 
 async function kernelCommand(command, file, options) {
-  if (!command) throw new Error('Choose a kernel command or kernel api');
   const kernel = await loadKernel(options.wasm);
   if (command === 'api') {
     for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
       if (line.trim()) process.stdout.write(`${kernel.runJson(line)}\n`);
     }
+    return;
+  }
+  if (!command || command === '-' || (!file && existsSync(command))) {
+    let text = '';
+    if (command && command !== '-') text = await readFile(command, 'utf8');
+    else {
+      process.stdin.setEncoding('utf8');
+      for await (const chunk of process.stdin) text += chunk;
+    }
+    const result = kernel.runJson(text);
+    process.stdout.write(`${result}\n`);
+    if (!JSON.parse(result).ok) process.exitCode = 1;
     return;
   }
   const input = file ? JSON.parse(await readFile(file, 'utf8')) : {};
@@ -47,12 +61,14 @@ async function kernelCommand(command, file, options) {
 
 async function main() {
   const {
-    positionals: [command, arg, file],
+    positionals: [command, ...args],
     values,
   } = parseArgs({
     options: {
       catalog: { type: 'string' },
       bind: { type: 'string' },
+      host: { type: 'string' },
+      port: { type: 'string' },
       wasm: { type: 'string' },
       network: { type: 'string', multiple: true, short: 'n' },
       limit: { type: 'string' },
@@ -63,6 +79,7 @@ async function main() {
     },
     allowPositionals: true,
   });
+  const [arg, file] = args;
   const catalogFile = values.catalog ?? process.env.META_ONTOLOGY_CATALOG;
   if (values.version) {
     const manifest = JSON.parse(
@@ -81,10 +98,17 @@ async function main() {
   }
   if (command === 'serve') {
     const { listen } = await import('./service.mjs');
+    const host = values.host ?? process.env.META_ONTOLOGY_HOST ?? '127.0.0.1';
+    const port = values.port ?? process.env.META_ONTOLOGY_PORT ?? '3000';
+    const separateAddress = `${host.includes(':') ? `[${host}]` : host}:${port}`;
     await listen({
       catalogFile,
       wasm: values.wasm,
-      bind: values.bind ?? process.env.META_ONTOLOGY_BIND,
+      bind:
+        values.bind ??
+        (values.host !== undefined || values.port !== undefined
+          ? separateAddress
+          : (process.env.META_ONTOLOGY_BIND ?? separateAddress)),
     });
     return;
   }
@@ -129,7 +153,7 @@ async function main() {
     kernel,
     catalog,
     route,
-    { q: arg, limit: values.limit },
+    { q: command === 'search' ? args.join(' ') : arg, limit: values.limit },
     values.lino,
   );
   if (!response.ok) throw new Error(JSON.parse(response.body).error);

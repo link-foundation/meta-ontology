@@ -34,7 +34,7 @@ existing distribution documentation must point to those maintained paths.
 
 The merged tree passed Rust formatting, Clippy with warnings denied, and
 316 native Rust tests (including the five meaning-comparison example tests).
-The JavaScript suite passed 28 tests. The native/WASM parity battery compared
+The JavaScript suite passed 33 tests. The native/WASM parity battery compared
 168 requests with zero differences, and the conformance suites passed.
 The npm archive was installed outside the checkout and exercised through
 its kernel, CLI, and LiNo HTTP service. Its pack result parser supports both
@@ -53,6 +53,13 @@ installed; the configured checks ran directly before committing.
 The merge initially introduced duplicate `javascript` and `pages` definitions
 in `data/allowlist.lino`. The existing dictionary integration test reproduced
 the error; removing the duplicate entries made it pass.
+
+The final compatibility review found that the merge had removed the original
+`kernel [file|-]` whole-JSON input, separate `serve --host/--port` options and
+environment variables, and multiword search arguments. These forms are restored
+alongside the new commands. `js/tests/cli-compatibility.test.mjs` reproduced the
+regressions before the correction and passes afterward, including service startup
+and HTTP health checks. The production library export names remain available.
 
 ## Production criteria still requiring external verification
 
