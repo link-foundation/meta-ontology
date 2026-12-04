@@ -50,3 +50,17 @@ test('Pages reports permission failures without retrying', async () => {
     /HTTP 403/,
   );
 });
+
+test('Pages selects the unique artifact name for a rerun with older artifacts retained', async () => {
+  const artifactName = 'github-pages-123-2';
+  await waitForPagesArtifact({
+    ...options,
+    artifactName,
+    attempts: 1,
+    request: async () =>
+      ok([
+        { ...artifact, id: 41, name: 'github-pages-123-1' },
+        { ...artifact, name: artifactName },
+      ]),
+  });
+});

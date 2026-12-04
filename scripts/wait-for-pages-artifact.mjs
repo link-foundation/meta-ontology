@@ -7,6 +7,7 @@ export async function waitForPagesArtifact({
   url,
   token,
   artifactId,
+  artifactName = 'github-pages',
   attempts = 15,
   request = fetch,
   wait = sleep,
@@ -23,7 +24,7 @@ export async function waitForPagesArtifact({
     if (
       artifacts.some(
         ({ id, name, expired }) =>
-          String(id) === String(artifactId) && name === 'github-pages' && !expired,
+          String(id) === String(artifactId) && name === artifactName && !expired,
       )
     )
       return;
@@ -35,12 +36,19 @@ export async function waitForPagesArtifact({
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID, GH_TOKEN, PAGES_ARTIFACT_ID } =
-    process.env;
+  const {
+    GITHUB_API_URL,
+    GITHUB_REPOSITORY,
+    GITHUB_RUN_ID,
+    GH_TOKEN,
+    PAGES_ARTIFACT_ID,
+    PAGES_ARTIFACT_NAME,
+  } = process.env;
   if (!GH_TOKEN || !PAGES_ARTIFACT_ID) throw new Error('Expected GH_TOKEN and PAGES_ARTIFACT_ID');
   await waitForPagesArtifact({
     url: `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100`,
     token: GH_TOKEN,
     artifactId: PAGES_ARTIFACT_ID,
+    artifactName: PAGES_ARTIFACT_NAME,
   });
 }

@@ -36,7 +36,7 @@ existing distribution documentation must point to those maintained paths.
 
 The merged tree passed Rust formatting, Clippy with warnings denied, and
 316 native Rust tests (including the five meaning-comparison example tests).
-The JavaScript suite passed 34 tests. The native/WASM parity battery compared
+The JavaScript suite passed 35 tests. The native/WASM parity battery compared
 168 requests with zero differences, and the conformance suites passed.
 The npm archive was installed outside the checkout and exercised through
 its kernel, CLI, and LiNo HTTP service. Its pack result parser supports both
@@ -76,6 +76,16 @@ the missing-artifact error on lines 1670–1676. A subsequent API query lists
 the artifact. The PR now waits for that exact uploaded ID, with 15 attempts
 and two seconds between attempts. Mocked tests cover delayed visibility,
 stale IDs, expired artifacts, exhausted retries, and permission errors.
+
+An independently retried default-branch job also failed at 19:26:49 UTC:
+[attempt 2](https://github.com/link-foundation/meta-ontology/actions/runs/47401500396/job/145304025674)
+found two artifacts named `github-pages` (IDs `15878398024` and `15878949816`).
+The second downloaded job log records the error on lines 1670–1676.
+Upload, metadata verification, and deployment now share a name containing
+both the workflow run ID and attempt. A mocked regression reproduces the
+old helper's failure with distinct attempt names; workflow tests verify all
+three steps select the same name. The retained old artifacts do not need
+to be deleted.
 
 The public explorer still returned HTTP 404 during this continuation.
 The Pages environment permits only `main`; this branch cannot complete

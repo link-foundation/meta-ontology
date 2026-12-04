@@ -49,6 +49,10 @@ fn documentation_deploy_is_independent_from_release_publication() {
     assert!(deploy_docs.contains("path: target/doc/app"));
     assert!(deploy_docs.contains("node scripts/wait-for-pages-artifact.mjs"));
     assert!(deploy_docs.contains("steps.pages-artifact.outputs.artifact_id"));
+    let artifact_name = "github-pages-${{ github.run_id }}-${{ github.run_attempt }}";
+    assert!(deploy_docs.contains(&format!("name: {artifact_name}")));
+    assert!(deploy_docs.contains(&format!("PAGES_ARTIFACT_NAME: {artifact_name}")));
+    assert!(deploy_docs.contains(&format!("artifact_name: {artifact_name}")));
     assert!(deploy_docs.contains("actions: read"));
     assert!(!deploy_docs.contains("needs.publish-js.result"));
 }
