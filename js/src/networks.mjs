@@ -45,7 +45,11 @@ const linoFiles = (target, out) => files(target, out, (entry) => entry.endsWith(
 const networkFiles = (target, out) =>
   files(target, out, (entry) => {
     const ext = path.extname(entry).slice(1);
-    return ext === 'lino' || ext.toLowerCase() === 'xml' || ONTOLOGY_EXTENSIONS.includes(ext.toLowerCase());
+    return (
+      ext === 'lino' ||
+      ext.toLowerCase() === 'xml' ||
+      ONTOLOGY_EXTENSIONS.includes(ext.toLowerCase())
+    );
   });
 
 /** Context name of `file` relative to the directory `root`. */

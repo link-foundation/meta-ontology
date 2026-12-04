@@ -10,7 +10,11 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { groundingRequests, mergedProofRequests, semanticRequests } from '../examples/grounded/requests.mjs';
+import {
+  groundingRequests,
+  mergedProofRequests,
+  semanticRequests,
+} from '../examples/grounded/requests.mjs';
 import { loadKernel } from './kernel.mjs';
 import { loadSpecs, suiteFiles } from './networks.mjs';
 
@@ -34,7 +38,9 @@ export function parityRequests() {
     `foundations=${path.join(root, 'networks', 'foundations')}`,
   ]);
   const self = loadSpecs(
-    ['kernel', 'semantics', 'foundations', 'theorems'].map((d) => `${d}=${path.join(root, 'networks', d)}`),
+    ['kernel', 'semantics', 'foundations', 'theorems'].map(
+      (d) => `${d}=${path.join(root, 'networks', d)}`,
+    ),
   );
   // Foreign ontologies: the importers are compiled into both runtimes.
   const fixtures = path.join(root, 'rust', 'tests', 'fixtures', 'ontologies');
@@ -62,29 +68,72 @@ export function parityRequests() {
     { command: 'equivalent', network: bootstrap, a: 'type', b: 'link', mode: 'named' },
     { command: 'bisimilar', a: bootstrap, b: zfc },
     { command: 'prove', network: all, goal: 'concept: link concept' },
-    { command: 'value', network: all, goal: 'zfc.regularity: axiom zfc.regularity', contexts: ['theories.zfc'] },
-    { command: 'value', network: all, goal: 'zfc.regularity: axiom zfc.regularity', contexts: ['theories.afa'] },
+    {
+      command: 'value',
+      network: all,
+      goal: 'zfc.regularity: axiom zfc.regularity',
+      contexts: ['theories.zfc'],
+    },
+    {
+      command: 'value',
+      network: all,
+      goal: 'zfc.regularity: axiom zfc.regularity',
+      contexts: ['theories.afa'],
+    },
     { command: 'derive', network: zfc, max_facts: 50 },
     { command: 'merge', inputs: [...zfc, ...afa], policy },
-    { command: 'render', network: bootstrap, lexicon: loadSpecs([path.join(root, 'networks', 'lexicon')]), base: 'ru' },
-    { command: 'render', network: bootstrap, lexicon: loadSpecs([path.join(root, 'networks', 'lexicon')]), base: 'es' },
+    {
+      command: 'render',
+      network: bootstrap,
+      lexicon: loadSpecs([path.join(root, 'networks', 'lexicon')]),
+      base: 'ru',
+    },
+    {
+      command: 'render',
+      network: bootstrap,
+      lexicon: loadSpecs([path.join(root, 'networks', 'lexicon')]),
+      base: 'es',
+    },
     { command: 'lint', network: all },
     { command: 'lint', network: 'a: b a\na: c a\n' },
     { command: 'foundation' },
     { command: 'foundation', network: foundations },
-    ...['closed-world', 'paraconsistent', 'three-valued', 'symbolic', 'small'].map((foundation) => ({
-      command: 'foundation',
-      foundation,
+    ...['closed-world', 'paraconsistent', 'three-valued', 'symbolic', 'small'].map(
+      (foundation) => ({
+        command: 'foundation',
+        foundation,
+        foundations,
+      }),
+    ),
+    {
+      command: 'prove',
+      network: bootstrap,
+      goal: 'q: true q',
+      foundation: 'closed-world',
       foundations,
-    })),
-    { command: 'prove', network: bootstrap, goal: 'q: true q', foundation: 'closed-world', foundations },
-    { command: 'value', network: bootstrap, goal: 'q: true q', foundation: 'three-valued', foundations },
+    },
+    {
+      command: 'value',
+      network: bootstrap,
+      goal: 'q: true q',
+      foundation: 'three-valued',
+      foundations,
+    },
     { command: 'prove', network: bootstrap, goal: 'q: true q', foundation: 'nope' },
     { command: 'entails', network: self, marked: 'theorem' },
     { command: 'entails', network: self, statement: '(used $x) (defined $x)', listed: 2 },
-    { command: 'entails', network: [...self, { name: 'broken', text: 'widget: gadget widget\n' }], marked: 'theorem' },
+    {
+      command: 'entails',
+      network: [...self, { name: 'broken', text: 'widget: gadget widget\n' }],
+      marked: 'theorem',
+    },
     { command: 'entails', network: zfc, statement: '($a: axiom $a) ($a: formula $f)' },
-    { command: 'entails', network: zfc, statement: '($a: axiom $a) ($a: formula $f)', stated: true },
+    {
+      command: 'entails',
+      network: zfc,
+      statement: '($a: axiom $a) ($a: formula $f)',
+      stated: true,
+    },
     { command: 'entails', network: bootstrap, statement: 'not a statement' },
     { command: 'nope' },
     { command: 'formats' },
@@ -100,7 +149,12 @@ export function parityRequests() {
       'conceptnet.csv',
       'framenet/Abandonment.xml',
       'text.txt',
-    ].map((name) => ({ command: 'import', file: path.basename(name), text: fixture(name), context: 'fixture' })),
+    ].map((name) => ({
+      command: 'import',
+      file: path.basename(name),
+      text: fixture(name),
+      context: 'fixture',
+    })),
     { command: 'import', format: 'text', text: fixture('text.txt'), context: 't', keep_case: true },
     {
       command: 'import',
@@ -117,11 +171,23 @@ export function parityRequests() {
     })),
     { command: 'export', format: 'turtle', network: sources },
     { command: 'export', format: 'kif', network: '(a (b c))\n' },
-    { command: 'import', format: 'kif', text: fixture('sumo.kif'), context: 'merge', namespace: 'sumo', rules: true },
+    {
+      command: 'import',
+      format: 'kif',
+      text: fixture('sumo.kif'),
+      context: 'merge',
+      namespace: 'sumo',
+      rules: true,
+    },
     { command: 'import', format: 'wikidata', text: fixture('Q42.json'), languages: ['ru'] },
     { command: 'import', format: 'turtle', text: declared },
     { command: 'import', format: 'turtle', text: declared, declared_prefixes: true },
-    { command: 'import', format: 'turtle', text: declared, prefixes: { v: 'http://example.org/vocab#' } },
+    {
+      command: 'import',
+      format: 'turtle',
+      text: declared,
+      prefixes: { v: 'http://example.org/vocab#' },
+    },
     { command: 'import', format: 'turtle', text: declared, foundation: 'small', foundations },
     { command: 'import', format: 'ntriples', text: '<a> <b> .\n' },
     { command: 'import', format: 'nope', text: '' },
@@ -154,7 +220,11 @@ export function runNative(bin, requests) {
   if (proc.status !== 0) {
     throw new Error(`${bin} kernel api failed: ${proc.stderr}`);
   }
-  return proc.stdout.toString('utf8').trim().split('\n').map((l) => JSON.parse(l));
+  return proc.stdout
+    .toString('utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l));
 }
 
 /** Compare the two runtimes; returns the list of differing request indices. */
@@ -169,14 +239,28 @@ export async function checkParity({ bin = DEFAULT_BIN, wasm } = {}) {
       case 'prove': {
         const replay = { ...request, operation: 'verify', receipt: result.receipt };
         if (request.identity === 'semantic') {
-          return [replay, { ...replay, receipt: { ...result.receipt,
-            profile: { ...result.receipt.profile, normalization: 'forged' } } }];
+          return [
+            replay,
+            {
+              ...replay,
+              receipt: {
+                ...result.receipt,
+                profile: { ...result.receipt.profile, normalization: 'forged' },
+              },
+            },
+          ];
         }
         return [replay];
       }
       case 'encode-document':
-        return [{ command: 'grounded', operation: 'decode-document',
-          network: result.network, entry: result.entry }];
+        return [
+          {
+            command: 'grounded',
+            operation: 'decode-document',
+            network: result.network,
+            entry: result.entry,
+          },
+        ];
       case 'merge':
         return mergedProofRequests(result.network);
       default:
@@ -201,9 +285,14 @@ export async function checkParity({ bin = DEFAULT_BIN, wasm } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
   const opt = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
-  const { requests, differences } = await checkParity({ bin: opt('--bin') ?? DEFAULT_BIN, wasm: opt('--wasm') });
+  const { requests, differences } = await checkParity({
+    bin: opt('--bin') ?? DEFAULT_BIN,
+    wasm: opt('--wasm'),
+  });
   for (const d of differences) {
-    console.error(`request ${d.index} (${d.command}) differs:\n native ${JSON.stringify(d.native)}\n js     ${JSON.stringify(d.js)}`);
+    console.error(
+      `request ${d.index} (${d.command}) differs:\n native ${JSON.stringify(d.native)}\n js     ${JSON.stringify(d.js)}`,
+    );
   }
   console.log(`${requests.length} requests, ${differences.length} differences`);
   process.exit(differences.length === 0 ? 0 : 1);

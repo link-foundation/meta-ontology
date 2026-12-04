@@ -25,7 +25,10 @@ async function readStdin() {
 }
 
 async function main() {
-  const { values, positionals: [command, ...args] } = parseArgs({
+  const {
+    values,
+    positionals: [command, ...args],
+  } = parseArgs({
     allowPositionals: true,
     options: {
       catalog: { type: 'string' },
@@ -49,8 +52,14 @@ async function main() {
     if (!JSON.parse(result).ok) process.exitCode = 1;
     return;
   }
-  const document = JSON.parse(await readFile(values.catalog ?? process.env.META_ONTOLOGY_CATALOG ??
-    new URL('../catalog.json', import.meta.url), 'utf8'));
+  const document = JSON.parse(
+    await readFile(
+      values.catalog ??
+        process.env.META_ONTOLOGY_CATALOG ??
+        new URL('../catalog.json', import.meta.url),
+      'utf8',
+    ),
+  );
   const catalog = openCatalog(document);
   switch (command) {
     case 'list':
@@ -60,7 +69,11 @@ async function main() {
     case 'mappings': {
       const concept = catalog.find(args[0]);
       if (!concept) throw new Error(`unknown concept: ${args[0] ?? '(missing)'}`);
-      console.log(command === 'mappings' ? JSON.stringify(concept.mappings) : JSON.stringify(concept, null, 2));
+      console.log(
+        command === 'mappings'
+          ? JSON.stringify(concept.mappings)
+          : JSON.stringify(concept, null, 2),
+      );
       break;
     }
     case 'graph':
@@ -73,7 +86,8 @@ async function main() {
       const quote = (name) => JSON.stringify(name);
       console.log('digraph ontology {');
       for (const { name } of graph.nodes) console.log(`  ${quote(name)};`);
-      for (const { source, target } of graph.edges) console.log(`  ${quote(source)} -> ${quote(target)};`);
+      for (const { source, target } of graph.edges)
+        console.log(`  ${quote(source)} -> ${quote(target)};`);
       console.log('}');
       break;
     }
@@ -93,8 +107,13 @@ async function main() {
       const port = Number(values.port ?? process.env.META_ONTOLOGY_PORT ?? 3000);
       if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('invalid port');
       const server = createOntologyServer(catalog, kernel);
-      server.once('error', (error) => { console.error(error.message); process.exitCode = 1; });
-      server.listen(port, host, () => console.error(`Listening on http://${host}:${server.address().port}`));
+      server.once('error', (error) => {
+        console.error(error.message);
+        process.exitCode = 1;
+      });
+      server.listen(port, host, () =>
+        console.error(`Listening on http://${host}:${server.address().port}`),
+      );
       break;
     }
     default:
@@ -102,4 +121,7 @@ async function main() {
   }
 }
 
-main().catch((error) => { console.error(error.message); process.exitCode = 1; });
+main().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

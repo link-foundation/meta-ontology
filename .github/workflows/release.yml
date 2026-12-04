@@ -217,6 +217,24 @@ jobs:
       - name: Test bootstrap publishing without network access
         run: python3 experiments/test-bootstrap-publish.py
 
+  javascript-lint:
+    name: JavaScript Format and Lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+      - run: npm ci --prefix js
+      - run: npm --prefix js run check
+
   # === ONTOLOGY COVERAGE CHECK ===
   # Verify that every human-language word in the curated paths is either
   # defined as a concept in the meta-ontology or listed in
@@ -299,8 +317,8 @@ jobs:
   kernel-parity:
     name: Kernel Parity (Rust/WASM/JS)
     runs-on: ubuntu-latest
-    needs: [detect-changes, changelog]
-    if: always() && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changelog.result == 'success' || needs.changelog.result == 'skipped')
+    needs: [detect-changes, changelog, javascript-lint]
+    if: always() && !cancelled() && needs.javascript-lint.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changelog.result == 'success' || needs.changelog.result == 'skipped')
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6

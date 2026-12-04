@@ -17,12 +17,14 @@ export function catalogGraph(catalog) {
   for (const { from, to, kind } of catalog.relationships) {
     add(ids.get(from), ids.get(to), kind);
   }
-  return [...bySource].flatMap(([source, targets]) => [...targets].map(([target, kinds]) => ({
-    source,
-    target,
-    kinds: [...kinds],
-    cycle: reaches(target, source, bySource),
-  })));
+  return [...bySource].flatMap(([source, targets]) =>
+    [...targets].map(([target, kinds]) => ({
+      source,
+      target,
+      kinds: [...kinds],
+      cycle: reaches(target, source, bySource),
+    })),
+  );
 }
 
 function reaches(start, goal, adjacency) {

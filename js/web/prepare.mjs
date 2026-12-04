@@ -5,10 +5,14 @@ import { BUILT_WASM } from '../kernel.mjs';
 import { loadSpec } from '../networks.mjs';
 
 const repository = fileURLToPath(new URL('../..', import.meta.url));
-const binary = process.env.META_ONTOLOGY_BIN ?? fileURLToPath(new URL(
-  `../../target/debug/meta-ontology${process.platform === 'win32' ? '.exe' : ''}`,
-  import.meta.url,
-));
+const binary =
+  process.env.META_ONTOLOGY_BIN ??
+  fileURLToPath(
+    new URL(
+      `../../target/debug/meta-ontology${process.platform === 'win32' ? '.exe' : ''}`,
+      import.meta.url,
+    ),
+  );
 const assets = new URL('./public/assets/', import.meta.url);
 const catalog = execFileSync(binary, ['--data', 'data', 'export-json'], {
   cwd: repository,

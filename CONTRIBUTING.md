@@ -33,6 +33,11 @@ Thank you for your interest in contributing! This document provides guidelines a
    pre-commit install
    ```
 
+   For JavaScript or browser changes, install Node.js 24 and run
+   `npm ci --prefix js` to install the formatting and lint tools. Run
+   `npm --prefix js run check` to check your changes or
+   `npm --prefix js run format` to apply the formatter.
+
 5. **Build the project**
 
    ```bash

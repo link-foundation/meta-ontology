@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('browse cycles, visit concept permalinks, render and prove in WebAssembly', async ({ page }) => {
+test('browse cycles, visit concept permalinks, render and prove in WebAssembly', async ({
+  page,
+}) => {
   await page.goto('./?concept=thing');
   await expect(page.getByRole('heading', { name: 'Thing', exact: true })).toBeVisible();
   await expect(page.getByText('Part of a cycle')).toBeVisible();

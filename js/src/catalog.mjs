@@ -1,6 +1,10 @@
 /** Read-only queries over the Rust catalog's versioned interchange document. */
 export function openCatalog(document) {
-  if (document.schema_version !== 1 || !Array.isArray(document.concepts) || !Array.isArray(document.relationships)) {
+  if (
+    document.schema_version !== 1 ||
+    !Array.isArray(document.concepts) ||
+    !Array.isArray(document.relationships)
+  ) {
     throw new Error('expected a version 1 catalog document');
   }
   const concepts = [...document.concepts].sort((a, b) => compare(a.name, b.name));
@@ -30,13 +34,16 @@ export function openCatalog(document) {
     graph() {
       return {
         nodes: concepts.map(({ name, id }) => ({ name, id })),
-        edges: concepts.flatMap(({ name: source }) => [...outgoing.get(source)].sort(compare)
-          .map((target) => ({ source, target }))),
+        edges: concepts.flatMap(({ name: source }) =>
+          [...outgoing.get(source)].sort(compare).map((target) => ({ source, target })),
+        ),
       };
     },
     list({ after = null, limit = 50 } = {}) {
       const limitCount = Math.min(250, Math.max(1, limit));
-      const items = concepts.filter(({ name }) => after === null || compare(name, after) > 0).slice(0, limitCount + 1);
+      const items = concepts
+        .filter(({ name }) => after === null || compare(name, after) > 0)
+        .slice(0, limitCount + 1);
       const next = items.length > limitCount ? items[limitCount - 1].name : null;
       return { items: items.slice(0, limitCount), next };
     },
@@ -55,7 +62,8 @@ export function openCatalog(document) {
     search(query, limit = 20) {
       const needle = query.trim().toLowerCase();
       if (!needle) return [];
-      return concepts.map((concept) => ({ concept, score: rank(concept, needle) }))
+      return concepts
+        .map((concept) => ({ concept, score: rank(concept, needle) }))
         .filter(({ score }) => score > 0)
         .sort((a, b) => b.score - a.score || compare(a.concept.name, b.concept.name))
         .slice(0, Math.min(250, limit));

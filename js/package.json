@@ -32,6 +32,8 @@
     "build": "cargo build --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm --manifest-path ../Cargo.toml",
     "bundle": "node bundle.mjs",
     "prepack": "node bundle.mjs && node catalog-build.mjs",
+    "check": "eslint \"**/*.{mjs,jsx}\" && prettier --check \"**/*.{mjs,jsx,css,html}\"",
+    "format": "prettier --write \"**/*.{mjs,jsx,css,html}\"",
     "test": "node --test --test-timeout=20000 tests/*.test.mjs",
     "conformance": "node conformance.mjs",
     "parity": "node parity.mjs",
@@ -45,5 +47,11 @@
   },
   "dependencies": {
     "lino-objects-codec": "0.9.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.2"
   }
 }

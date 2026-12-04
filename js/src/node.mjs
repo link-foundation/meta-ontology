@@ -33,6 +33,7 @@ export const DEFAULT_WASM = existsSync(BUILT_WASM) ? BUILT_WASM : BUNDLED_WASM;
 
 /** Instantiate the kernel from a file path or caller-supplied bytes. */
 export async function loadKernel(source = DEFAULT_WASM) {
-  const bytes = typeof source === 'string' || source instanceof URL ? await readFile(source) : source;
+  const bytes =
+    typeof source === 'string' || source instanceof URL ? await readFile(source) : source;
   return instantiateKernel(bytes);
 }

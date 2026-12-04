@@ -11,9 +11,11 @@ import { openCatalog } from '../src/catalog.mjs';
 import { createOntologyServer } from '../src/service.mjs';
 
 const root = new URL('../../', import.meta.url);
-const executable = process.env.META_ONTOLOGY_BIN ?? fileURLToPath(new URL(
-  `target/debug/meta-ontology${process.platform === 'win32' ? '.exe' : ''}`, root,
-));
+const executable =
+  process.env.META_ONTOLOGY_BIN ??
+  fileURLToPath(
+    new URL(`target/debug/meta-ontology${process.platform === 'win32' ? '.exe' : ''}`, root),
+  );
 
 test('native and WASM HTTP hosts expose the same catalog and proof', async (t) => {
   const native = spawn(executable, ['--data', 'data', 'serve', '--bind', '127.0.0.1:0'], {
@@ -33,12 +35,16 @@ test('native and WASM HTTP hosts expose the same catalog and proof', async (t) =
       }
       throw new Error('native service closed before announcing its address');
     })(),
-    closed.then(([code]) => { throw new Error(`native service exited with ${code}`); }),
+    closed.then(([code]) => {
+      throw new Error(`native service exited with ${code}`);
+    }),
   ]);
 
   const source = JSON.parse(await readFile(new URL('../catalog.json', import.meta.url), 'utf8'));
   const catalog = openCatalog(source);
-  const nativeGraph = execFileSync(executable, ['--data', 'data', 'graph', '--json'], { cwd: root });
+  const nativeGraph = execFileSync(executable, ['--data', 'data', 'graph', '--json'], {
+    cwd: root,
+  });
   assert.deepEqual(catalog.graph(), JSON.parse(nativeGraph));
   const server = createOntologyServer(catalog, await loadKernel());
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -46,10 +52,8 @@ test('native and WASM HTTP hosts expose the same catalog and proof', async (t) =
   await once(server, 'listening');
   const jsUrl = `http://127.0.0.1:${server.address().port}`;
 
-  const request = (path, init) => Promise.all([
-    fetch(`${nativeUrl}${path}`, init),
-    fetch(`${jsUrl}${path}`, init),
-  ]);
+  const request = (path, init) =>
+    Promise.all([fetch(`${nativeUrl}${path}`, init), fetch(`${jsUrl}${path}`, init)]);
   const thing = source.concepts.find(({ name }) => name === 'thing');
   for (const [path, status] of [
     ['/healthz', 200],
@@ -70,13 +74,17 @@ test('native and WASM HTTP hosts expose the same catalog and proof', async (t) =
   }
 
   for (const url of [nativeUrl, jsUrl]) {
-    const response = await fetch(`${url}/concepts/thing`, { headers: { Accept: 'application/json;Q=0.1, text/lino' } });
+    const response = await fetch(`${url}/concepts/thing`, {
+      headers: { Accept: 'application/json;Q=0.1, text/lino' },
+    });
     assert.match(response.headers.get('content-type'), /^text\/lino/);
     assert.equal(response.headers.get('vary'), 'Accept');
     const decoded = decode({ notation: await response.text() });
     assert.equal(decoded.name, 'thing');
 
-    const denied = await fetch(`${url}/healthz`, { headers: { Accept: 'application/json;q=0, text/lino;q=0, */*' } });
+    const denied = await fetch(`${url}/healthz`, {
+      headers: { Accept: 'application/json;q=0, text/lino;q=0, */*' },
+    });
     assert.equal(denied.status, 406);
     await denied.body.cancel();
   }

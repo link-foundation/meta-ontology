@@ -75,12 +75,14 @@ the packaged assets. See the [HTTP service guide](https://github.com/link-founda
 
 ## Build and verification
 
-Run these commands from the repository root.
+Run these commands from the repository root. CI and the development lint
+tools use Node.js 24. The published package supports Node.js 22.11 and newer.
 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo build --locked --bin meta-ontology
 npm ci --prefix js
+npm run check --prefix js
 npm run build --prefix js
 node js/catalog-build.mjs
 npm test --prefix js

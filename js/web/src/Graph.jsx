@@ -1,22 +1,54 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import cytoscape from 'cytoscape';
 
 const styles = [
-  { selector: 'node', style: {
-    label: 'data(label)', shape: 'round-rectangle', width: 'data(width)', height: 28, padding: 10,
-    'text-valign': 'center', 'text-halign': 'center', 'font-size': 13, 'font-weight': 600,
-    color: '#26443a', 'background-color': '#fafffa', 'border-color': '#b7cfc2', 'border-width': 1,
-  } },
-  { selector: 'node.focus', style: {
-    color: '#ffffff', 'background-color': '#216b52', 'border-color': '#216b52', 'font-size': 16,
-  } },
-  { selector: 'edge', style: {
-    width: 1.4, 'curve-style': 'bezier', 'target-arrow-shape': 'triangle',
-    'target-arrow-color': '#9dafaa', 'line-color': '#9dafaa', opacity: 0.6,
-  } },
-  { selector: 'edge.cycle', style: {
-    width: 2, 'target-arrow-color': '#268b68', 'line-color': '#268b68', opacity: 0.85,
-  } },
+  {
+    selector: 'node',
+    style: {
+      label: 'data(label)',
+      shape: 'round-rectangle',
+      width: 'data(width)',
+      height: 28,
+      padding: 10,
+      'text-valign': 'center',
+      'text-halign': 'center',
+      'font-size': 13,
+      'font-weight': 600,
+      color: '#26443a',
+      'background-color': '#fafffa',
+      'border-color': '#b7cfc2',
+      'border-width': 1,
+    },
+  },
+  {
+    selector: 'node.focus',
+    style: {
+      color: '#ffffff',
+      'background-color': '#216b52',
+      'border-color': '#216b52',
+      'font-size': 16,
+    },
+  },
+  {
+    selector: 'edge',
+    style: {
+      width: 1.4,
+      'curve-style': 'bezier',
+      'target-arrow-shape': 'triangle',
+      'target-arrow-color': '#9dafaa',
+      'line-color': '#9dafaa',
+      opacity: 0.6,
+    },
+  },
+  {
+    selector: 'edge.cycle',
+    style: {
+      width: 2,
+      'target-arrow-color': '#268b68',
+      'line-color': '#268b68',
+      opacity: 0.85,
+    },
+  },
 ];
 
 export default function Graph({ view, selected, language, onSelect, all }) {
@@ -26,7 +58,12 @@ export default function Graph({ view, selected, language, onSelect, all }) {
   handler.current = onSelect;
 
   useEffect(() => {
-    const instance = cytoscape({ container: canvas.current, style: styles, minZoom: 0.2, maxZoom: 2 });
+    const instance = cytoscape({
+      container: canvas.current,
+      style: styles,
+      minZoom: 0.2,
+      maxZoom: 2,
+    });
     instance.on('tap', 'node', (event) => handler.current(event.target.id()));
     graph.current = instance;
     return () => instance.destroy();
@@ -44,11 +81,19 @@ export default function Graph({ view, selected, language, onSelect, all }) {
         };
       }),
       ...view.edges.map(({ source, target, cycle }) => ({
-        data: { source, target }, classes: cycle ? 'cycle' : '',
+        data: { source, target },
+        classes: cycle ? 'cycle' : '',
       })),
     ]);
     if (all) {
-      instance.layout({ name: 'grid', avoidOverlap: true, padding: 35, nodeDimensionsIncludeLabels: true }).run();
+      instance
+        .layout({
+          name: 'grid',
+          avoidOverlap: true,
+          padding: 35,
+          nodeDimensionsIncludeLabels: true,
+        })
+        .run();
       return;
     }
     const count = view.nodes.length - 1;
@@ -66,5 +111,12 @@ export default function Graph({ view, selected, language, onSelect, all }) {
     instance.center();
   }, [view, selected, language, all]);
 
-  return <div ref={canvas} className="canvas" role="img" aria-label="Directed concept graph. The concept list and related concepts offer keyboard navigation." />;
+  return (
+    <div
+      ref={canvas}
+      className="canvas"
+      role="img"
+      aria-label="Directed concept graph. The concept list and related concepts offer keyboard navigation."
+    />
+  );
 }
