@@ -72,6 +72,17 @@ superseded synchronization runs stop, while ready, scheduled, manual, and
 production runs remain independent. Workflow syntax and security checks
 validate the combined configuration.
 
+The first current-revision ARM64 image check failed before compilation:
+[container job](https://github.com/link-foundation/meta-ontology/actions/runs/47410920241/job/145316299592).
+Its downloaded log reports the missing `meaning_comparison` example on
+lines 523–526. The restricted Docker context had omitted the example and
+experiment sources introduced by `main`. Both the ignore rules and native
+stage now include those Cargo targets. Running
+`python3 experiments/issue-21/check-docker-context.py` reproduced missing
+sources before the correction and verifies all 13 non-test targets afterward.
+The check uses Docker's actual filtered context and Cargo metadata without
+compiling Rust; it also runs in container CI before the full image builds.
+
 ## Production criteria still requiring external verification
 
 The [main deployment job](https://github.com/link-foundation/meta-ontology/actions/runs/47401500396/job/145288002801)

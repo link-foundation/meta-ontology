@@ -17,6 +17,7 @@ on:
       - 'scripts/verify-chart.sh'
       - 'scripts/smoke-containers.sh'
       - 'scripts/verify-ghcr.mjs'
+      - 'experiments/issue-21/check-docker-context.py'
   push:
     branches: [main]
 
@@ -39,6 +40,11 @@ jobs:
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
         with:
           version: v3.21.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+      - name: Verify the native Docker build context without compiling
+        run: python3 experiments/issue-21/check-docker-context.py
       - run: |
           docker compose config --quiet
           bash scripts/verify-chart.sh

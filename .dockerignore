@@ -10,6 +10,10 @@
 !rust/wasm/Cargo.toml
 !rust/wasm/src/
 !rust/wasm/src/**
+!examples/
+!examples/**
+!experiments/
+!experiments/*.rs
 !data/
 !data/**
 !networks/

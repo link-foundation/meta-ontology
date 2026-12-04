@@ -4,6 +4,8 @@ ARG CARGO_BUILD_JOBS=2
 WORKDIR /work
 COPY Cargo.toml Cargo.lock README.md LICENSE ./
 COPY rust ./rust
+COPY examples ./examples
+COPY experiments/*.rs ./experiments/
 COPY data ./data
 COPY networks ./networks
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
