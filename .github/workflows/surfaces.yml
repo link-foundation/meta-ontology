@@ -108,9 +108,13 @@ jobs:
           for runtime in rust js; do
             docker buildx build --platform "linux/$ARCH" --target "$runtime" --load \
               --tag "meta-ontology-$runtime:local" .
+            docker buildx build --platform "linux/$ARCH" --target "$runtime-service" --load \
+              --tag "meta-ontology-$runtime:compat" .
           done
       - name: Exercise both images as non-root read-only services
-        run: bash scripts/smoke-containers.sh
+        run: |
+          bash scripts/smoke-containers.sh
+          bash scripts/smoke-containers.sh compat --bind 0.0.0.0:3000
       - name: Push the tested single-architecture images
         if: github.event_name == 'push'
         env:

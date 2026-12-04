@@ -83,6 +83,14 @@ sources before the correction and verifies all 13 non-test targets afterward.
 The check uses Docker's actual filtered context and Cargo metadata without
 compiling Rust; it also runs in container CI before the full image builds.
 
+Self-review also found that `main` documented the Docker targets
+`rust-service` and `js-service`. These remain available as aliases with
+their original service-only entry points, alongside the full-CLI `rust`
+and `js` targets. The context check reproduced their absence before the
+correction. Both architecture jobs build all four targets using shared
+layers and probe the aliases with explicit `--bind` arguments, as well
+as probing the default commands of the full-CLI images.
+
 ## Production criteria still requiring external verification
 
 The [main deployment job](https://github.com/link-foundation/meta-ontology/actions/runs/47401500396/job/145288002801)

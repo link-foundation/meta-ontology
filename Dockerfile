@@ -51,3 +51,13 @@ EXPOSE 3000
 USER node
 ENTRYPOINT ["node", "/opt/meta-ontology/src/cli.mjs"]
 CMD ["serve"]
+
+# Preserve the original service targets and their service-only arguments.
+FROM rust AS rust-service
+ENTRYPOINT ["/usr/local/bin/meta-ontology", "serve"]
+CMD []
+
+FROM js AS js-service
+ENV NODE_ENV=production META_ONTOLOGY_BIND="" META_ONTOLOGY_HOST=0.0.0.0
+ENTRYPOINT ["node", "/opt/meta-ontology/src/cli.mjs", "serve"]
+CMD []

@@ -7,6 +7,14 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
+listing = subprocess.check_output(
+    ["docker", "buildx", "build", "--call=targets", str(root)], text=True,
+)
+available = {line.split()[0] for line in listing.splitlines() if line.strip()}
+required = {"rust", "js", "rust-service", "js-service"}
+if required - available:
+    raise SystemExit("Missing service build targets: " + ", ".join(sorted(required - available)))
+
 dockerfile = (root / "Dockerfile").read_text()
 native_stage = dockerfile[dockerfile.index("FROM "):].split("\nFROM ", 1)[0]
 copies = [line for line in native_stage.splitlines() if line.startswith("COPY ")]

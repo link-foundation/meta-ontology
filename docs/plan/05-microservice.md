@@ -70,6 +70,12 @@ The publication workflow checks anonymous access to both images and the
 chart. If GHCR creates a package as private on first publication, the
 package owner must set its visibility to public in the GitHub package settings.
 
+The original Docker targets `rust-service` and `js-service` remain available
+as aliases. They start the service directly, so arguments such as
+`docker run meta-ontology-rust --bind 0.0.0.0:3000` retain their original meaning
+when the image was built with `--target rust-service`. The shorter `rust` and
+`js` targets expose the full CLI and default to `serve`.
+
 To verify a change locally, run `bash scripts/verify-chart.sh`,
 `docker compose config --quiet`, and the JavaScript test command. The HTTP
 integration suite compares Docker-independent native and Node responses.
