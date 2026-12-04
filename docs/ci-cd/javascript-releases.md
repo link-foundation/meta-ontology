@@ -16,20 +16,20 @@ Every automatic or instant release produced by `release.yml` attaches:
   and digest. The package version matches the Rust release version.
 
 The first release with this contract will be the release containing PR #26;
-older releases, including v0.15.0, have no JavaScript assets. Select that release
-or a newer one. These commands use v0.16.0 as an example; check its assets before
+older releases, including v0.16.0, have no JavaScript assets. Select that release
+or a newer one. These commands use v0.17.0 as an example; check its assets before
 using the version. Asset filenames are content addressed and are never replaced.
 The manifest binds the compiled assets to the release source commit.
 
 ```sh
-VERSION=0.16.0
+VERSION=0.17.0
 REPOSITORY=link-foundation/meta-ontology
 gh release download "v$VERSION" --repo "$REPOSITORY" --pattern 'release.json' --pattern 'SHA256SUMS' --pattern '*.tgz'
 sha256sum --check SHA256SUMS
 ARCHIVE=$(node -p 'JSON.parse(require("fs").readFileSync("release.json", "utf8")).filename')
 npm install "./$ARCHIVE"
 # Alternatively, use the exact filename from release.json in a dependency URL:
-# https://github.com/link-foundation/meta-ontology/releases/download/v0.16.0/<filename>
+# https://github.com/link-foundation/meta-ontology/releases/download/v0.17.0/<filename>
 ```
 
 Keep the exact URL or tarball and your package lockfile. Neither a source
@@ -110,7 +110,7 @@ describes account setup and CLI requirements.
 
 ```toml
 [dependencies]
-meta-ontology = { version = "0.16.0", default-features = false }
+meta-ontology = { version = "0.17.0", default-features = false }
 ```
 
 This selects the frozen `meta_ontology::kernel` library without the CLI, HTTP
