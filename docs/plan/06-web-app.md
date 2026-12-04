@@ -37,7 +37,7 @@ npx playwright test
 ## Pages
 
 The main-branch workflow combines the tested site under `app/` with the Rust
-API docs in one GitHub Pages artifact. Deployment runs independently of
-package publication. The target URLs are the
+API docs in one GitHub Pages artifact. The project root redirects to the
+explorer. Deployment runs independently of package publication. The target URLs are the
 [ontology browser](https://link-foundation.github.io/meta-ontology/app/)
 and the [Rust API docs](https://link-foundation.github.io/meta-ontology/meta_ontology/).

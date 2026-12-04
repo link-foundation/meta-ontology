@@ -52,6 +52,10 @@ jobs:
         uses: docker://rhysd/actionlint:1.7.12
         with:
           args: -color
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Test draft and ready PR change detection
+        run: bash experiments/test-detect-code-changes.sh
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -79,14 +83,13 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Install rust-script
-        run: cargo install rust-script
-
       - name: Detect changes
         id: changes
         env:
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-        run: rust-script scripts/detect-code-changes.rs
+          DETECT_FULL_PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == false }}
+        run: |
+          rustc --edition 2021 scripts/detect-code-changes.rs -o "$RUNNER_TEMP/detect-code-changes"
+          "$RUNNER_TEMP/detect-code-changes"
 
   # === CHANGELOG CHECK - only runs on PRs with code changes ===
   # Docs-only PRs (./docs folder, markdown files) don't require changelog fragments
@@ -775,6 +778,19 @@ jobs:
         with:
           name: ontology-browser
           path: target/doc/app
+
+      - name: Add the project landing page
+        run: |
+          cat > target/doc/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <meta charset="utf-8">
+          <meta http-equiv="refresh" content="0;url=./app/">
+          <title>Meta-ontology</title>
+          <p><a href="./app/">Open the ontology explorer</a></p>
+          <p><a href="./meta_ontology/">Open the Rust API documentation</a></p>
+          </html>
+          HTML
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
