@@ -2,7 +2,9 @@
 
 PR #23 merged as `6869b3f` after the initial verification of
 [PR #24](https://github.com/link-foundation/meta-ontology/pull/24).
-Its overlapping implementations must be reconciled without losing behavior.
+Its overlapping implementations were reconciled without losing behavior.
+The later automated v0.16.0 release (`48a8d64`) was also merged; its generated
+changelog needed a final newline to satisfy the configured file checks.
 Issue #21 and the paginated comments and sub-issue endpoint contain no
 additional requirements or required sub-issues. PR #24 has no inline review
 comments or submitted reviews at the start of this continuation.

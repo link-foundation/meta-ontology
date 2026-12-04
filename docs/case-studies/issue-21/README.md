@@ -48,8 +48,7 @@ publishing even when registry publication fails. PRs #12, #14, #16, and
 - **Shared execution.** A JavaScript rewrite would duplicate the kernel,
   parsers, and ranking rules. A native addon would add per-platform
   binaries and exclude Pages. The pre-existing WASM ABI already has
-  native parity tests, and the JS package can keep zero installed runtime
-  dependencies. Axum and Node HTTP each handle transport and isolate
+  native parity tests, and the JS package shares the LiNo codec dependency with the native host. Axum and Node HTTP each handle transport and isolate
   execution from catalog reads.
   [Axum](https://docs.rs/axum/latest/axum/)
   · [Node worker threads](https://nodejs.org/api/worker_threads.html)
