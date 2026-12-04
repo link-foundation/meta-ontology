@@ -46,6 +46,7 @@ jobs:
   delivery-lint:
     name: Change detection and secret checks
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
     if: github.event_name != 'workflow_dispatch'
@@ -72,6 +73,7 @@ jobs:
   detect-changes:
     name: Detect Changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     if: github.event_name != 'workflow_dispatch'
     outputs:
       rs-changed: ${{ steps.changes.outputs.rs-changed }}
@@ -103,6 +105,7 @@ jobs:
   changelog:
     name: Changelog Fragment Check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [detect-changes]
     if: github.event_name == 'pull_request' && needs.detect-changes.outputs.any-code-changed == 'true'
     steps:
@@ -129,6 +132,7 @@ jobs:
   version-check:
     name: Version Modification Check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -157,6 +161,7 @@ jobs:
   lint:
     name: Lint and Format Check
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [detect-changes]
     # Note: always() is required because detect-changes is skipped on workflow_dispatch,
     # and without always(), this job would also be skipped even though its condition includes workflow_dispatch.
@@ -257,6 +262,7 @@ jobs:
   ontology-coverage:
     name: Ontology Word Coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [detect-changes]
     if: |
       always() && !cancelled() && (
@@ -297,6 +303,7 @@ jobs:
   test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     needs: [detect-changes, changelog]
     # Run if: push event, OR changelog succeeded, OR changelog was skipped (docs-only PR)
     if: always() && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changelog.result == 'success' || needs.changelog.result == 'skipped')
@@ -459,6 +466,7 @@ jobs:
   coverage:
     name: Code Coverage
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [detect-changes]
     if: |
       always() && !cancelled() && (
@@ -508,6 +516,7 @@ jobs:
   build:
     name: Build Package
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [lint, test, kernel-parity]
     if: always() && !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.kernel-parity.result == 'success'
     steps:
@@ -547,6 +556,7 @@ jobs:
   # This job automatically bumps version based on fragments in changelog.d/
   auto-release:
     name: Auto Release
+    timeout-minutes: 30
     needs: [lint, test, build]
     # Note: always() ensures consistent behavior with other jobs that depend on jobs using always().
     if: |
@@ -627,6 +637,7 @@ jobs:
   # Manual release via workflow_dispatch - only after CI passes
   manual-release:
     name: Instant Release
+    timeout-minutes: 30
     needs: [lint, test, build]
     # Note: always() is required to evaluate the condition when dependencies use always().
     # The build job ensures lint and test passed before this job runs.
@@ -695,6 +706,7 @@ jobs:
   # Bootstrap the first publication without another version bump or git push.
   bootstrap-release:
     name: Bootstrap crates.io
+    timeout-minutes: 30
     needs: [lint, test, build]
     if: |
       always() && !cancelled() &&
@@ -739,6 +751,7 @@ jobs:
   # === MANUAL CHANGELOG PR ===
   changelog-pr:
     name: Create Changelog PR
+    timeout-minutes: 10
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.release_mode == 'changelog-pr'
     runs-on: ubuntu-latest
     permissions:

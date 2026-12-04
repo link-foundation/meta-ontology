@@ -21,6 +21,10 @@ jobs retain checkout credentials for version commits and tags. Those jobs
 do not upload checkout artifacts. The changelog PR uses a pinned action to
 handle branch updates and cleanup.
 
+All runner jobs have explicit time limits, and workflow lint checks a
+30-minute ceiling. The completed Windows and kernel runs used about three
+minutes each. The two native image jobs used under six minutes each.
+
 ## External link audit
 
 On 2026-12-04 the link checker reported 27 failures across 718 HTTP(S)

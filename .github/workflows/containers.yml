@@ -63,7 +63,7 @@ jobs:
   image:
     name: Services (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
