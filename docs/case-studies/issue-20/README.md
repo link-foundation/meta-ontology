@@ -18,6 +18,8 @@ covers issues #1, #3, #5, #8, #11, #13, #15, #17, #19, #20 and #21, and
 PRs #2, #4, #6, #7, #9, #12, #14, #16, #18, #22 and #23.
 Requirements from the earlier case studies and the current open issues are
 cross-referenced in the [verification matrix](verification.md).
+The [issue #21 study](../issue-21/distribution.md) records the distribution requirements
+and their verification commands.
 
 ```sh
 gzip -dc docs/case-studies/issue-20/data/github.json.gz | jq 'keys'
