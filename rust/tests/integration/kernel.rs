@@ -382,10 +382,23 @@ fn the_dictionary_is_a_network_the_kernel_reads() {
         let duplet = parse_duplet(stated).expect("duplet");
         assert!(net.contains(&duplet), "{stated}");
     }
-    // The tables of exponents are lexicons of the kernel, one word a prime.
-    assert_eq!(net.lexicon_bases(), ["en", "es", "ru"]);
-    for base in ["en", "es", "ru"] {
-        assert_eq!(net.lexicon(base).len(), 65, "{base}");
+    // The dictionary and kernel see the same twenty language declarations.
+    let languages = [
+        "ar", "bn", "de", "en", "es", "fa", "fr", "hi", "id-ID", "it-IT", "ja", "ko", "pa", "pl",
+        "pt", "ru", "tr", "uk", "vi", "zh",
+    ];
+    let dictionary = meta_ontology::loader::load_default().expect("dictionary loads");
+    assert_eq!(dictionary.languages().collect::<Vec<_>>(), languages);
+    assert_eq!(net.lexicon_bases(), languages);
+    for base in languages {
+        let full = matches!(base, "en" | "es" | "ru");
+        let coverage = if full { "full" } else { "provisional" };
+        let duplet = parse_duplet(&format!("{base} (coverage {coverage})")).expect("coverage");
+        assert!(
+            net.contains(&duplet),
+            "{base} is missing {coverage} coverage"
+        );
+        assert_eq!(net.lexicon(base).len(), if full { 65 } else { 0 }, "{base}");
     }
 }
 

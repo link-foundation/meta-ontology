@@ -85,7 +85,9 @@ broader claims and give their original reproduction steps.
   published charts and languages with incomplete sources. A full table
   needs lexical and contextual evidence for all 65 concepts, native-script
   spellings, applicable reuse terms and a kernel lexicon agreement check.
-  A status marker communicates incomplete coverage without inventing forms.
+  The provisional declarations carry status and language names. The
+  region-qualified `id-ID` and `it-IT` tags avoid the existing identifier
+  and English pronoun definitions `id` and `it`.
   [NSM archive](https://nsm-approach.net/archives/category/nsm-toolkit/semantic-primes) ·
   [Prior language inventory](../issue-1/research-nsm.md#language-coverage-top20-mostspoken)
 - **Formal semantics.** Preserve the distinct finite constructors and their

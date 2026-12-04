@@ -308,13 +308,12 @@ fn the_circular_concepts_are_mapped_to_names_the_importers_write() {
     assert!(mappings >= 20, "{mappings} mappings");
 }
 
-/// Every language of the dictionary names every prime, in its own script.
+/// Every full exponent table names each prime in the proper script.
 /// The tables are read before the file that declares the primes, and the
 /// words still reach their concepts.
 #[test]
 fn exponents_are_written_in_the_script_of_their_language() {
     let o = load_from_dir(data_dir()).expect("load");
-    assert_eq!(o.languages().collect::<Vec<_>>(), ["en", "es", "ru"]);
     let mut primes = 0;
     for name in o.names() {
         let concept = o.find(name).expect("concept");
