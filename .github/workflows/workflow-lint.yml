@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Test Pages artifact delivery and rerun isolation
+        run: ruby experiments/test-pages-delivery.rb
       - name: Check that every job has a bounded runtime
         run: |
           ruby -ryaml - .github/workflows/*.yml <<'RUBY'

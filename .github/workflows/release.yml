@@ -33,7 +33,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -332,6 +332,19 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-
 
+      - name: Test kernel-only embedding and dependency isolation
+        if: runner.os == 'Linux'
+        run: |
+          cargo test --locked --no-default-features --test kernel_only
+          cargo check --locked --no-default-features --features importers --lib
+          cargo check --locked --no-default-features --features catalog --lib
+          cargo check --locked --no-default-features --features cli --bin meta-ontology
+          cargo tree --no-default-features --edges normal > "$RUNNER_TEMP/kernel-dependencies.txt"
+          if grep -Eq ' (axum|clap|jsonschema|meta-language|lino-objects-codec|tokio|schemars) v' "$RUNNER_TEMP/kernel-dependencies.txt"; then
+            cat "$RUNNER_TEMP/kernel-dependencies.txt"
+            exit 1
+          fi
+
       - name: Run tests
         run: cargo test --all-features --verbose
 
@@ -428,18 +441,20 @@ jobs:
           name: theory-fragments
           path: ${{ runner.temp }}/theory-fragments
 
-      - name: Pack the npm package and ask the packed kernel
-        run: node js/pack-check.mjs
+      - name: Install and verify the exact npm release artifact
+        env:
+          SOURCE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node js/pack-check.mjs --out "$RUNNER_TEMP/npm"
 
-      - name: Prepare npm package artifact
-        run: mkdir -p "$RUNNER_TEMP/npm" && npm pack --pack-destination "$RUNNER_TEMP/npm"
+      - name: Test release packaging and immutable upload recovery
+        run: node --test --test-timeout=120000 ../experiments/test-release-package.mjs ../experiments/test-release-assets.mjs
         working-directory: js
 
       - name: Upload npm package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: npm-package
-          path: ${{ runner.temp }}/npm/*.tgz
+          path: ${{ runner.temp }}/npm/
           if-no-files-found: error
 
       - name: Install ontology browser dependencies
@@ -460,6 +475,30 @@ jobs:
           name: ontology-browser
           path: js/web/dist/
           if-no-files-found: error
+
+  installed-package:
+    name: Installed package (Node ${{ matrix.node }})
+    needs: [kernel-parity]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        node: ['22.11.0', '24']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: npm-package
+          path: incoming
+      - name: Install the exact archive on the supported runtime
+        run: |
+          (cd incoming && sha256sum --check SHA256SUMS)
+          node js/pack-check.mjs --tarball incoming/*.tgz
 
   # === CODE COVERAGE ===
   # Generate and upload code coverage using cargo-llvm-cov
@@ -517,8 +556,8 @@ jobs:
     name: Build Package
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [lint, test, kernel-parity]
-    if: always() && !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.kernel-parity.result == 'success'
+    needs: [lint, test, kernel-parity, installed-package]
+    if: always() && !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.kernel-parity.result == 'success' && needs.installed-package.result == 'success'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -556,6 +595,8 @@ jobs:
   # This job automatically bumps version based on fragments in changelog.d/
   auto-release:
     name: Auto Release
+    outputs:
+      version: ${{ steps.current_version.outputs.version }}
     timeout-minutes: 30
     needs: [lint, test, build]
     # Note: always() ensures consistent behavior with other jobs that depend on jobs using always().
@@ -637,6 +678,8 @@ jobs:
   # Manual release via workflow_dispatch - only after CI passes
   manual-release:
     name: Instant Release
+    outputs:
+      version: ${{ steps.version.outputs.new_version }}
     timeout-minutes: 30
     needs: [lint, test, build]
     # Note: always() is required to evaluate the condition when dependencies use always().
@@ -800,6 +843,42 @@ jobs:
             2. Merge this PR to main
             3. The automated release workflow will publish to crates.io and create a GitHub release
 
+  release-javascript:
+    name: Attach installable JavaScript release
+    needs: [auto-release, manual-release, kernel-parity]
+    if: >-
+      !cancelled() && needs.kernel-parity.result == 'success' && (
+        needs.auto-release.result == 'success' && needs.auto-release.outputs.version != '' ||
+        needs.manual-release.result == 'success' && needs.manual-release.outputs.version != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      RELEASE_VERSION: ${{ needs.auto-release.outputs.version || needs.manual-release.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: v${{ env.RELEASE_VERSION }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: npm-package
+          path: incoming
+      - name: Repackage tested assets and verify the release version in a clean install
+        run: |
+          (cd incoming && sha256sum --check SHA256SUMS)
+          SOURCE_REVISION=$(git rev-parse HEAD)
+          export SOURCE_REVISION
+          node js/pack-check.mjs --tarball incoming/*.tgz --version "$RELEASE_VERSION" --out release-assets
+      - name: Attach immutable archive, checksum and source manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node js/release-assets.mjs release-assets "v$RELEASE_VERSION"
+
   publish-npm:
     name: Publish JavaScript package
     needs: [kernel-parity]
@@ -810,6 +889,9 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -817,13 +899,26 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: npm-package
+          path: incoming
+      - name: Prepare and install the versioned registry archive
+        run: |
+          (cd incoming && sha256sum --check SHA256SUMS)
+          VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          node js/pack-check.mjs --tarball incoming/*.tgz --version "$VERSION" --out registry-package
       - name: Publish the verified tarball using npm trusted publishing
-        run: npm publish ./meta-ontology-kernel-*.tgz --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          node --input-type=module -e 'import { execFileSync } from "node:child_process"; const [major, minor, patch] = execFileSync("npm", ["--version"], { encoding: "utf8" }).trim().split(".").map(Number); if (major < 11 || major === 11 && (minor < 5 || minor === 5 && patch < 1)) throw new Error("Trusted publishing requires npm >=11.5.1");'
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_URL" || { echo '::error::Grant id-token: write to the npm publishing job.'; exit 1; }
+          npm publish ./registry-package/*.tgz --access public --provenance
 
   # === DEPLOY DOCUMENTATION ===
   # Publish the tested browser and Rust API docs independently of registry releases.
-  deploy-docs:
-    name: Deploy documentation and ontology browser
+  pages-artifact:
+    name: Build documentation and Pages artifact
+    outputs:
+      artifact-name: github-pages-${{ github.run_attempt }}
     needs: [kernel-parity]
     if: |
       !cancelled() &&
@@ -835,11 +930,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy-pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -872,14 +962,31 @@ jobs:
           </html>
           HTML
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
-
       - name: Upload GitHub Pages site
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: target/doc
 
+  # A separate runner avoids listing an artifact immediately after finalization.
+  deploy-docs:
+    name: Deploy documentation and ontology browser
+    needs: [pages-artifact]
+    if: "!cancelled() && needs.pages-artifact.result == 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy-pages.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Deploy to GitHub Pages
         id: deploy-pages
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        with:
+          artifact_name: ${{ needs.pages-artifact.outputs.artifact-name }}
