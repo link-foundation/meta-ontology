@@ -12,6 +12,12 @@ cases, including negative inference provenance and fact-budget boundaries.
 Its automated v0.17.0 release (`2cfe830`) was also integrated after all
 checks passed for PR revision `b71e64b`; it changes release metadata and
 the generated changelog, without changing runtime source.
+PR #26 then merged as `8733b90` after all six workflows passed for revision
+`3c54dc5`. Its kernel-only feature flags, bundled network files, checked
+release archives, immutable release uploads, release Git retries, and
+separate Pages upload/deployment jobs are retained. The successful upload
+job supplies the artifact name to deployment, so retrying only a failed
+deployment keeps the original upload attempt's name.
 Issue #21 and the paginated comments and sub-issue endpoint contain no
 additional requirements or required sub-issues. PR #24 has no inline review
 comments or submitted reviews at the start of this continuation.
@@ -28,28 +34,49 @@ comments or submitted reviews at the start of this continuation.
   permalinks, and translated Links Notation alongside the consolidated UI.
 - [x] Retain dependency, documentation, workflow security and runtime-limit
   checks, with the current source and artifact paths.
+- [x] Preserve kernel-only embedding, optional catalog/importer features,
+  installable JavaScript release assets, and deployment retry behavior
+  introduced by the latest default-branch merge.
 - [x] Run the configured hook checks directly because `pre-commit` is
   unavailable, then focused cross-runtime, package, and browser checks.
-- [ ] Push only `issue-21-5bb9521e8de6`; verify CI for that exact revision.
-  Download any failing run logs, inspect the errors, and fix their causes.
-- [ ] Refresh the PR description, check its full diff and clean local tree,
+- [x] Push only `issue-21-5bb9521e8de6` and retain commit-specific CI evidence
+  on the PR. Download failing run logs, inspect errors, and fix their causes.
+- [x] Refresh the PR description, review the full diff and clean local tree,
   mark it ready, and watch for review findings for up to 15 minutes.
 - [x] Verify public Pages access and record any external deployment or
   first-publication requirements with concrete evidence.
 
 The original requirement map remains in [the case study](README.md).
+These integration steps repeat after each new merge or correction; the latest
+revision's CI and review status is recorded on the PR rather than inferred
+from an earlier green revision.
 The integration uses the PR's consolidated browser and deployment chart;
 existing distribution documentation must point to those maintained paths.
 
 ## Integration evidence
 
 The merged tree passed Rust formatting, Clippy with warnings denied, and
-318 native Rust tests (including the seven meaning-comparison example tests).
-The JavaScript suite passed 37 tests. The native/WASM parity battery compared
+321 native Rust tests (including the seven meaning-comparison example tests).
+The JavaScript suite passed 38 tests. The native/WASM parity battery compared
 168 requests with zero differences, and the conformance suites passed.
 The npm archive was installed outside the checkout and exercised through
 its kernel, CLI, and LiNo HTTP service. Its pack result parser supports both
 npm 11's array and npm 12's package-keyed object.
+
+Feature checks reproduced a catalog-only compilation failure after merging
+the optional importer module: the shared surface still called it
+unconditionally. The surface now uses the kernel API when importers are
+disabled. A regression exercises both valid and malformed kernel requests
+and a catalog query in that configuration. CI verifies kernel-only,
+importer-only, catalog-only, codec-only, and CLI builds and checks that
+kernel-only dependencies exclude the host services.
+
+The checked npm archive includes all 58 public package files and raw network
+files. It is installed in a fresh consumer and exercised through its SDK,
+CLI, bootstrap proofs, and HTTP service. Packaging and upload-recovery
+experiments pass. A mocked publisher regression fails with the previous
+checkout publisher and verifies that publication selects the checked archive
+and rejects a mismatched release version before invoking npm.
 
 Chromium passed six browser scenarios at `/meta-ontology/app/`: catalog
 navigation, cycles, search, translations, persistent links, a kernel proof,

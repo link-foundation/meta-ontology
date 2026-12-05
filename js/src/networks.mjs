@@ -9,6 +9,7 @@
 
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** Extensions read out of a directory beside its `.lino` files. */
 const ONTOLOGY_EXTENSIONS = ['nt', 'nq', 'ttl', 'rdf', 'owl', 'jsonld', 'kif'];
@@ -114,4 +115,12 @@ export function loadSpecs(specs) {
 /** Suite files below the given files or directories, sorted. */
 export function suiteFiles(targets) {
   return targets.flatMap((t) => linoFiles(t, []));
+}
+
+/** Packaged ontology data, including the bootstrap conformance suite. */
+export const BUNDLED_NETWORKS = new URL('../networks/', import.meta.url);
+
+/** Read the networks shipped in the installed package without a source checkout. */
+export function loadBundledNetworks() {
+  return loadSpec(fileURLToPath(BUNDLED_NETWORKS));
 }

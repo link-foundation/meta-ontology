@@ -1,6 +1,6 @@
 // Bundle the kernel and reproducible data exports for npm, containers, and Pages.
 import { execFileSync } from 'node:child_process';
-import { copyFile, writeFile } from 'node:fs/promises';
+import { copyFile, cp, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -38,3 +38,6 @@ await copyFile(path.join(root, 'LICENSE'), path.join(packageDir, 'LICENSE'));
 await writeFile(path.join(packageDir, 'catalog.json'), exportNative('export-json'));
 await writeFile(path.join(packageDir, 'schema.json'), exportNative('json-schema'));
 await writeFile(path.join(packageDir, 'networks.json'), exportNetworks());
+const networks = path.join(packageDir, 'networks');
+await rm(networks, { recursive: true, force: true });
+await cp(path.join(root, 'networks'), networks, { recursive: true });

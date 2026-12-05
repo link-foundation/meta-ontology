@@ -45,6 +45,7 @@ LABEL org.opencontainers.image.source="https://github.com/link-foundation/meta-o
 WORKDIR /opt/meta-ontology
 COPY --from=node-bundle /work/js/node_modules ./node_modules
 COPY --from=node-bundle /work/js/src ./src
+COPY --from=node-bundle /work/js/networks ./networks
 COPY --from=node-bundle /work/js/package.json /work/js/kernel.wasm /work/js/catalog.json /work/js/schema.json /work/js/networks.json ./
 ENV META_ONTOLOGY_BIND=0.0.0.0:3000
 EXPOSE 3000

@@ -67,7 +67,9 @@ this file is the checklist.
       `render` of a whole theory is complete and lossless.
 - [x] The WebAssembly module is an npm package, built and checked in CI.
 - [ ] Upload of that package to the npm registry — blocked: it needs the
-      registry credentials of the organisation.
+      registry credentials of the organisation for first publication. Issue #25
+      adds a checksum-addressed release archive and prepares npm trusted
+      publishing; see [JavaScript releases](../ci-cd/javascript-releases.md).
 - [x] Blank lines and `#` comments are handled by the kernel's reader. The
       limits of `links-notation` that remain (compound ids, a tab read as no
       indentation, a group continued on the next line) are reported

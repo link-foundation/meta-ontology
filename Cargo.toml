@@ -22,24 +22,26 @@ path = "rust/src/lib.rs"
 [[bin]]
 name = "meta-ontology"
 path = "rust/src/main.rs"
+required-features = ["cli"]
 
 [dependencies]
-axum = "0.8"
-include_dir = "0.7"
-tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
+axum = { version = "0.8", optional = true }
+include_dir = { version = "0.7", optional = true }
 links-notation = "0.32"
-lino-arguments = "0.3"
+lino-arguments = { version = "0.3", optional = true }
 lino-objects-codec = { version = "=0.9.4", features = ["serde_json"], optional = true }
-clap = { version = "4.4", features = ["derive", "env"] }
-jsonschema = { version = "=0.33.0", default-features = false }
-meta-language = { version = "=0.54.0", default-features = false }
-pulldown-cmark = { version = "0.13", default-features = false }
-schemars = "1.2"
+clap = { version = "4.4", features = ["derive", "env"], optional = true }
+jsonschema = { version = "=0.33.0", default-features = false, optional = true }
+meta-language = { version = "=0.54.0", default-features = false, optional = true }
+pulldown-cmark = { version = "0.13", default-features = false, optional = true }
+schemars = { version = "1.2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-walkdir = "2.5"
-thiserror = "2"
+walkdir = { version = "2.5", optional = true }
+thiserror = { version = "2", optional = true }
+tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"], optional = true }
+tower = { version = "0.5", features = ["limit"], optional = true }
 unicode-segmentation = "1.13"
 
 [dev-dependencies]
@@ -47,8 +49,12 @@ regex = "1"
 tempfile = "3"
 
 [features]
-default = ["codec"]
-codec = ["dep:lino-objects-codec"]
+default = ["cli", "codec"]
+# With default features disabled, only the frozen trust kernel is compiled.
+catalog = ["dep:include_dir", "dep:jsonschema", "dep:schemars", "dep:walkdir", "dep:thiserror", "dep:pulldown-cmark", "dep:meta-language"]
+importers = []
+cli = ["catalog", "importers", "dep:axum", "dep:clap", "dep:lino-arguments", "dep:tokio", "dep:tower"]
+codec = ["catalog", "dep:lino-objects-codec"]
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -66,6 +72,7 @@ missing_panics_doc = "allow"
 
 [[example]]
 name = "dictionary_dump"
+required-features = ["catalog"]
 path = "experiments/dictionary_dump.rs"
 
 [[example]]
@@ -84,12 +91,22 @@ path = "experiments/lino_parser_limits.rs"
 name = "meaning_comparison"
 test = true
 
+[[example]]
+name = "basic_usage"
+required-features = ["catalog"]
+
+[[test]]
+name = "kernel_only"
+path = "rust/tests/kernel_only.rs"
+
 [[test]]
 name = "unit"
+required-features = ["cli"]
 path = "rust/tests/unit/mod.rs"
 
 [[test]]
 name = "integration"
+required-features = ["cli"]
 path = "rust/tests/integration/mod.rs"
 
 [profile.release]

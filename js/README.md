@@ -117,3 +117,17 @@ version from the Cargo release tag. The first publication requires an npm
 package creation token stored as `NPM_TOKEN` and a `bootstrap-npm` release run on `main`.
 After publishing, register the `release.yml` GitHub Actions workflow as a
 trusted publisher in npm and remove the bootstrap secret.
+
+## Install a release
+
+The first release containing PR #26 ships a checksum-addressed npm archive with
+WASM, the catalog and all networks. Download its `release.json`, `SHA256SUMS`
+and `.tgz`, verify the checksum and run `npm install ./<archive>.tgz`. Older
+releases, including v0.15.0, do not have these assets. Package versions in release
+archives match the release tag. See the
+[installation and trusted publishing guide](../docs/ci-cd/javascript-releases.md)
+for exact commands and owner setup.
+
+`meta-ontology-kernel/networks` exports `BUNDLED_NETWORKS` (a directory URL) and
+`loadBundledNetworks()` so an installed consumer can load the bundled foundations,
+rules, theories, lexicons and conformance suites without a repository checkout.

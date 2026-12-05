@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFile, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -37,6 +38,12 @@ async function checkTrustedPublisher() {
 
 switch (process.argv[2]) {
   case 'preflight': {
+    const [major, minor, patch] = execFileSync('npm', ['--version'], { encoding: 'utf8' })
+      .trim()
+      .split('.')
+      .map(Number);
+    if (major < 11 || (major === 11 && (minor < 5 || (minor === 5 && patch < 1))))
+      throw new Error('Trusted publishing requires npm >=11.5.1');
     const published = await fetch(`${packageUrl}/${version}`);
     if (published.status === 200) {
       console.log(`${manifest.name}@${version} already exists`);
@@ -60,10 +67,26 @@ switch (process.argv[2]) {
     await appendFile(process.env.GITHUB_OUTPUT, 'publish=true\n');
     break;
   }
-  case 'publish':
-    npm('version', version, '--allow-same-version', '--no-git-tag-version', '--ignore-scripts');
-    npm('publish', '--access', 'public', '--provenance', '--registry', registry);
+  case 'publish': {
+    const directory = process.argv[3] && path.resolve(process.argv[3]);
+    if (directory) {
+      const release = JSON.parse(await readFile(path.join(directory, 'release.json'), 'utf8'));
+      if (release.version !== version) throw new Error('Archive version must match the release');
+      npm(
+        'publish',
+        path.join(directory, release.filename),
+        '--access',
+        'public',
+        '--provenance',
+        '--registry',
+        registry,
+      );
+    } else {
+      npm('version', version, '--allow-same-version', '--no-git-tag-version', '--ignore-scripts');
+      npm('publish', '--access', 'public', '--provenance', '--registry', registry);
+    }
     break;
+  }
   default:
     throw new Error('Choose preflight or publish');
 }

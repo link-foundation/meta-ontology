@@ -2,6 +2,11 @@
 
 use serde_json::{json, Value};
 
+#[cfg(feature = "importers")]
+use crate::import::api as host_api;
+#[cfg(not(feature = "importers"))]
+use crate::kernel::api as host_api;
+
 /// Maximum HTTP request body accepted by the kernel endpoint.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
 
@@ -282,7 +287,7 @@ pub fn run_json(request: &str) -> String {
             );
             return json!({ "ok": status == 200, "status": status, "content_type": content_type, "body": body }).to_string();
         }
-        return crate::import::api::run_value(&value).to_string();
+        return host_api::run_value(&value).to_string();
     }
-    crate::import::api::run_json(request)
+    host_api::run_json(request)
 }

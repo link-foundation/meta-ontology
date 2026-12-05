@@ -66,3 +66,4 @@ js/browser/dist/
 js/test-results/
 node_modules/
 js/LICENSE
+js/networks/
