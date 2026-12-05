@@ -87,7 +87,11 @@ fn is_source_file(file_path: &str, rust_root: &str) -> bool {
         Regex::new(&format!(r"^{}Cargo\.toml$", regex::escape(&prefix))).unwrap(),
     ];
 
-    source_patterns.iter().any(|pattern| pattern.is_match(file_path))
+    !file_path.ends_with(".md")
+        && (source_patterns.iter().any(|pattern| pattern.is_match(file_path))
+            || ["rust/", "js/", "data/", "networks/", "deploy/"]
+                .iter().any(|prefix| file_path.starts_with(prefix))
+            || matches!(file_path, "Cargo.lock" | "Dockerfile" | ".dockerignore" | "compose.yaml"))
 }
 
 fn is_changelog_fragment(file_path: &str, rust_root: &str) -> bool {

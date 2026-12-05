@@ -1,9 +1,10 @@
 # meta-ontology-kernel
 
 The frozen duplet-link trust kernel of
-[meta-ontology](https://github.com/link-foundation/meta-ontology) with a WebAssembly kernel, a read-only catalog, a CLI and an HTTP service.
-The Node and browser kernel loaders have no dependencies and compile from
-the same source as the Rust CLI. CI compares the JSON answers across hosts.
+[meta-ontology](https://github.com/link-foundation/meta-ontology) as one
+WebAssembly module and a small loader. It is the same source
+as the Rust build (`rust/src/kernel` and `rust/src/import`, compiled by path), it
+answers the same JSON command API, and CI compares the two answer by answer.
 
 ```js
 import { loadKernel } from 'meta-ontology-kernel';
@@ -33,7 +34,8 @@ kernel.run({
 `loadKernel(source?)` takes the path of a `.wasm` file or its bytes; without
 an argument it reads the module shipped beside the loader. `run(request)`
 takes and returns objects, `runJson(text)` takes and returns JSON text. The
-browser export accepts a URL or bytes and defaults to the packaged module.
+module has no imports, so it runs wherever `WebAssembly` does; in a browser,
+fetch `meta-ontology-kernel/kernel.wasm` and pass its bytes.
 
 Every command (`version`, `foundation`, `lint`, `normalize`, `hash`,
 `equivalent`, `bisimilar`, `prove`, `entails`, `value`, `derive`, `merge`,
@@ -54,48 +56,67 @@ selected context and package. [Semantic execution API](https://github.com/link-f
 `meta-ontology-kernel/networks` reads networks from disk under Node the way
 the Rust CLI does (a file, a directory, or `name=path`).
 
-## Catalog and CLI
+## Catalog, CLI, and HTTP
 
-```js
-import { openCatalog } from 'meta-ontology-kernel/catalog';
-import { createOntologyServer } from 'meta-ontology-kernel/service';
+~~~js
+import { loadKernel } from 'meta-ontology-kernel';
+import { loadCatalog, queryCatalog } from 'meta-ontology-kernel/catalog';
 
-const catalog = openCatalog(exportedCatalog); // `meta-ontology export-json`
-console.log(catalog.find('thing'));
-console.log(catalog.search('definition', 5));
+const kernel = await loadKernel();
+const catalog = await loadCatalog();
+const response = queryCatalog(kernel, catalog, ['search'], { q: 'thing' });
+console.log(JSON.parse(response.body));
+~~~
 
-const server = createOntologyServer(catalog, await loadKernel());
-server.listen(3000, '127.0.0.1');
-```
+Install with `npm install -g meta-ontology-kernel` after publication. From
+a checkout, use `node js/src/cli.mjs` in place of `meta-ontology-js`.
 
-The packaged `meta-ontology-js` command ships the catalog and WASM module.
-Use `list`, `show thing`, `search definition`, `langs`, `export-json`,
-`kernel request.json`, or `serve`. Pass `--catalog` or `--wasm` to replace
-the packaged assets. See the [HTTP service guide](https://github.com/link-foundation/meta-ontology/blob/main/docs/plan/05-microservice.md).
+~~~sh
+meta-ontology-js show thing
+meta-ontology-js search thing --limit 3
+meta-ontology-js neighbors thing --lino
+meta-ontology-js graph --json
+meta-ontology-js mappings thing
+meta-ontology-js kernel hash --network networks/kernel
+meta-ontology-js kernel api < requests.ndjson
+meta-ontology-js kernel request.json
+meta-ontology-js kernel - < request.json
+meta-ontology-js serve --bind 127.0.0.1:3000
+meta-ontology-js serve --host 127.0.0.1 --port 3000
+~~~
 
-## Build and verification
+The JSON API accepts every portable kernel operation. The native CLI also
+provides direct editing and validation of the Links Notation dictionary
+directory and native filesystem spill for large merges. The JavaScript
+service can read a replacement catalog snapshot with `--catalog`.
 
-Run these commands from the repository root. CI and the development lint
-tools use Node.js 24. The published package supports Node.js 22.11 and newer.
+In a bundler use `import wasm from 'meta-ontology-kernel/kernel.wasm?url'` and
+pass the URL to the browser `loadKernel` export. The browser catalog export
+exports `fetchCatalog(url)` and `openCatalog(document)`. See the [service guide](../docs/plan/05-microservice.md)
+and [browser guide](../docs/plan/06-web-app.md).
 
-```sh
+## Development
+
+From the repository root:
+
+~~~sh
 rustup target add wasm32-unknown-unknown
 cargo build --locked --bin meta-ontology
-npm ci --prefix js
-npm run check --prefix js
-npm run build --prefix js
-node js/catalog-build.mjs
-npm test --prefix js
-npm run conformance --prefix js
-npm run parity --prefix js
-npm run pack-check --prefix js
-```
+npm --prefix js ci
+npm --prefix js run build
+npm --prefix js run bundle
+npm --prefix js test
+npm --prefix js run conformance
+npm --prefix js run parity
+npm --prefix js run pack-check
+~~~
 
-`npm pack` generates the catalog from the native CLI and copies the built
-WebAssembly module into the tarball. The CI package check unpacks it outside
-the checkout and runs both the kernel and the CLI. The main-branch release
-workflow can publish the verified tarball in `npm` mode after the package
-owner configures [trusted publishing](https://docs.npmjs.com/trusted-publishers).
+Packing includes the built kernel, the catalog and schema, the network
+index, the CLI, and the runtime modules. The release workflow derives the npm
+version from the Cargo release tag. The first publication requires an npm
+package creation token stored as `NPM_TOKEN` and a `bootstrap-npm` release run on `main`.
+After publishing, register the `release.yml` GitHub Actions workflow as a
+trusted publisher in npm and remove the bootstrap secret.
 
 ## Install a release
 
@@ -104,7 +125,7 @@ WASM, the catalog and all networks. Download its `release.json`, `SHA256SUMS`
 and `.tgz`, verify the checksum and run `npm install ./<archive>.tgz`. Older
 releases, including v0.15.0, do not have these assets. Package versions in release
 archives match the release tag. See the
-[installation and trusted publishing guide](https://github.com/link-foundation/meta-ontology/blob/main/docs/ci-cd/javascript-releases.md)
+[installation and trusted publishing guide](../docs/ci-cd/javascript-releases.md)
 for exact commands and owner setup.
 
 `meta-ontology-kernel/networks` exports `BUNDLED_NETWORKS` (a directory URL) and

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 
 import { foundationCases } from '../../examples/grounded/requests.mjs';
-import { DEFAULT_BIN, runNative } from '../../js/parity.mjs';
+import { DEFAULT_BIN, runNative } from '../../js/tests/parity.mjs';
 
 const binary = process.argv[2] ?? DEFAULT_BIN;
 const run = (request) => {

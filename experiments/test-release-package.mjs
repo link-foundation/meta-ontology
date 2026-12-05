@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
-const check = path.join(repository, 'js', 'pack-check.mjs');
+const check = path.join(repository, 'js', 'tests', 'pack-check.mjs');
 
 test(
   'install the final release version and reject missing WASM or networks',

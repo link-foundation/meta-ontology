@@ -12,10 +12,10 @@ node experiments/issue-13/foundations.mjs
 node experiments/issue-13/describe.mjs
 node experiments/issue-13/operational.mjs
 cargo build --locked --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm
-node --test js/test/*.test.mjs
-node js/conformance.mjs
-node js/parity.mjs
-node js/pack-check.mjs
+node --test js/tests/*.test.mjs
+node js/tests/conformance.mjs
+node js/tests/parity.mjs
+node js/tests/pack-check.mjs
 ```
 
 The Python program is the issue's own executable witness. Its 13 checks passed against the archived issue body. The native tests run the same 103 declarations under the grounded API with the anchor called `type` and the derived category renamed to `type-category`. The conversion test runs JavaScript and Python with the same typed program using a versioned external package.

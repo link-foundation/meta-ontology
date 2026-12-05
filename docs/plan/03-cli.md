@@ -3,7 +3,7 @@
 Goal: a small CLI that consumes the library and gives reviewers a way to
 inspect the ontology by hand.
 
-Implementation: `src/main.rs` and `src/kernel_cli.rs`, parsed via
+Implementation: `rust/src/main.rs` and `rust/src/kernel_cli.rs`, parsed via
 `lino_arguments`.
 
 ## Dictionary subcommands

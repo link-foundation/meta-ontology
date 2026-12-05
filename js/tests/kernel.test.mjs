@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { loadKernel } from '../kernel.mjs';
-import { loadSpecs } from '../networks.mjs';
-import { runConformance } from '../conformance.mjs';
+import { loadKernel } from '../src/kernel.mjs';
+import { loadSpecs } from '../src/networks.mjs';
+import { runConformance } from './conformance.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const kernel = await loadKernel();

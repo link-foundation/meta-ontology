@@ -4,17 +4,17 @@ A staged plan for **meta‑ontology**: a public‑domain ontology that describes
 itself, with a frozen duplet‑link kernel under it, shipped as a library, a
 CLI, a WebAssembly package, a microservice and a web application.
 
-The requirement IDs (`R1` … `R47`) refer to [REQUIREMENTS.md](REQUIREMENTS.md).
+The requirement IDs (`R1` … `R35`) refer to [REQUIREMENTS.md](REQUIREMENTS.md).
 R1–R17 come from [issue #1](https://github.com/link-foundation/meta-ontology/issues/1),
 R18–R25 from [issue #11](https://github.com/link-foundation/meta-ontology/issues/11),
-R26–R35 from the review of pull request #12. R36–R47 are mapped in the
-[historical audit](docs/case-studies/issue-20/).
+R26–R35 from the review of pull request #12.
 
 ## How the milestones fit together
 
 Milestone M6 was written after M0 but sits *under* everything else: it is the
 kernel that gives the dictionary of M0 a meaning that can be computed. The
-subsequent milestones build on its common interfaces.
+milestones that are still open (M1–M5) are planned on top of it and no longer
+on the first prototype alone.
 
 ```
             M6  frozen duplet-link kernel, theories as data      (done)
@@ -43,7 +43,7 @@ subsequent milestones build on its common interfaces.
 | R7 | `links-notation` for data storage | ✅ |
 | R8 | CLI uses `lino-arguments` | ✅ |
 | R10 | Library crate with the `Ontology` / `Concept` API | ✅ |
-| R11 | CLI binary with `list`, `show`, `check-words` | ✅ (including `serve`) |
+| R11 | CLI binary with `list`, `show`, `check-words` | ✅ (`serve` is M3) |
 | R2 | The 65 NSM primes | ✅ |
 | R3 | Self‑referential primes (`link`, `thing`, …) with cross‑ontology mappings | ✅ |
 | R4 | Network structure (a cycle is present) | ✅ |
@@ -54,9 +54,9 @@ subsequent milestones build on its common interfaces.
 | R16 | `REQUIREMENTS.md`, `ROADMAP.md`, `docs/plan/` | ✅ |
 | R17 | Case study `docs/case-studies/issue-1/` | ✅ |
 | R1 | Survey of popular ontologies | ✅ (and imported, R28) |
-| R9 | `lino-objects-codec` integration | ✅ `text/lino` negotiation in both HTTP services |
-| R12 | Microservice | ✅ (M3) |
-| R13 | WASM + React web app | 🚧 browser and Pages workflow in place. Public deployment follows a main-branch run (M4) |
+| R9 | `lino-objects-codec` integration | 🚧 the `codec` feature is reserved; the crate is not on crates.io |
+| R12 | Microservice | ⏳ (M3) |
+| R13 | WASM + React web app | ⏳ (M4); the WASM core exists (M6) |
 
 ## Catalog contract and ingestion (issue #5, pull request #6) ✅
 
@@ -83,7 +83,7 @@ requirement with its verification in
 | R20 | RDF/RDFS, OWL 2 RL, ZFC, AFA, dependent type theory as `.lino`, each with a conformance suite | ✅ |
 | R21 | Data‑driven `merge` with provenance and context isolation, pattern typing, bisimulation prover, four‑valued evaluator with explicit `unknown` | ✅ |
 | R22 | Name‑first identity, canonical hashing, lossless rendering of every shipped network into `ru` and `es` | ✅ |
-| R23 | Self‑hosted operational semantics, conformance corpus, one JSON API, Rust/WASM/JS parity in CI, the npm package `meta-ontology-kernel` | ✅ built, packed and checked in CI. 🚧 Registry publication requires npm authorization |
+| R23 | Self‑hosted operational semantics, conformance corpus, one JSON API, Rust/WASM/JS parity in CI, the npm package `meta-ontology-kernel` | ✅ built, packed and checked in CI; 🚧 not uploaded to the npm registry (needs the registry credentials of the organisation) |
 | R24 | Ecosystem audit and one issue filed per affected repository | ✅ |
 | R25 | Case study `docs/case-studies/issue-11/` | ✅ |
 | R26 | Foundations as data: the simple core by default, five more shipped, the default itself redefinable | ✅ |
@@ -98,7 +98,7 @@ requirement with its verification in
 | R35 | Plain text imported as tokens between positions; a chart parser written as six rules; grammars of English, Russian, Spanish and arithmetic as data | ✅ for the mechanism; 🚧 the grammars are small samples, not coverage of a language |
 
 **Exit criteria for M6 (met):** `meta-ontology kernel conformance networks/conformance -n networks`
-and `node js/conformance.mjs` pass the same corpus; `node js/parity.mjs`
+and `node js/tests/conformance.mjs` pass the same corpus; `node js/tests/parity.mjs`
 reports zero differences; `meta-ontology kernel lint networks data` reports no
 name defined twice; the audit lists one filed issue per affected repository.
 
@@ -128,11 +128,10 @@ first called "make the kernel solid"; the word *kernel* now means
 | Every word of every definition in `data/` is a concept or an allowed word | ✅ (test `every_word_of_a_definition_is_a_concept_or_an_allowed_word`) |
 | `check-words` tests for the passing and the failing path | ✅ |
 | Every word used inside `data/` is itself a concept (no allow‑list needed for the data folder) | ⏳ `data/allowlist-english.lino` still lets common English words through |
-| CommonMark parser with source locations | ✅ |
-| A stricter tokenizer for contractions, hyphenation and irregular plurals | ⏳ |
-| `check-words` in CI over every Markdown file | ⏳ Directory scans inventory uncovered words in the research notes, transcripts and other files |
+| A stricter tokenizer: contractions, hyphenation, irregular plurals, a CommonMark parser instead of line patterns | ⏳ |
+| `check-words` in CI over every Markdown file, not `README.md` alone (`check-words .` reports about 3,500 distinct words today, most of them in the changelog and the research notes) | ⏳ |
 | `check-words` over Rust doc comments and over the other languages of the lexicons | ⏳ |
-| `meta-ontology dot` / `graph --json` for drawing the dictionary | ✅ Exports directed definition and relationship edges |
+| `meta-ontology dot` / `graph --json` for drawing the dictionary | ⏳ superseded in part: `kernel normalize -n data` already prints the dictionary as links for any tool that reads `.lino` |
 
 **Exit:** `data/` needs no allowed English word; the scanner reads every
 documentation file of the repository.
@@ -147,33 +146,26 @@ Goal: deliver the full breadth of R2 and R3.
 | Kernel lexicons naming every word of the shipped networks in `ru` and `es` | ✅ (M6) |
 | Mappings to Schema.org, OWL, RDF/RDFS, SKOS, SUMO, Wikidata, Cyc, Dublin Core and FOAF, under the names the importers write | ✅ |
 | The mappings are joined by the alignment network, so mapped classes are provably one class | ✅ for the top classes (`networks/alignments/upper.lino`); ⏳ below the top |
-| Exponent tables for the other seventeen of the twenty most spoken languages | ⏳ All seventeen are declared with `coverage provisional` |
-| `meta-ontology mappings <name>` | ✅ Outputs mapping records as JSON |
+| Exponent tables for the other seventeen of the twenty most spoken languages; `coverage provisional` where no authoritative table exists | ⏳ |
+| `meta-ontology mappings <name>` | ⏳ `show <name>` lists them today |
 
 **Exit:** all 65 primes have exponents in twenty languages; every mapped
 concept is aligned with its counterparts by data the kernel can prove with.
 
-## Milestone M3 — Microservice (R12) ✅
+## Milestone M3 — Microservice (R12)
 
-- Rust's `meta-ontology serve` and JavaScript's `meta-ontology-js serve`.
-- Catalog endpoints for paginated concepts, directed neighbors, search,
-  mappings, and exponents, plus `POST /kernel`.
-- JSON and Links Notation representations.
-- HTTP parity tests, a Dockerfile for both runtimes, and a Helm chart.
+The Rust and JavaScript CLIs both expose a `serve` command. They serve
+catalog queries in JSON or Links Notation and use the same kernel request
+contract. Docker Compose and Helm can run either service. See the
+[service guide](docs/plan/05-microservice.md).
 
-See the [service guide](docs/plan/05-microservice.md) for running both
-services and testing the container deployments.
+## Milestone M4 — Web application (R13)
 
-## Milestone M4 — Web application (R13) 🚧
-
-`js/web` builds a React browser with a directed graph, cycle highlights,
-concept details, search, permalinks, localized notation, a proof panel,
-and a general WebAssembly request panel. The Pages job publishes the
-tested browser with the Rust API docs after a main-branch run. The public
-site still needs deployment verification.
-
-See the [browser guide](docs/plan/06-web-app.md) for the build and
-Chromium test.
+The explorer in `js/src/browser/` provides concept search, cycle highlighting,
+source and mapping views, language selection, local import, and a kernel
+workbench. The Pages workflow builds and tests the project subpath before
+deploying it beside the Rust API docs. See the
+[browser guide](docs/plan/06-web-app.md).
 
 ## Milestone M5 — Hardening, polish, governance ⏳
 

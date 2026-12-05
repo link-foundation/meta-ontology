@@ -1,0 +1,208 @@
+name: Deployable Surfaces
+
+on:
+  pull_request:
+    types: [synchronize, ready_for_review]
+    paths:
+      - '.github/workflows/surfaces.yml'
+      - '.dockerignore'
+      - 'Dockerfile'
+      - 'compose.yaml'
+      - 'Cargo.*'
+      - 'rust/**'
+      - 'js/**'
+      - 'data/**'
+      - 'networks/**'
+      - 'deploy/**'
+      - 'scripts/verify-chart.sh'
+      - 'scripts/smoke-containers.sh'
+      - 'scripts/verify-ghcr.mjs'
+      - 'experiments/issue-21/check-docker-context.py'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action || github.event_name }}-${{ (github.event.action == 'synchronize' && 'latest') || (github.event_name == 'push' && github.sha) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+
+jobs:
+  chart:
+    name: Validate Compose and Helm contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+        with:
+          version: v3.21.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+      - name: Verify the native Docker build context without compiling
+        run: python3 experiments/issue-21/check-docker-context.py
+      - run: |
+          docker compose config --quiet
+          bash scripts/verify-chart.sh
+
+  registry-preflight:
+    name: Verify container publisher access
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: node scripts/verify-ghcr.mjs push
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  containers:
+    name: Test both container runtimes (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    if: |
+      !cancelled() && needs.chart.result == 'success' && (
+        needs.registry-preflight.result == 'success' ||
+        (github.event_name == 'pull_request' && !github.event.pull_request.draft)
+      )
+    needs: [chart, registry-preflight]
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: amd64
+          - runner: ubuntu-24.04-arm
+            platform: arm64
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Authenticate to GHCR before building
+        if: github.event_name == 'push'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build native and JavaScript images
+        env:
+          ARCH: ${{ matrix.platform }}
+        run: |
+          for runtime in rust js; do
+            docker buildx build --platform "linux/$ARCH" --target "$runtime" --load \
+              --tag "meta-ontology-$runtime:local" .
+            docker buildx build --platform "linux/$ARCH" --target "$runtime-service" --load \
+              --tag "meta-ontology-$runtime:compat" .
+          done
+      - name: Exercise both images as non-root read-only services
+        run: |
+          bash scripts/smoke-containers.sh
+          bash scripts/smoke-containers.sh compat --bind 0.0.0.0:3000
+      - name: Push the tested single-architecture images
+        if: github.event_name == 'push'
+        env:
+          ARCH: ${{ matrix.platform }}
+        run: |
+          for runtime in rust js; do
+            name="ghcr.io/$GITHUB_REPOSITORY-$runtime"
+            tag="$name:sha-$GITHUB_SHA-$ARCH"
+            docker tag "meta-ontology-$runtime:local" "$tag"
+            docker push "$tag"
+          done
+
+  publish:
+    name: Publish multi-architecture images and Helm chart
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: containers
+    if: github.event_name == 'push'
+    concurrency:
+      group: ghcr-publish
+      cancel-in-progress: false
+    outputs:
+      chart-version: ${{ steps.chart.outputs.version }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
+        with:
+          version: v3.21.1
+      - name: Combine and verify native manifests
+        run: |
+          git fetch --depth=2 --no-tags origin refs/heads/main
+          current=$(git rev-parse FETCH_HEAD)
+          source="$current"
+          # A concurrent Cargo release may have added a version-only commit.
+          if [[ $(git show -s --format=%s "$current") =~ ^chore:\ release\ v[0-9]+\.[0-9]+\.[0-9]+$ ]] &&
+            git diff --quiet "$current^" "$current" -- . ':!Cargo.toml' ':!Cargo.lock' ':!CHANGELOG.md' ':!changelog.d'; then
+            source=$(git rev-parse "$current^")
+          fi
+          for runtime in rust js; do
+            name="ghcr.io/$GITHUB_REPOSITORY-$runtime"
+            tag="$name:sha-$GITHUB_SHA"
+            tags=(--tag "$tag")
+            if [[ "$current" == "$GITHUB_SHA" || "$source" == "$GITHUB_SHA" ]]; then
+              tags+=(--tag "$name:latest")
+            fi
+            refs=()
+            for arch in amd64 arm64; do
+              digest=$(docker buildx imagetools inspect "$tag-$arch" --format '{{json .Manifest.Digest}}' | jq -er .)
+              refs+=("$name@$digest")
+            done
+            docker buildx imagetools create "${tags[@]}" "${refs[@]}"
+            docker buildx imagetools inspect "$tag" --raw |
+              jq -e '[.manifests[].platform.architecture] | sort == ["amd64","arm64"]'
+          done
+      - name: Publish the chart with the verified image tag
+        id: chart
+        run: |
+          dir=$(mktemp -d)
+          version="0.1.$GITHUB_RUN_NUMBER"
+          helm package deploy/helm/meta-ontology --destination "$dir" \
+            --version "$version" --app-version "sha-$GITHUB_SHA"
+          helm push "$dir/meta-ontology-$version.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY%/*}/charts" \
+            --registry-config "${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  public-artifacts:
+    name: Verify anonymous image and chart access
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: publish
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: node scripts/verify-ghcr.mjs public "sha-$GITHUB_SHA" "$CHART_VERSION"
+        env:
+          CHART_VERSION: ${{ needs.publish.outputs.chart-version }}

@@ -217,10 +217,10 @@ The result is:
 | Import integration (`tests/integration/import.rs`) | the ten formats (nine and plain text) over committed fixtures, five serialisations of one vocabulary, merge with provenance | 10 passed |
 | Convert integration (`tests/integration/convert.rs`) | `formats` names what `export` writes; each of the four export formats reads back with the same named hash; rules exported whole still derive; an unknown format refused; a table of prefixes replaces the built-in one; text read into tokens and every line parsed, the ambiguous one twice | 7 passed |
 | Conformance corpus | `meta-ontology kernel conformance networks/conformance -n networks` | 15 suites, 89 cases, 611 checks, all passed |
-| JS tests | `node --test js/test/*.test.mjs` | 16 passed |
-| JS conformance | `node js/conformance.mjs` | the same 15 suites, all passed |
-| Rust/JS parity | `node js/parity.mjs` | 86 requests, 0 differences |
-| Packed npm tarball | `node js/pack-check.mjs` | installs into an empty project and runs the kernel from there |
+| JS tests | `node --test js/tests/*.test.mjs` | 16 passed |
+| JS conformance | `node js/tests/conformance.mjs` | the same 15 suites, all passed |
+| Rust/JS parity | `node js/tests/parity.mjs` | 86 requests, 0 differences |
+| Packed npm tarball | `node js/tests/pack-check.mjs` | installs into an empty project and runs the kernel from there |
 | WASM module | zero imports, exports `memory`, `kernel_alloc`, `kernel_run_json`, `kernel_free_result` | 1,041,908 bytes, release build |
 | Published ontologies | `experiments/popular-ontologies/run.sh` | 7,052,672 statements imported; 1,247 documents merged into 706,624 facts, repeatably, in memory and on disk with the same lines; every imported source, the three large dumps included, merged on disk into 13,886,351 facts with no conflict and every name defined once; four cross-ontology goals proven and one left `unknown` |
 

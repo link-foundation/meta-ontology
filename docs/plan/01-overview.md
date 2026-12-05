@@ -43,7 +43,7 @@ network read by the same reader.
 ## Crates and packages
 
 - `meta-ontology` (this crate) — the library and the CLI binary.
-- `meta-ontology-kernel-wasm` (`wasm/`) — the kernel compiled to
+- `meta-ontology-kernel-wasm` (`rust/wasm/`) — the kernel compiled to
   `wasm32-unknown-unknown`; three exported functions, no `wasm-bindgen`.
 - `meta-ontology-kernel` (`js/`) — an npm package with the compiled module,
   the shipped networks and a loader that has no dependencies.

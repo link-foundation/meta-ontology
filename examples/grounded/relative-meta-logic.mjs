@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { loadKernel } from '../../js/kernel.mjs';
-import { DEFAULT_BIN, runNative } from '../../js/parity.mjs';
+import { loadKernel } from '../../js/src/kernel.mjs';
+import { DEFAULT_BIN, runNative } from '../../js/tests/parity.mjs';
 import { groundDocument, groundedEngineInputs, readGroundDocument } from './engines.mjs';
 
 export function runRelativeMetaLogic(run, evaluate) {

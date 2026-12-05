@@ -65,10 +65,14 @@ The ontology has two layers and one notation. See the vision in
 - A fixture-backed ingestion contract with redacted secrets, checkpoints,
   partial-failure quarantine, dry runs, and idempotent replay.
 
-Run `cargo run -- serve` to use the catalog and kernel over HTTP. See
-[`docs/plan/05-microservice.md`](docs/plan/05-microservice.md) for the JavaScript
-CLI, Docker and Helm, and [`docs/plan/06-web-app.md`](docs/plan/06-web-app.md)
-for the React application and GitHub Pages.
+**The explorer and the service** ([issue #21](https://github.com/link-foundation/meta-ontology/issues/21))
+
+Browse the [ontology on GitHub Pages](https://link-foundation.github.io/meta-ontology/app/).
+The graph shows cycles, definitions, mappings, and language exponents. The
+workbench runs proofs and imports in the browser. The Rust and JavaScript
+CLIs can also serve the catalog and kernel over HTTP. See the
+[service and deployment guide](docs/plan/05-microservice.md) or the
+[JavaScript package guide](js/README.md).
 
 ## Design
 
@@ -170,8 +174,13 @@ cargo run -- kernel lint networks data
 
 # Same kernel compiled to WebAssembly, driven from Node
 cargo build --release -p meta-ontology-kernel-wasm --target wasm32-unknown-unknown
-node js/conformance.mjs
-node js/parity.mjs
+npm --prefix js run bundle
+npm --prefix js run conformance
+npm --prefix js run parity
+
+# Run the HTTP service
+cargo run -- serve
+node js/src/cli.mjs serve
 ```
 
 ## Crates we depend on
@@ -213,18 +222,17 @@ toolchain:
 │   ├── lexicon/           # the same words in Russian and Spanish
 │   └── conformance/       # the conformance corpus
 ├── rust/
-│   ├── src/               # library, kernel, importers, CLI and HTTP service
-│   └── tests/             # internal, unit and integration tests and fixtures
-├── wasm/                  # Cargo manifest for the shared kernel WASM build
+│   ├── src/               # native library, CLI, kernel, and HTTP service
+│   ├── tests/             # Rust tests and fixtures
+│   └── wasm/              # shared kernel built to WebAssembly
 ├── js/
-│   ├── src/               # kernel loader, catalog, CLI and HTTP service
-│   ├── tests/             # runtime and HTTP parity tests
-│   └── web/               # ontology browser
-├── docs/
-│   ├── case-studies/      # deep research per issue
-│   └── plan/              # per-slice implementation plan
-├── examples/              # library, kernel and fixture-ingestion examples
-├── experiments/           # measurements quoted by the case studies
+│   ├── src/               # JavaScript library, CLI, HTTP service, and React app
+│   ├── tests/             # Node tests, parity, and browser tests
+│   └── browser/           # Vite entry point and configuration
+├── deploy/helm/           # chart for either service
+├── docs/                 # plans, guides, and case studies
+├── examples/             # library, kernel, and fixture-ingestion examples
+├── experiments/          # measurements quoted by the case studies
 ├── REQUIREMENTS.md        # vision and canonical requirement list
 ├── ROADMAP.md             # milestones from MVP through 1.0
 └── Cargo.toml
@@ -242,6 +250,7 @@ toolchain:
 - [`docs/case-studies/issue-11/`](docs/case-studies/issue-11/) — trust
   kernel case study: architecture specification, the notation decision,
   the measured imports of published ontologies, and research notes
+- [Issue #21 study and verification map](docs/case-studies/issue-21/README.md)
 - [`docs/case-studies/ecosystem-foundation-audit.md`](docs/case-studies/ecosystem-foundation-audit.md)
   — audit of the link-foundation, linksplatform and link-assistant repositories
 

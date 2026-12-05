@@ -68,7 +68,7 @@ rules and retry the workflow on the latest `main`.
 
 ## npm trusted publishing
 
-The optional manual `release_mode=npm` publishes the checked package versioned
+The optional manual `release_mode=npm` (also named `bootstrap-npm`) publishes the checked package versioned
 from the committed `Cargo.toml` on `main`. It uses Node.js 24, checks npm >=11.5.1,
 requests `id-token: write`, and passes `--provenance`. The repository and directory
 metadata identify the package sources. Run it once per release version; npm

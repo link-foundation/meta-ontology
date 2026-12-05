@@ -23,6 +23,7 @@
 //! Usage: rust-script scripts/detect-code-changes.rs
 //!
 //! Environment variables (set by GitHub Actions):
+//!   - DIFF_BASE: optional known-good or PR base SHA to compare with the tested tree
 //!   - GITHUB_EVENT_NAME: 'pull_request' or 'push'
 //!   - DETECT_FULL_PULL_REQUEST: 'true' on ready pull requests
 //!
@@ -73,6 +74,18 @@ fn is_merge_commit() -> bool {
 }
 
 fn get_changed_files() -> Vec<String> {
+    if let Ok(base) = env::var("DIFF_BASE") {
+        if !base.is_empty() {
+            let output = Command::new("git")
+                .args(["diff", "--name-only", &base, "HEAD"])
+                .output()
+                .expect("run git diff");
+            assert!(output.status.success(), "configured diff base must exist");
+            return String::from_utf8_lossy(&output.stdout)
+                .lines().map(String::from).collect();
+        }
+    }
+
     // GitHub Actions checks out a synthetic merge commit for pull_request
     // events: HEAD is the merge commit, HEAD^ is the base branch, HEAD^2
     // is the actual PR head. To get the per-commit diff (what the latest
@@ -150,7 +163,7 @@ fn main() {
     set_output("rs-changed", if rs_changed { "true" } else { "false" });
 
     // Detect .toml file changes (Cargo.toml, Cargo.lock, etc.)
-    let toml_changed = changed_files.iter().any(|f| f.ends_with(".toml"));
+    let toml_changed = changed_files.iter().any(|f| f.ends_with(".toml") || f == "Cargo.lock");
     set_output("toml-changed", if toml_changed { "true" } else { "false" });
 
     // Detect .mjs file changes (scripts)
@@ -164,6 +177,13 @@ fn main() {
     // Detect workflow changes
     let workflow_changed = changed_files.iter().any(|f| f.starts_with(".github/workflows/"));
     set_output("workflow-changed", if workflow_changed { "true" } else { "false" });
+
+    let surfaces_changed = changed_files.iter().any(|f| {
+        ["rust/", "js/", "data/", "networks/", "deploy/", ".github/workflows/"]
+            .iter().any(|prefix| f.starts_with(prefix))
+            || matches!(f.as_str(), "Cargo.toml" | "Cargo.lock" | "Dockerfile" | ".dockerignore" | "compose.yaml")
+    });
+    set_output("surfaces-changed", if surfaces_changed { "true" } else { "false" });
 
     // Detect code changes (excluding docs, changelog.d, experiments, examples folders, and markdown files)
     let code_changed_files: Vec<&String> = changed_files

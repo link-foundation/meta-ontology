@@ -12,7 +12,8 @@ documentation = "https://github.com/link-foundation/meta-ontology"
 rust-version = "1.88"
 
 [workspace]
-members = ["wasm"]
+members = ["rust/wasm"]
+resolver = "2"
 
 [lib]
 name = "meta_ontology"
@@ -39,7 +40,7 @@ serde_json = "1"
 sha2 = "0.10"
 walkdir = { version = "2.5", optional = true }
 thiserror = { version = "2", optional = true }
-tokio = { version = "1", features = ["net", "rt-multi-thread"], optional = true }
+tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"], optional = true }
 tower = { version = "0.5", features = ["limit"], optional = true }
 unicode-segmentation = "1.13"
 

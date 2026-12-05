@@ -313,7 +313,7 @@ fn run_api() -> ExitCode {
         if line.trim().is_empty() {
             continue;
         }
-        let response = meta_ontology::import::api::run_json(&line);
+        let response = meta_ontology::surface::run_json(&line);
         if writeln!(stdout, "{response}").is_err() {
             return ExitCode::from(1);
         }

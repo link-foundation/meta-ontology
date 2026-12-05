@@ -745,5 +745,5 @@ pub fn read(text: &str, options: &Options, sink: &mut Sink) -> Result<(), Import
 }
 
 #[cfg(test)]
-#[path = "../../tests/internal/import/jsonld_tests.rs"]
+#[path = "../../tests/internal/import/jsonld/tests.rs"]
 mod tests;

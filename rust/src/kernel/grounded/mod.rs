@@ -412,9 +412,9 @@ pub(super) fn pattern_equivalent(left: &str, right: &str) -> Result<bool, Kernel
 }
 
 #[cfg(test)]
-#[path = "../../../tests/internal/kernel/grounded/mod_tests.rs"]
+#[path = "../../../tests/internal/kernel/grounded/tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../../../tests/internal/kernel/grounded/mod_semantic_tests.rs"]
+#[path = "../../../tests/internal/kernel/grounded/semantic_tests.rs"]
 mod semantic_tests;

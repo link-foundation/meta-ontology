@@ -1,2 +1,4 @@
-web/dist/
-web/public/
+browser/dist/
+node_modules/
+test-results/
+playwright-report/

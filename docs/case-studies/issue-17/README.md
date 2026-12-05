@@ -20,9 +20,9 @@ From the repository root, with the `wasm32-unknown-unknown` target installed:
 CARGO_BUILD_JOBS=1 CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked --bin meta-ontology
 CARGO_BUILD_JOBS=1 cargo build --locked --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm
 node examples/theory-fragment/verify.mjs --out target/theory-fragments > target/theory-report.json
-node --test js/test/*.test.mjs
-node js/conformance.mjs
-node js/parity.mjs
+node --test js/tests/*.test.mjs
+node js/tests/conformance.mjs
+node js/tests/parity.mjs
 ```
 
 With only the native binary, pass `--native-only` for OI01–OI15. The default runs the same checks against independently encoded and decoded carriers on both hosts. The CI parity job attaches the carrier, entry and report with both the PR head and the tested merge commit and tree.

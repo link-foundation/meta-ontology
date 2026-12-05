@@ -13,7 +13,6 @@
 //! - `kernel <cmd>`  — frozen trust kernel: merge, prove, value, equivalent,
 //!   hash, normalize, derive, render, conformance, api (see `kernel_cli`)
 
-use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -30,7 +29,7 @@ mod service;
 #[derive(Parser, Debug)]
 #[command(name = "meta-ontology", about = "Meta-ontology library + CLI", version)]
 struct Cli {
-    /// Load a custom directory instead of the default catalog.
+    /// Override the data directory (defaults to the shipped catalog).
     #[arg(long, env = "META_ONTOLOGY_DATA")]
     data: Option<PathBuf>,
 
@@ -56,7 +55,7 @@ enum Cmd {
     /// Fail (exit 1) if any human-language word in `path` is not in the
     /// ontology and not on the allow-list.
     CheckWords { path: PathBuf },
-    /// List the declared lexicon languages.
+    /// List languages with declared exponents.
     Langs,
     /// Validate all catalog contract layers.
     Validate {
@@ -86,9 +85,9 @@ enum Cmd {
     },
     /// Serve the catalog and kernel JSON API over HTTP.
     Serve {
-        /// Local address on which to serve HTTP.
+        /// Address and port to bind.
         #[arg(long, env = "META_ONTOLOGY_BIND", default_value = "127.0.0.1:3000")]
-        bind: SocketAddr,
+        bind: std::net::SocketAddr,
     },
     /// Frozen trust kernel commands over `.lino` networks (no data dir).
     #[command(subcommand)]
@@ -123,18 +122,6 @@ fn main() -> ExitCode {
     };
 
     match cli.cmd {
-        Cmd::Serve { bind } => {
-            let result = tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_io()
-                .build()
-                .and_then(|runtime| runtime.block_on(service::serve(ontology, bind)));
-            if let Err(error) = result {
-                eprintln!("error serving ontology: {error}");
-                return ExitCode::FAILURE;
-            }
-            ExitCode::SUCCESS
-        }
         Cmd::List => {
             for name in ontology.names() {
                 println!("{name}");
@@ -334,6 +321,13 @@ fn main() -> ExitCode {
             }
             ExitCode::SUCCESS
         }
+        Cmd::Serve { bind } => match service::serve(bind, &ontology) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("HTTP service: {error}");
+                ExitCode::FAILURE
+            }
+        },
         Cmd::Kernel(_) => unreachable!("kernel commands return before loading the ontology"),
     }
 }

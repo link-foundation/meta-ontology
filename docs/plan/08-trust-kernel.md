@@ -51,7 +51,7 @@ this file is the checklist.
 ## Hosts
 
 - [x] CLI `meta-ontology kernel …` (`rust/src/kernel_cli.rs`, `rust/src/kernel_cli/args.rs`).
-- [x] WASM crate `wasm/` (`kernel_alloc`, `kernel_run_json`, `kernel_free_result`).
+- [x] WASM crate `rust/wasm/` (`kernel_alloc`, `kernel_run_json`, `kernel_free_result`).
 - [x] npm package `js/` (`kernel.mjs`, `networks.mjs`, `conformance.mjs`, `parity.mjs`, `pack-check.mjs`, tests).
 - [x] CI job "Kernel Parity (Rust/WASM/JS)": the corpus through WebAssembly, the same requests to both builds, the packed tarball unpacked elsewhere and asked.
 

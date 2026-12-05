@@ -33,11 +33,6 @@ Thank you for your interest in contributing! This document provides guidelines a
    pre-commit install
    ```
 
-   For JavaScript or browser changes, install Node.js 24 and run
-   `npm ci --prefix js` to install the formatting and lint tools. Run
-   `npm --prefix js run check` to check your changes or
-   `npm --prefix js run format` to apply the formatter.
-
 5. **Build the project**
 
    ```bash
@@ -182,6 +177,10 @@ pub fn example_function(arg1: i32, arg2: i32) -> i32 {
 
 ## Testing Guidelines
 
+For changes to the JavaScript package or explorer, use the commands in the
+[JavaScript package guide](js/README.md). For deployment changes, use the
+[container and chart checks](docs/plan/05-microservice.md#deployment).
+
 - Write tests for all new features
 - Maintain or improve test coverage
 - Use descriptive test names
@@ -288,8 +287,8 @@ cargo test
 ```
 
 A change to `rust/src/kernel/` or `rust/src/import/` also has to keep the WebAssembly
-build answering like the native one: `node js/conformance.mjs` and
-`node js/parity.mjs` (see [`js/README.md`](js/README.md)).
+build answering like the native one: `node js/tests/conformance.mjs` and
+`node js/tests/parity.mjs` (see [`js/README.md`](js/README.md)).
 
 ## Project Structure
 
@@ -304,12 +303,15 @@ build answering like the native one: `node js/conformance.mjs` and
 ├── docs/                 # Plans and case studies
 ├── examples/             # Usage examples
 ├── experiments/          # Measurements and scripts behind the case studies
-├── js/                   # JavaScript package, source, tests and ontology browser
+├── js/
+│   ├── src/              # Library, CLI, HTTP service and browser
+│   └── tests/            # Tests and shared-kernel conformance
 ├── scripts/              # Rust scripts (via rust-script)
 ├── rust/
-│   ├── src/              # Library, frozen kernel, importers, CLI and HTTP service
-│   └── tests/            # Internal, unit and integration tests, and fixtures
-├── wasm/                 # Cargo manifest for the shared WebAssembly build
+│   ├── src/              # Library, CLI, HTTP service, importers, and kernel
+│   ├── tests/            # Unit and integration tests and fixtures
+│   └── wasm/             # WebAssembly crate and ABI tests
+├── deploy/helm/          # Helm chart
 ├── .gitignore            # Git ignore patterns
 ├── .pre-commit-config.yaml  # Pre-commit hooks
 ├── Cargo.toml            # Project configuration

@@ -585,5 +585,5 @@ fn jsonld(triples: &[Triple]) -> String {
 }
 
 #[cfg(test)]
-#[path = "../../tests/internal/import/export_tests.rs"]
+#[path = "../../tests/internal/import/export/tests.rs"]
 mod tests;

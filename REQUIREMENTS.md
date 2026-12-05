@@ -157,7 +157,7 @@ Recommended endpoints: `GET /concepts`, `GET /concepts/:id`,
 The repository **MUST** ship a Web application that uses the same Rust core
 compiled to WebAssembly, with a React.js front‑end, deployed to GitHub Pages.
 The UI **MUST** show concepts and their relationships, including cycles. The
-WebAssembly build of the kernel (`wasm/`, `js/`) is the core it **MUST** use.
+WebAssembly build of the kernel (`rust/wasm/`, `js/`) is the core it **MUST** use.
 
 ## Licensing
 

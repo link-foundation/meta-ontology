@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const script = fileURLToPath(new URL('../js/release-assets.mjs', import.meta.url));
+const script = fileURLToPath(new URL('../js/scripts/release-assets.mjs', import.meta.url));
 
 test(
   'upload immutable assets, recover partial uploads and reject conflicting reruns',

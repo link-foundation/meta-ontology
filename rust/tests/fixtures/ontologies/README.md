@@ -2,8 +2,8 @@
 
 Small documents in the formats the popular ontologies are published in. The
 importers (`src/import`) are tested on them, in Rust
-(`tests/integration/import.rs`) and through the WASM build
-(`js/test/kernel.test.mjs`, `js/parity.mjs`).
+(`rust/tests/integration/import.rs`) and through the WASM build
+(`js/tests/kernel.test.mjs`, `js/tests/parity.mjs`).
 
 They are written by hand for these tests. Each one restates a few well-known
 facts in the vocabulary and the serialisation of its publisher; none of them is

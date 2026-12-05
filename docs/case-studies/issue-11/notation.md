@@ -509,7 +509,7 @@ The same rules are unit-tested in `src/kernel/notation_tests.rs`, through the
 command line in `tests/integration/kernel_cli.rs`
 (`every_layout_of_a_description_normalises_to_the_indented_one`,
 `every_spelling_of_a_conjunction_normalises_to_the_indented_one`) and through
-the WebAssembly build in `js/test/kernel.test.mjs` ("a definition and a
+the WebAssembly build in `js/tests/kernel.test.mjs` ("a definition and a
 description are different links, whatever their layout").
 
 A foundation may rename both words (`symbolic` writes `&` and `|`); the case

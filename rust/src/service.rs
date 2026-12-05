@@ -1,54 +1,145 @@
-//! HTTP transport for the catalog and the existing JSON command API.
+//! HTTP transport for the catalog and isolated kernel execution.
 
-use std::collections::BTreeMap;
-use std::net::SocketAddr;
-use std::sync::Arc;
+use std::{
+    collections::HashMap, ffi::OsString, io, net::SocketAddr, process::Stdio, sync::Arc,
+    time::Duration,
+};
 
-use axum::extract::{DefaultBodyLimit, Path, Query, State};
-use axum::http::{header, HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
-use axum::{Json, Router};
-#[cfg(feature = "codec")]
-use lino_objects_codec::{encode, LinoValue};
-use meta_ontology::{import, Concept, Ontology};
-use serde::Deserialize;
+use axum::{
+    body::Bytes,
+    extract::rejection::BytesRejection,
+    extract::{DefaultBodyLimit, Query, Request, State},
+    http::{header, HeaderMap, Method, StatusCode},
+    response::{IntoResponse, Response},
+    routing::post,
+    Router,
+};
 use serde_json::{json, Value};
-use tower::limit::ConcurrencyLimitLayer;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    process::Command,
+    sync::Semaphore,
+};
+
+use meta_ontology::surface::{catalog_response, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES};
+
+#[derive(Clone)]
+struct Server {
+    catalog: Arc<Value>,
+    kernel_slots: Arc<Semaphore>,
+    binary: OsString,
+}
+
+pub fn serve(bind: SocketAddr, ontology: &meta_ontology::Ontology) -> io::Result<()> {
+    let state = Server {
+        catalog: Arc::new(json!(ontology.to_interchange())),
+        kernel_slots: Arc::new(Semaphore::new(4)),
+        binary: std::env::current_exe()?.into_os_string(),
+    };
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(async {
+            let listener = tokio::net::TcpListener::bind(bind).await?;
+            eprintln!(
+                "meta-ontology listening on http://{}",
+                listener.local_addr()?
+            );
+            axum::serve(
+                listener,
+                Router::new()
+                    .route(
+                        "/kernel",
+                        post(kernel).fallback(|| async { method_not_allowed("POST") }),
+                    )
+                    .fallback(catalog)
+                    .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
+                    .with_state(state),
+            )
+            .await
+        })
+}
+
+fn response(status: u16, content_type: &'static str, body: String) -> Response {
+    (
+        StatusCode::from_u16(status).expect("HTTP response status"),
+        [
+            (header::CONTENT_TYPE, content_type),
+            (header::VARY, "Accept"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+fn error(status: u16, message: &str) -> Response {
+    response(
+        status,
+        "application/json",
+        json!({ "ok": false, "error": message }).to_string(),
+    )
+}
+
+fn method_not_allowed(allow: &'static str) -> Response {
+    let mut response = error(405, "method not allowed");
+    response
+        .headers_mut()
+        .insert(header::ALLOW, allow.parse().expect("HTTP methods"));
+    response
+}
+
+async fn catalog(
+    State(state): State<Server>,
+    Query(query): Query<HashMap<String, String>>,
+    request: Request,
+) -> Response {
+    if request.method() != Method::GET && request.method() != Method::HEAD {
+        return method_not_allowed("GET, HEAD");
+    }
+    let raw = request.uri().path().trim_start_matches('/');
+    let parts = raw.split('/').map(decode_path).collect::<Option<Vec<_>>>();
+    let Some(parts) = parts else {
+        return error(400, "invalid URL encoding");
+    };
+    let path = parts.iter().map(String::as_str).collect::<Vec<_>>();
+    let Some(media) = representation(request.headers()) else {
+        return error(406, "no available representation matches the Accept header");
+    };
+    let (status, content_type, body) =
+        catalog_response(&state.catalog, &path, &json!(query), media == LINO);
+    response(
+        status,
+        content_type,
+        if request.method() == Method::HEAD {
+            String::new()
+        } else {
+            body
+        },
+    )
+}
+
+// Percent decoding is performed per segment so an encoded slash remains part of an ID.
+fn decode_path(part: &str) -> Option<String> {
+    let mut bytes = part.bytes();
+    let mut decoded = Vec::with_capacity(part.len());
+    while let Some(byte) = bytes.next() {
+        decoded.push(if byte == b'%' {
+            let hi = char::from(bytes.next()?).to_digit(16)?;
+            let lo = char::from(bytes.next()?).to_digit(16)?;
+            u8::try_from(hi * 16 + lo).ok()?
+        } else {
+            byte
+        });
+    }
+    String::from_utf8(decoded).ok()
+}
 
 const JSON: &str = "application/json";
 const LINO: &str = "text/lino";
-const MAX_LIMIT: usize = 250;
-
-/// Start the read-only HTTP service with the catalog loaded once.
-pub async fn serve(ontology: Ontology, address: SocketAddr) -> std::io::Result<()> {
-    let listener = tokio::net::TcpListener::bind(address).await?;
-    eprintln!("Listening on http://{}", listener.local_addr()?);
-    axum::serve(listener, router(ontology)).await
-}
-
-fn router(ontology: Ontology) -> Router {
-    Router::new()
-        .route("/healthz", get(health))
-        .route("/concepts", get(concepts))
-        .route("/concepts/{id}", get(concept))
-        .route("/concepts/{id}/neighbors", get(neighbors))
-        .route("/neighbors/{id}", get(neighbors))
-        .route("/search", get(search))
-        .route("/mappings/{id}", get(mappings))
-        .route("/exponents/{id}", get(exponents))
-        .route(
-            "/kernel",
-            post(kernel)
-                .layer::<_, std::convert::Infallible>(DefaultBodyLimit::max(1024 * 1024))
-                .layer(ConcurrencyLimitLayer::new(4)),
-        )
-        .with_state(Arc::new(ontology))
-}
 
 fn representation(headers: &HeaderMap) -> Option<&'static str> {
     if !headers.contains_key(header::ACCEPT) {
-        return Some(JSON);
+        return Some("application/json");
     }
     let mut scores = [(None, JSON), (None, LINO)];
     for value in &headers.get_all(header::ACCEPT) {
@@ -85,226 +176,92 @@ fn representation(headers: &HeaderMap) -> Option<&'static str> {
     let json_quality = json_score.map_or(0.0, |(_, quality)| quality);
     let lino_quality = lino_score.map_or(0.0, |(_, quality)| quality);
     match (json_quality > 0.0, lino_quality > json_quality) {
-        (_, true) => Some(LINO),
-        (true, false) => Some(JSON),
+        (_, true) => Some("text/lino"),
+        (true, false) => Some("application/json"),
         _ => None,
     }
 }
 
-fn respond(headers: &HeaderMap, status: StatusCode, value: Value) -> Response {
-    let mut response = match representation(headers) {
-        #[cfg(feature = "codec")]
-        Some(LINO) => (
-            status,
-            [(header::CONTENT_TYPE, "text/lino; charset=utf-8")],
-            encode(&LinoValue::from(value)),
-        )
-            .into_response(),
-        Some(JSON) => (status, Json(value)).into_response(),
-        _ => (
-            StatusCode::NOT_ACCEPTABLE,
-            Json(json!({"error": "no available representation matches the Accept header"})),
-        )
-            .into_response(),
-    };
-    response
-        .headers_mut()
-        .insert(header::VARY, header::HeaderValue::from_static("Accept"));
-    response
-}
-
-fn get_concept<'a>(ontology: &'a Ontology, id: &str) -> Option<&'a Concept> {
-    ontology.find(id).or_else(|| {
-        ontology
-            .names()
-            .filter_map(|name| ontology.find(name))
-            .find(|concept| concept.id.as_str() == id)
-    })
-}
-
-fn missing(headers: &HeaderMap, id: &str) -> Response {
-    respond(
-        headers,
-        StatusCode::NOT_FOUND,
-        json!({"error": format!("unknown concept: {id}")}),
-    )
-}
-
-async fn health(headers: HeaderMap) -> Response {
-    respond(&headers, StatusCode::OK, json!({"status": "ok"}))
-}
-
-#[derive(Deserialize)]
-struct Page {
-    after: Option<String>,
-    limit: Option<usize>,
-}
-
-async fn concepts(
-    State(ontology): State<Arc<Ontology>>,
+async fn kernel(
+    State(state): State<Server>,
     headers: HeaderMap,
-    Query(page): Query<Page>,
+    body: Result<Bytes, BytesRejection>,
 ) -> Response {
-    let limit = page.limit.unwrap_or(50).clamp(1, MAX_LIMIT);
-    let mut items = ontology
-        .names()
-        .filter(|name| page.after.as_deref().is_none_or(|after| *name > after))
-        .filter_map(|name| ontology.find(name))
-        .take(limit + 1)
-        .collect::<Vec<_>>();
-    let next = if items.len() > limit {
-        items.pop();
-        items.last().map(|concept| &concept.name)
-    } else {
-        None
+    let Some(media) = representation(&headers) else {
+        return error(406, "no available representation matches the Accept header");
     };
-    respond(
-        &headers,
-        StatusCode::OK,
-        json!({"items": items, "next": next}),
-    )
-}
-
-async fn concept(
-    State(ontology): State<Arc<Ontology>>,
-    headers: HeaderMap,
-    Path(id): Path<String>,
-) -> Response {
-    get_concept(&ontology, &id).map_or_else(
-        || missing(&headers, &id),
-        |concept| respond(&headers, StatusCode::OK, json!(concept)),
-    )
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Direction {
-    In,
-    Out,
-    #[default]
-    Both,
-}
-
-#[derive(Deserialize)]
-struct NeighborQuery {
-    #[serde(default)]
-    dir: Direction,
-}
-
-async fn neighbors(
-    State(ontology): State<Arc<Ontology>>,
-    headers: HeaderMap,
-    Path(id): Path<String>,
-    Query(query): Query<NeighborQuery>,
-) -> Response {
-    let Some(concept) = get_concept(&ontology, &id) else {
-        return missing(&headers, &id);
-    };
-    let mut connections = BTreeMap::<&str, (bool, bool)>::new();
-    for neighbor in ontology.neighbors(&concept.name) {
-        connections.entry(&neighbor.name).or_default().1 = true;
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    if content_type != JSON
+        && !(content_type.starts_with("application/") && content_type.ends_with("+json"))
+    {
+        return error(415, "send the kernel request as application/json");
     }
-    for name in ontology.names() {
-        if ontology.neighbors(name).any(|link| link.id == concept.id) {
-            connections.entry(name).or_default().0 = true;
+    let body = match body {
+        Ok(body) => body,
+        Err(rejection) if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+            return error(413, "request body is too large");
         }
-    }
-    for relationship in ontology.relationships() {
-        if relationship.from == concept.id {
-            if let Some(target) = get_concept(&ontology, relationship.to.as_str()) {
-                connections.entry(&target.name).or_default().1 = true;
+        Err(_) => return error(400, "invalid JSON request"),
+    };
+    let Ok(input) = serde_json::from_slice::<Value>(&body) else {
+        return error(400, "invalid JSON request");
+    };
+    let Ok(_slot) = state.kernel_slots.try_acquire() else {
+        return error(503, "kernel is busy");
+    };
+    match tokio::time::timeout(Duration::from_secs(10), run_kernel(&state, &input)).await {
+        Ok(Ok(output)) => {
+            #[cfg(feature = "codec")]
+            if media == LINO {
+                if let Ok(value) = serde_json::from_str::<Value>(&output) {
+                    return response(
+                        200,
+                        "text/lino; charset=utf-8",
+                        meta_ontology::surface::lino(&value),
+                    );
+                }
             }
+            let _ = media;
+            response(200, JSON, output)
         }
-        if relationship.to == concept.id {
-            if let Some(source) = get_concept(&ontology, relationship.from.as_str()) {
-                connections.entry(&source.name).or_default().0 = true;
-            }
-        }
+        Ok(Err(_)) => error(422, "kernel could not complete the request"),
+        Err(_) => error(504, "kernel request timed out"),
     }
-    let links = connections
-        .into_iter()
-        .filter(|(_, (incoming, outgoing))| match query.dir {
-            Direction::Both => true,
-            Direction::In => *incoming,
-            Direction::Out => *outgoing,
-        })
-        .filter_map(|(name, (incoming, outgoing))| {
-            ontology.find(name).map(
-                |concept| json!({"concept": concept, "incoming": incoming, "outgoing": outgoing}),
-            )
-        })
-        .collect::<Vec<_>>();
-    respond(&headers, StatusCode::OK, json!(links))
 }
 
-#[derive(Deserialize)]
-struct SearchQuery {
-    q: String,
-    limit: Option<usize>,
-}
-
-async fn search(
-    State(ontology): State<Arc<Ontology>>,
-    headers: HeaderMap,
-    Query(query): Query<SearchQuery>,
-) -> Response {
-    let matches = ontology
-        .search(&query.q, query.limit.unwrap_or(20).min(MAX_LIMIT))
-        .into_iter()
-        .map(|hit| json!({"score": hit.score, "concept": hit.concept}))
-        .collect::<Vec<_>>();
-    respond(&headers, StatusCode::OK, json!(matches))
-}
-
-async fn mappings(
-    State(ontology): State<Arc<Ontology>>,
-    headers: HeaderMap,
-    Path(id): Path<String>,
-) -> Response {
-    get_concept(&ontology, &id).map_or_else(
-        || missing(&headers, &id),
-        |concept| respond(&headers, StatusCode::OK, json!(concept.mappings)),
-    )
-}
-
-#[derive(Deserialize)]
-struct LanguageQuery {
-    lang: Option<String>,
-}
-
-async fn exponents(
-    State(ontology): State<Arc<Ontology>>,
-    headers: HeaderMap,
-    Path(id): Path<String>,
-    Query(query): Query<LanguageQuery>,
-) -> Response {
-    let Some(concept) = get_concept(&ontology, &id) else {
-        return missing(&headers, &id);
-    };
-    let forms = concept
-        .exponents
-        .iter()
-        .filter(|(language, _)| {
-            query
-                .lang
-                .as_ref()
-                .is_none_or(|requested| *language == requested)
-        })
-        .collect::<BTreeMap<_, _>>();
-    respond(&headers, StatusCode::OK, json!(forms))
-}
-
-async fn kernel(headers: HeaderMap, Json(request): Json<Value>) -> Response {
-    tokio::task::spawn_blocking(move || import::api::run_value(&request))
-        .await
-        .map_or_else(
-            |_| {
-                respond(
-                    &headers,
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    json!({"ok": false, "error": "kernel processing failed"}),
-                )
-            },
-            |result| respond(&headers, StatusCode::OK, result),
-        )
+async fn run_kernel(state: &Server, input: &Value) -> io::Result<String> {
+    let mut child = Command::new(&state.binary)
+        .args(["kernel", "api"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()?;
+    let mut stdin = child.stdin.take().expect("piped stdin");
+    let mut stdout = child
+        .stdout
+        .take()
+        .expect("piped stdout")
+        .take((MAX_RESPONSE_BYTES + 2) as u64);
+    let mut output = String::new();
+    let mut line = input.to_string();
+    line.push('\n');
+    tokio::try_join!(
+        async move { stdin.write_all(line.as_bytes()).await },
+        stdout.read_to_string(&mut output),
+    )?;
+    if output.trim_end().len() > MAX_RESPONSE_BYTES
+        || !child.wait().await?.success()
+        || output.is_empty()
+    {
+        return Err(io::Error::other("invalid kernel response"));
+    }
+    output.truncate(output.trim_end().len());
+    Ok(output)
 }

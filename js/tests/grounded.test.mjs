@@ -10,7 +10,7 @@ import {
   semanticRequests,
 } from '../../examples/grounded/requests.mjs';
 import { runEngines } from '../../examples/grounded/engines.mjs';
-import { loadKernel } from '../kernel.mjs';
+import { loadKernel } from '../src/kernel.mjs';
 
 test('grounded proofs run over replaceable foundations and replay in WebAssembly', async () => {
   const kernel = await loadKernel();

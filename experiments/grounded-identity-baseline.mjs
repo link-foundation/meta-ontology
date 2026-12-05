@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { DEFAULT_BIN, runNative } from '../js/parity.mjs';
+import { DEFAULT_BIN, runNative } from '../js/tests/parity.mjs';
 
 const network = readFileSync(new URL('../examples/grounded/type-anchor.lino', import.meta.url), 'utf8')
   + '\nanother-root: another-root another-root\n';
