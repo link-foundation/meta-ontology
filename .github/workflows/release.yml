@@ -425,6 +425,8 @@ jobs:
   installed-package:
     name: Installed package (Node ${{ matrix.node }})
     needs: [kernel-parity]
+    # PR-only gates can be skipped upstream on main and manual runs.
+    if: always() && !cancelled() && needs.kernel-parity.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:

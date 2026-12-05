@@ -64,3 +64,15 @@ fn documentation_deploy_is_independent_from_release_publication() {
         assert!(!job.contains("needs.publish-js.result"));
     }
 }
+
+#[test]
+fn installed_package_checks_run_after_skipped_pull_request_gates() {
+    let workflow = release_workflow();
+    let installed_package = job_block(&workflow, "installed-package");
+    assert!(installed_package.contains("needs: [kernel-parity]"));
+    assert!(installed_package.contains("always() && !cancelled()"));
+    assert!(installed_package.contains("needs.kernel-parity.result == 'success'"));
+    assert!(installed_package.contains("node: ['22.11.0', '24']"));
+    assert!(installed_package.contains("name: npm-package"));
+    assert!(installed_package.contains("node js/tests/pack-check.mjs --tarball"));
+}

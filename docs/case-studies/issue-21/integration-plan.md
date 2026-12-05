@@ -56,7 +56,7 @@ existing distribution documentation must point to those maintained paths.
 ## Integration evidence
 
 The merged tree passed Rust formatting, Clippy with warnings denied, and
-321 native Rust tests (including the seven meaning-comparison example tests).
+322 native Rust tests (including the seven meaning-comparison example tests).
 The JavaScript suite passed 38 tests. The native/WASM parity battery compared
 168 requests with zero differences, and the conformance suites passed.
 The npm archive was installed outside the checkout and exercised through
@@ -140,6 +140,16 @@ from `main` now use the same cancellation policy as the other checks:
 superseded synchronization runs stop, while ready, scheduled, manual, and
 production runs remain independent. Workflow syntax and security checks
 validate the combined configuration.
+
+The [next main workflow](https://github.com/link-foundation/meta-ontology/actions/runs/47448922605)
+completed successfully but skipped the installed-package matrix and packaging,
+so it also skipped release creation. The PR-only changelog job was skipped
+upstream. GitHub's [dependency-chain rules](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds)
+propagate such skips unless a job overrides the implicit success condition.
+The installed-package job now explicitly evaluates after its prerequisites
+and runs only when kernel parity succeeds and the workflow is not cancelled.
+A workflow regression fails before this correction and passes afterward.
+This also preserves the consolidated Pages path, which waits for packaging.
 
 The first current-revision ARM64 image check failed before compilation:
 [container job](https://github.com/link-foundation/meta-ontology/actions/runs/47410920241/job/145316299592).
