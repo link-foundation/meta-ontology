@@ -70,6 +70,11 @@ disabled. A regression exercises both valid and malformed kernel requests
 and a catalog query in that configuration. CI verifies kernel-only,
 importer-only, catalog-only, codec-only, and CLI builds and checks that
 kernel-only dependencies exclude the host services.
+The dispatcher is selected by each crate, since WASM always includes importers.
+Strengthening the existing WASM importer regression to call the actual ABI
+reproduced a different hash and missing import provenance with native feature
+gates in the shared surface. The ABI now returns the same imported result as
+the direct importer, including when the WASM codec feature is disabled.
 
 The checked npm archive includes all 58 public package files and raw network
 files. It is installed in a fresh consumer and exercised through its SDK,

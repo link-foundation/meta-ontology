@@ -34,6 +34,23 @@ fn the_abi_serves_the_importers_too() {
     let direct = import::api::run_value(&request);
     assert_eq!(direct["ok"], true, "{direct}");
     assert_eq!(direct["imports"][0]["links"], 3, "{direct}");
+    let bytes = serde_json::to_vec(&request).unwrap();
+    let ptr = kernel_alloc(bytes.len());
+    // SAFETY: the request buffer was allocated with exactly this length.
+    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr, bytes.len()) };
+    // SAFETY: the initialized request buffer belongs to this ABI call.
+    let out = unsafe { kernel_run_json(ptr, bytes.len()) };
+    // SAFETY: a successful ABI call returns a length-prefixed result buffer.
+    let actual: serde_json::Value = unsafe {
+        let length = u32::from_le_bytes(*out.cast::<[u8; HEADER]>()) as usize;
+        serde_json::from_slice(std::slice::from_raw_parts(out.add(HEADER), length)).unwrap()
+    };
+    // SAFETY: release the returned allocation exactly once after reading it.
+    unsafe { kernel_free_result(out) };
+    assert_eq!(
+        actual, direct,
+        "the ABI must retain foreign-format importers"
+    );
     let lino = kernel::api::run_value(&serde_json::json!({
         "command": "hash",
         "network": "owl.Thing\n  rdf.type owl.Class\nowl: namespace 'http://www.w3.org/2002/07/owl#'\nrdf: namespace 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'\n",

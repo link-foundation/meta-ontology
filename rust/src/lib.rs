@@ -28,6 +28,11 @@ pub mod surface;
 #[cfg(feature = "catalog")]
 pub mod words;
 
+#[cfg(all(feature = "catalog", feature = "importers"))]
+use import::api as host_api;
+#[cfg(all(feature = "catalog", not(feature = "importers")))]
+use kernel::api as host_api;
+
 #[cfg(feature = "catalog")]
 pub use catalog::{
     CatalogError, ConceptId, Diagnostic, DiagnosticCode, Governance, ImportObjectKind,

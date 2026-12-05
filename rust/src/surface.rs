@@ -1,11 +1,7 @@
 //! Shared catalog queries and Links Notation serialization for native and WASM hosts.
 
+use crate::host_api;
 use serde_json::{json, Value};
-
-#[cfg(feature = "importers")]
-use crate::import::api as host_api;
-#[cfg(not(feature = "importers"))]
-use crate::kernel::api as host_api;
 
 /// Maximum HTTP request body accepted by the kernel endpoint.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;

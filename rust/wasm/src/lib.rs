@@ -29,6 +29,8 @@ pub mod kernel;
 #[path = "../../src/import/mod.rs"]
 pub mod import;
 
+use import::api as host_api;
+
 #[path = "../../src/surface.rs"]
 pub mod surface;
 
