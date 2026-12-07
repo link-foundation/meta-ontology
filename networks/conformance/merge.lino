@@ -48,6 +48,32 @@ case merge-without-policy-keeps-everything
   expect (value (p: axiom p)) both
   expect (value-in x (p: axiom p)) true
   expect (value-in y (p: axiom p)) false
+case a-shared-root-name-can-be-materialized-in-both-scopes
+  include policies.merge
+  given policy
+    exclusive
+      root root
+  given left
+    root: root root
+      admits subject
+    local
+      refers root
+  given right
+    root: primitive root
+      admits subject
+    local
+      refers root
+  expect (merge-conflicts left right) 1
+  expect (merge-conflicts right left) 1
+  expect (merge-contains left right (root: root root)) false
+  expect (merge-contains left right (left.root: left.root left.root)) true
+  expect (merge-contains left right (right.root: primitive right.root)) true
+  expect (merge-contains left right (left.root (admits subject))) true
+  expect (merge-contains left right (right.root (admits subject))) true
+  expect (merge-contains left right (local (refers right.root))) true
+  expect (merge-contains left right (local (refers left.root))) true
+  expect (merge-contains left right ((left.root: left.root left.root) (provenance left))) true
+  expect (merge-contains left right ((right.root: primitive right.root) (provenance right))) true
 case what-describes-an-isolated-link-follows-it
   include policies.merge
   given policy

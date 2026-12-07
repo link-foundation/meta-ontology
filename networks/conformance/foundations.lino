@@ -69,6 +69,30 @@ case a-foundation-renames-the-notation
   expect (reads 'y: (a y) | (b y)') 1
   expect (reads 'y: (a y) and (b y)') 1
   expect (reads-as 'x: type x' facts) true
+case core-proves-over-a-conjunction-and-explicit-negation
+  given facts
+    state: signal ready
+    (not (state: signal ready))
+    gate: enabled true
+    deny: rule (and (state: signal ready) (gate: enabled true)) (not (output: signal ready))
+  expect (value (state: signal ready)) both
+  expect (prove (gate: enabled true)) proven
+  expect (prove (output: signal ready)) refuted
+  expect (reason (output: signal ready)) negation-derived
+  expect (prove (missing: signal ready)) unknown
+case symbolic-preserves-those-evidence-values
+  include foundations.symbolic
+  given facts
+    state: signal ready
+    (~ (state: signal ready))
+    gate: enabled true
+    deny: rule (& (state: signal ready) (gate: enabled true)) (~ (output: signal ready))
+  foundation symbolic
+  expect (value (state: signal ready)) both
+  expect (prove (gate: enabled true)) proven
+  expect (prove (output: signal ready)) refuted
+  expect (reason (output: signal ready)) negation-derived
+  expect (prove (missing: signal ready)) unknown
 case a-foundation-bounds-the-work-of-a-proof
   include foundations.small
   given machine

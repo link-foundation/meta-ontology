@@ -281,6 +281,8 @@ ru.when: когда when
 ru.yields: даёт yields
 # the theorems
 ru.contradiction: противоречие contradiction
+ru.uncontested: неоспоренное uncontested
+ru.record-contradiction: записать-противоречие record-contradiction
 ru.defined: определено defined
 ru.definition-of-a-compound: определение-составного definition-of-a-compound
 ru.definition-of-a-name: определение-имени definition-of-a-name

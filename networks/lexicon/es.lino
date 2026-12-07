@@ -281,6 +281,8 @@ es.when: cuando when
 es.yields: produce yields
 # the theorems
 es.contradiction: contradicción contradiction
+es.uncontested: no-impugnado uncontested
+es.record-contradiction: registrar-contradicción record-contradiction
 es.defined: definido defined
 es.definition-of-a-compound: definición-de-un-compuesto definition-of-a-compound
 es.definition-of-a-name: definición-de-un-nombre definition-of-a-name

@@ -21,7 +21,7 @@ case the-ontology-proves-its-own-theorems
   expect (instances (and ($k: role $k) ($r: $k $r))) 23
   expect (entails ($q: query $q) (and ($q (returns $r)) ($r: $u $r))) proven
   expect (instances ($q: query $q)) 35
-  expect (entails (and ($i: $s $t) (not ($i: $s $t))) (contradiction $i)) proven
+  expect (entails (and ($i: $s $t) (not ($i: $s $t))) (uncontested $i)) proven
   expect (instances (and ($i: $s $t) (not ($i: $s $t)))) 0
 case a-theorem-is-data-and-not-a-rule
   include kernel.bootstrap
@@ -95,6 +95,7 @@ case a-cycle-of-types-is-not-grounded
   expect (prove (grounded chicken)) unknown
   expect (entails ($x: $t $x) (grounded $x)) unknown
 case a-contradiction-is-a-counterexample-to-consistency
+  include theorems.self
   given clash
     p: true p
     (not (p: true p))
@@ -102,7 +103,11 @@ case a-contradiction-is-a-counterexample-to-consistency
     (not (flies b))
     q: true q
   expect (instances (and ($i: $s $t) (not ($i: $s $t)))) 2
-  expect (entails (and ($i: $s $t) (not ($i: $s $t))) (contradiction $i)) unknown
+  expect (prove (contradiction p)) proven
+  expect (prove (contradiction (flies b))) proven
+  expect (prove (not (uncontested q))) unknown
+  expect (entails (and ($i: $s $t) (not ($i: $s $t))) (uncontested $i)) refuted
+  expect (entails-reason (and ($i: $s $t) (not ($i: $s $t))) (uncontested $i)) negation-derived
 case a-denied-instance-refutes-a-statement
   given birds
     a: bird a
