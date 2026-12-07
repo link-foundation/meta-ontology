@@ -133,6 +133,18 @@ automatic release derives versions from changeset fragments. An installable
 artifact and a public registry release are separately observable events.
 The public npm endpoint returned HTTP 404 for `meta-ontology-kernel` during
 this audit, while the v0.18.0 release lists the installable tarball.
+The public [explorer](https://link-foundation.github.io/meta-ontology/app/)
+and [Rust API docs](https://link-foundation.github.io/meta-ontology/meta_ontology/)
+both returned HTTP 200. The latest main-branch container run started
+authenticated uploads but stopped when GHCR returned HTTP 405 for each
+cancellation. The preflight now accepts that specific response after a
+successful write authorization check. An independent mocked check requires
+both `linux/amd64` and `linux/arm64` in the anonymously retrieved image
+indexes. Published image access still needs a successful main-branch run.
+The anonymous registry check from the development environment received HTTP
+403 for both image token requests. [Main-branch run](https://github.com/link-foundation/meta-ontology/actions/runs/47459543151/job/145481398498),
+[OCI Distribution Specification](https://github.com/opencontainers/distribution-spec/blob/v1.1.1/spec.md),
+[registry regression](../../../experiments/issue-21/verify-ghcr.test.mjs).
 [Historical data](../issue-20/data/github.json.gz),
 [release workflow](../../../.github/workflows/release.yml),
 [installable v0.18.0 release](https://github.com/link-foundation/meta-ontology/releases/tag/v0.18.0).

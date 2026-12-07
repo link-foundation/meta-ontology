@@ -8,3 +8,5 @@
 
 - Derive a contradiction witness when a fact is both asserted and denied, so
   the internal consistency theorem reports a refuted claim.
+- Let the container publisher proceed when GHCR accepts an upload and
+  declines cancellation. Check both Linux architectures in the public images.

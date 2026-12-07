@@ -32,7 +32,7 @@ are available in [issue #20](../issue-20/) and its
 | R7, R8 | LiNo dictionary storage and the CLI's `lino-arguments` bridge ship. [Original register](../issue-1/requirements-and-solutions.md). |
 | R9 | The Rust and JS services use `lino-objects-codec` for `text/lino`. The optional native codec is enabled by default and the HTTP parity suite checks both representations. [Rust surface](../../../rust/src/surface.rs), [HTTP parity](../../../js/tests/http-parity.test.mjs). |
 | R10, R11 | The Rust library and native CLI ship. Graph, mapping, and service commands are also available. [Rust surface](../../../rust/src/). |
-| R12, R13 | Both services, container and Helm definitions, and the React/WASM explorer ship. A prior public Pages deployment is recorded for its exact revision. [Service guide](../../plan/05-microservice.md), [browser guide](../../plan/06-web-app.md). |
+| R12, R13 | Both services, container and Helm definitions, and the React/WASM explorer ship. The public explorer and Rust API docs responded during this audit. [Service guide](../../plan/05-microservice.md), [browser guide](../../plan/06-web-app.md). |
 | R14, R15 | Ordered alternate definitions are tested and the project is Unlicensed. [Dictionary tests](../../../rust/tests/unit/dictionary.rs), [license](../../../LICENSE). |
 | R16, R17 | The required root documents, plans, and the original case study are present. [Plans](../../plan/), [issue #1 case study](../issue-1/). |
 | R18, R19 | The frozen kernel, duplet and bootstrap conformance remain available. [Kernel corpus](../../../networks/conformance/bootstrap.lino). |
@@ -58,7 +58,7 @@ are available in [issue #20](../issue-20/) and its
 | R43 | The finite scope and constructor-law contracts have Rust and WASM evidence under OI01–OI16. [Identity register](../issue-17/verification.md). |
 | R44 | The scoped comparison driver verifies exact evidence, differences, and unresolved cases in a finite profile. [Meaning comparison](../issue-19/). |
 | R45 | The Rust and JS services, native container entry points, Helm deployments, and React/WASM product workbench ship. Distribution and CI evidence for the relevant revision are in the [delivery audit](../issue-20/delivery.md). |
-| R46 | Merge-ref, language tooling, lockfiles, packaging, release, and architecture gates exist. Registry authorization, deployment verification for each released revision, and fuller change-aware coverage are open where detailed in the [delivery audit](../issue-20/delivery.md). |
+| R46 | Merge-ref, language tooling, lockfiles, packaging, release, and architecture gates exist. This PR handles GHCR's HTTP 405 after upload authorization and checks both published Linux architectures. Registry authorization, successful publication on main, and additional change-aware coverage remain open. [Delivery audit](../issue-20/delivery.md), [registry evidence](research.md#release-and-verification-evidence). |
 | R47 | The historical archive and this register retain the audit. The implementation portion remains open for all incomplete inherited criteria recorded here. [Historical evidence](../issue-20/verification.md). |
 
 The roadmap also tracks longer-term work in M1, M2, and M5. R5 covers M1
