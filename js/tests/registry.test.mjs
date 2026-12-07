@@ -36,7 +36,15 @@ test('registry preflight and public verification include both images and the cha
     }
     manifests.push(url.pathname);
     assert.match(options.headers.Accept, /application\/vnd\.oci\.image\.manifest\.v1\+json/);
-    return new Response(null, { status: 200 });
+    if (url.pathname === `/v2/${chart}/manifests/0.1.3`) {
+      return Response.json({ schemaVersion: 2 });
+    }
+    return Response.json({
+      schemaVersion: 2,
+      manifests: ['amd64', 'arm64'].map((architecture) => ({
+        platform: { os: 'linux', architecture },
+      })),
+    });
   });
 
   process.argv = [...args.slice(0, 2), 'push'];
