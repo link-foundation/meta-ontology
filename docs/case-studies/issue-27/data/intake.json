@@ -1,0 +1,38 @@
+{
+  "issue": {
+    "body": "We should focus on ability to support multiple equivalent foundations, ability to merge ontologies, describe the ontology inside itself, and support all the root concepts to be capable of representing any world's ontology. So all formal and natural languages can use our ontology as a basis for parsing, representation and emitting.\n\nWe need to collect data related about the issue to this repository, make sure we compile that data to `./docs/case-studies/issue-{id}` folder, and use it to do deep case study analysis (also make sure to search online for additional facts and data), list of each and all requirements from the issue, and propose possible solutions and solution plans for each requirement (we should also check known existing components/libraries, that solve similar problem or can help in solutions).\n\nPlease plan and execute everything in this single pull request, and in single working session, you have unlimited time and context, as context auto-compacts and you can continue indefinitely, until each and every requirement fully addressed, and everything is totally done.\n\n",
+    "created_at": "2026-12-06T12:09:49Z",
+    "labels": [
+      "documentation",
+      "enhancement"
+    ],
+    "number": 27,
+    "state": "open",
+    "title": "Deliver all undelivered requirements we have tracked in the repository",
+    "updated_at": "2026-12-07T12:09:06Z",
+    "url": "https://github.com/link-foundation/meta-ontology/issues/27"
+  },
+  "sub_issues": [],
+  "issue_comments": [],
+  "pull_request": {
+    "base": {
+      "ref": "main",
+      "sha": "9b209f32436a6e931915b0bddd84a7c08f663eac"
+    },
+    "body": "## 🤖 AI-Powered Solution Draft\n\nThis pull request is being automatically generated to solve issue #27.\n\n### 📋 Issue Reference\nFixes #27\n\n### 🚧 Status\n**Work in Progress** - The AI assistant is currently analyzing and implementing the solution draft.\n\n### 📝 Implementation Details\n_Details will be added as the solution draft is developed..._\n\n---\n*This PR was created automatically by the AI issue solver*",
+    "created_at": "2026-12-07T12:09:05Z",
+    "draft": true,
+    "head": {
+      "ref": "issue-27-d65ffbe6707d",
+      "sha": "b546167b29a008fdd81bb7bfda66602b0936489d"
+    },
+    "number": 28,
+    "state": "open",
+    "title": "[WIP] Deliver all undelivered requirements we have tracked in the repository",
+    "updated_at": "2026-12-07T12:09:07Z",
+    "url": "https://github.com/link-foundation/meta-ontology/pull/28"
+  },
+  "pull_request_comments": [],
+  "pull_request_inline_comments": [],
+  "pull_request_reviews": []
+}
