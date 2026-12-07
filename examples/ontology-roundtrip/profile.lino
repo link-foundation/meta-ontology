@@ -1,0 +1,89 @@
+# A small shared interpretation of intransitive assertions in two natural
+# languages and a concrete predicate syntax. The same rules run in both
+# directions with an explicit lexical mapping at each boundary.
+grammar.predicate: context grammar.predicate
+  start predicate.call
+predicate.call
+  expands predicate.verb predicate.arguments
+predicate.arguments
+  expands predicate.open predicate.subject predicate.close
+'('
+  category predicate.open
+')'
+  category predicate.close
+cat
+  category predicate.subject
+  denotes.en feline
+  denotes.predicate feline
+dog
+  category predicate.subject
+  denotes.en canine
+  denotes.predicate canine
+gato
+  denotes.es feline
+perro
+  denotes.es canine
+sleeps
+  denotes.en sleep-event
+runs
+  denotes.en run-event
+duerme
+  denotes.es sleep-event
+corre
+  denotes.es run-event
+sleep
+  category predicate.verb
+  denotes.predicate sleep-event
+run
+  category predicate.verb
+  denotes.predicate run-event
+
+interpret.en:
+  rule
+  and
+    $line (parse (english.sentence (english.clause (english.noun-phrase (english.determiner the) (english.nominal (english.noun $noun))) (english.verb-phrase (english.intransitive-verb $verb))) (english.full-stop '.')))
+    $noun (denotes.en $subject)
+    $verb (denotes.en $pred)
+  $line (meaning ($pred $subject))
+interpret.es:
+  rule
+  and
+    $line (parse (spanish.sentence (spanish.clause (spanish.noun-phrase (spanish.determiner el) (spanish.nominal (spanish.noun $noun))) (spanish.verb-phrase (spanish.intransitive-verb $verb))) (spanish.full-stop '.')))
+    $noun (denotes.es $subject)
+    $verb (denotes.es $pred)
+  $line (meaning ($pred $subject))
+interpret.predicate:
+  rule
+  and
+    $line (parse (predicate.call (predicate.verb $verb) (predicate.arguments (predicate.open '(') (predicate.subject $noun) (predicate.close ')'))))
+    $noun (denotes.predicate $subject)
+    $verb (denotes.predicate $pred)
+  $line (meaning ($pred $subject))
+
+realize.en:
+  rule
+  and
+    $line (meaning ($pred $subject))
+    $noun (denotes.en $subject)
+    $noun (category english.noun)
+    $verb (denotes.en $pred)
+    $verb (category english.intransitive-verb)
+  $line (written.en (english.sentence (english.clause (english.noun-phrase (english.determiner the) (english.nominal (english.noun $noun))) (english.verb-phrase (english.intransitive-verb $verb))) (english.full-stop '.')))
+realize.es:
+  rule
+  and
+    $line (meaning ($pred $subject))
+    $noun (denotes.es $subject)
+    $noun (category spanish.noun)
+    $verb (denotes.es $pred)
+    $verb (category spanish.intransitive-verb)
+  $line (written.es (spanish.sentence (spanish.clause (spanish.noun-phrase (spanish.determiner el) (spanish.nominal (spanish.noun $noun))) (spanish.verb-phrase (spanish.intransitive-verb $verb))) (spanish.full-stop '.')))
+realize.predicate:
+  rule
+  and
+    $line (meaning ($pred $subject))
+    $noun (denotes.predicate $subject)
+    $noun (category predicate.subject)
+    $verb (denotes.predicate $pred)
+    $verb (category predicate.verb)
+  $line (written.predicate (predicate.call (predicate.verb $verb) (predicate.arguments (predicate.open '(') (predicate.subject $noun) (predicate.close ')'))))

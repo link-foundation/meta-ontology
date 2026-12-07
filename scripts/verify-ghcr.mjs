@@ -25,7 +25,7 @@ function requireStatus(response, expected, description) {
   }
 }
 
-async function check(image, tag) {
+async function check(image, tag, requiredPlatforms = []) {
   const credentials = mode === 'push'
     ? { Authorization: 'Basic ' + Buffer.from(process.env.GITHUB_ACTOR + ':' + process.env.GH_TOKEN).toString('base64') }
     : {};
@@ -43,20 +43,37 @@ async function check(image, tag) {
     const location = upload.headers.get('Location');
     if (!location) throw new Error(image + ' returned no upload location');
     const cleanup = await request(location, { method: 'DELETE', headers });
-    requireStatus(cleanup, 204, image + ' preflight cleanup');
+    if (cleanup.status === 405) {
+      // GHCR can accept an upload but decline cancellation. The successful
+      // POST already demonstrated write access and no blob was sent.
+      console.warn(image + ' GHCR does not support cancelling this upload (HTTP 405).');
+    } else {
+      requireStatus(cleanup, 204, image + ' preflight cleanup');
+    }
   } else {
     const manifest = await request(path + '/manifests/' + tag, {
       headers: { ...headers, Accept: 'application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' },
     });
     requireStatus(manifest, 200, image + ':' + tag + ' anonymous pull');
+    if (requiredPlatforms.length) {
+      const index = await manifest.json();
+      const platforms = Array.isArray(index?.manifests)
+        ? index.manifests.map(({ platform }) => `${platform?.os}/${platform?.architecture}`)
+        : [];
+      const missing = requiredPlatforms.filter((platform) => !platforms.includes(platform));
+      if (missing.length) {
+        throw new Error(`${image}:${tag} is missing the following platforms: ${missing.join(', ')}`);
+      }
+    }
   }
   console.log(image + ' verified for ' + mode);
 }
 
 const owner = repository.split('/')[0];
+const linuxPlatforms = ['linux/amd64', 'linux/arm64'];
 const results = await Promise.allSettled([
-  check(repository + '-rust', imageTag),
-  check(repository + '-js', imageTag),
+  check(repository + '-rust', imageTag, linuxPlatforms),
+  check(repository + '-js', imageTag, linuxPlatforms),
   check(owner + '/charts/meta-ontology', chartVersion),
 ]);
 const failed = results.filter(({ status }) => status === 'rejected');

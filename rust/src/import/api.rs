@@ -39,6 +39,8 @@
 //! `exports`, those an export writes. A request with no foreign
 //! document goes to the kernel unchanged, so a host that routes everything
 //! through here answers kernel requests exactly as the kernel does.
+//! `parse` reads text under the supplied grammar network, returning readings
+//! and their proofs. `emit` writes the tokens of one concrete parse tree.
 //!
 //! The imported text is written with the words of the foundation the
 //! request selects (`foundation` and `foundations`, as in every kernel
@@ -386,6 +388,10 @@ pub fn run_value(request: &Value) -> Value {
             "exports": super::export::FORMATS.iter().map(|f| f.name()).collect::<Vec<_>>(),
         }),
         Some("export") => run_export(req).unwrap_or_else(|error| failure(&error)),
+        Some("parse") => run_parse(req).unwrap_or_else(|error| failure(&error)),
+        Some("emit") => text_of(req, "tree")
+            .and_then(super::syntax::emit)
+            .unwrap_or_else(|error| failure(&error)),
         _ => match import_request(req) {
             Ok(None) => kernel::api::run_value(request),
             Ok(Some((request, imports))) => {
@@ -398,6 +404,25 @@ pub fn run_value(request: &Value) -> Value {
             Err(error) => failure(&error),
         },
     }
+}
+
+fn run_parse(req: &Map<String, Value>) -> Result<Value, String> {
+    let text = text_of(req, "text")?;
+    let context = match req.get("context") {
+        None => "text",
+        Some(Value::String(context)) if !context.is_empty() => context,
+        Some(_) => return Err("`context` must be a non-empty string".to_owned()),
+    };
+    let keep_case = flag_of(req, "keep_case")?.unwrap_or(false);
+    let (request, imports) = match import_request(req)? {
+        Some((Value::Object(request), imports)) => (request, imports),
+        _ => (req.clone(), Vec::new()),
+    };
+    let selection = kernel::api::Selection::of(&request).map_err(|e| e.to_string())?;
+    let network = selection
+        .network(&request, "network")
+        .map_err(|e| e.to_string())?;
+    super::syntax::parse(network, context, text, keep_case, &imports)
 }
 
 /// Run one JSON request (as text) and return the response as text.

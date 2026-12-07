@@ -4,6 +4,7 @@ used: type used
 defined: type defined
 grounded: type grounded
 contradiction: type contradiction
+uncontested: type uncontested
 use-of-a-link: rule ($i: $s $t) (and (used $s) (used $t))
 use-of-a-part: rule (used ($a $b)) (and (used $a) (used $b))
 definition-of-a-name: rule (and (used $x) ($x: $u $v)) (defined $x)
@@ -34,4 +35,12 @@ every-value-is-named-and-judged-by-a-role:
     $e: role.value $e
     $v (judged $j)
     $j: role.verdict $j
-nothing-is-both-stated-and-denied: theorem (and ($i: $s $t) (not ($i: $s $t))) (contradiction $i)
+record-contradiction:
+  rule
+  and
+    $i: $s $t
+    not ($i: $s $t)
+  and
+    contradiction $i
+    not (uncontested $i)
+nothing-is-both-stated-and-denied: theorem (and ($i: $s $t) (not ($i: $s $t))) (uncontested $i)

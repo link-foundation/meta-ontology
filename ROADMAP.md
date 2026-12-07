@@ -54,9 +54,9 @@ on the first prototype alone.
 | R16 | `REQUIREMENTS.md`, `ROADMAP.md`, `docs/plan/` | ✅ |
 | R17 | Case study `docs/case-studies/issue-1/` | ✅ |
 | R1 | Survey of popular ontologies | ✅ (and imported, R28) |
-| R9 | `lino-objects-codec` integration | 🚧 the `codec` feature is reserved; the crate is not on crates.io |
-| R12 | Microservice | ⏳ (M3) |
-| R13 | WASM + React web app | ⏳ (M4); the WASM core exists (M6) |
+| R9 | `lino-objects-codec` integration | ✅ native `codec` feature and JS HTTP service |
+| R12 | Microservice | ✅ (M3) |
+| R13 | WASM + React web app | ✅ explorer and Pages workflow (M4) |
 
 ## Catalog contract and ingestion (issue #5, pull request #6) ✅
 
@@ -95,7 +95,7 @@ requirement with its verification in
 | R32 | The replaced notations and practices recorded as bad, better and best with the reasons ([`lessons.md`](docs/case-studies/issue-11/lessons.md)) | ✅ |
 | R33 | Every choice about meaning is a replaceable network: foundations, rules, policy, alignments, lexicons, the table of prefixes (`--prefix-table`), grammars and the parser | ✅ |
 | R34 | `kernel export` to N‑Triples, N‑Quads, Turtle and JSON‑LD, reading back as the same links; `kernel merge --spill` merges on disk, one input at a time | ✅ |
-| R35 | Plain text imported as tokens between positions; a chart parser written as six rules; grammars of English, Russian, Spanish and arithmetic as data | ✅ for the mechanism; 🚧 the grammars are small samples, not coverage of a language |
+| R35 | Plain text imported as tokens between positions; data-defined chart parser and sample grammars; parse and emit through the shared host API | ✅ for the mechanism and [finite round trips](docs/case-studies/issue-27/); 🚧 broader grammar and interpretation coverage |
 
 **Exit criteria for M6 (met):** `meta-ontology kernel conformance networks/conformance -n networks`
 and `node js/tests/conformance.mjs` pass the same corpus; `node js/tests/parity.mjs`
@@ -112,8 +112,10 @@ name defined twice; the audit lists one filed issue per affected repository.
   (`--spill`) merged every imported source, English WordNet, OpenCyc and the
   Gene Ontology included, into one network of 13,886,351 facts in 14 min at
   1.6 GB, with no conflict and every name defined once.
-- ConceptNet was read as a slice of its assertion table and Wikidata as a
-  sample of entities; their full dumps were not downloaded.
+- The [ConceptNet archive](docs/case-studies/issue-20/conceptnet.md) was
+  imported separately after the nine-source merge. The [Wikidata run](docs/case-studies/issue-20/wikidata.md)
+  exercised a sample of the pinned dump. The full joined merge and proof
+  closure still need a capacity and correctness check.
 
 ## Milestone M1 — Make the dictionary solid 🚧
 
@@ -131,7 +133,7 @@ first called "make the kernel solid"; the word *kernel* now means
 | A stricter tokenizer: contractions, hyphenation, irregular plurals, a CommonMark parser instead of line patterns | ⏳ |
 | `check-words` in CI over every Markdown file, not `README.md` alone (`check-words .` reports about 3,500 distinct words today, most of them in the changelog and the research notes) | ⏳ |
 | `check-words` over Rust doc comments and over the other languages of the lexicons | ⏳ |
-| `meta-ontology dot` / `graph --json` for drawing the dictionary | ⏳ superseded in part: `kernel normalize -n data` already prints the dictionary as links for any tool that reads `.lino` |
+| `meta-ontology dot` / `graph --json` for drawing the dictionary | ✅ native and JS CLI |
 
 **Exit:** `data/` needs no allowed English word; the scanner reads every
 documentation file of the repository.
@@ -147,7 +149,7 @@ Goal: deliver the full breadth of R2 and R3.
 | Mappings to Schema.org, OWL, RDF/RDFS, SKOS, SUMO, Wikidata, Cyc, Dublin Core and FOAF, under the names the importers write | ✅ |
 | The mappings are joined by the alignment network, so mapped classes are provably one class | ✅ for the top classes (`networks/alignments/upper.lino`); ⏳ below the top |
 | Exponent tables for the other seventeen of the twenty most spoken languages; `coverage provisional` where no authoritative table exists | ⏳ |
-| `meta-ontology mappings <name>` | ⏳ `show <name>` lists them today |
+| `meta-ontology mappings <name>` | ✅ native and JS CLI |
 
 **Exit:** all 65 primes have exponents in twenty languages; every mapped
 concept is aligned with its counterparts by data the kernel can prove with.

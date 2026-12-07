@@ -18,6 +18,7 @@ on:
       - 'scripts/smoke-containers.sh'
       - 'scripts/verify-ghcr.mjs'
       - 'experiments/issue-21/check-docker-context.py'
+      - 'experiments/issue-21/verify-ghcr.test.mjs'
   push:
     branches: [main]
 
@@ -43,6 +44,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
           toolchain: stable
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Test container registry verification
+        run: node --test --test-timeout=10000 experiments/issue-21/verify-ghcr.test.mjs
       - name: Verify the native Docker build context without compiling
         run: python3 experiments/issue-21/check-docker-context.py
       - run: |

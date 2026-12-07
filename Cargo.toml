@@ -92,6 +92,11 @@ name = "meaning_comparison"
 test = true
 
 [[example]]
+name = "ontology_roundtrip"
+required-features = ["importers"]
+test = true
+
+[[example]]
 name = "basic_usage"
 required-features = ["catalog"]
 

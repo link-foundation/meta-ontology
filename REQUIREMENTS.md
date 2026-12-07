@@ -24,7 +24,9 @@ Per‑requirement solutions and the tests that verify them are in
 and
 [docs/case-studies/issue-11/requirements-and-solutions.md](docs/case-studies/issue-11/requirements-and-solutions.md).
 The second file lists the requirements of issue #11 and of the review one by
-one as K1–K32; each group below names the ones it covers.
+one as K1–K32; each group below names the ones it covers. The
+[issue #27 requirement register](docs/case-studies/issue-27/requirements.md)
+tracks the later round-trip work and the remaining acceptance criteria.
 
 The notation `MUST` / `SHOULD` / `MAY` follows [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
@@ -335,6 +337,12 @@ line must be. One set of parsing rules **MUST** serve natural languages and
 formal ones alike; an ambiguous line **MUST** have one parse per reading,
 each with its derivation as proof; that every line of a text parses
 **MUST** be a statement the kernel can prove or refute.
+
+[Issue #27](https://github.com/link-foundation/meta-ontology/issues/27) also
+requires that a selected concrete tree can be emitted in its language. A
+claim of preserved meaning across languages needs an explicit interpretation
+and realization profile with a reparse or execution check. See the
+[round-trip case study](docs/case-studies/issue-27/).
 
 ## Follow-ups and historical audit (issue #20)
 

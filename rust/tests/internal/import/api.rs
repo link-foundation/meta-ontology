@@ -13,6 +13,139 @@ fn run(request: &Value) -> Value {
 }
 
 #[test]
+fn formal_and_natural_parse_trees_emit_and_reparse_with_the_same_grammar() {
+    let parser = include_str!("../../../../networks/grammar/parser.lino");
+    let english = include_str!("../../../../networks/grammar/en.lino");
+    let arithmetic = include_str!("../../../../networks/grammar/arithmetic.lino");
+    let network = json!({"parser": parser, "english": english, "arithmetic": arithmetic});
+    let result = run(&json!({
+        "command": "parse", "network": network, "context": "document",
+        "text": "John saw the man with a telescope.\n\n2+3*4"
+    }));
+    assert_eq!(result["verdict"], "proven", "{result}");
+    assert_eq!(result["complete"], true);
+    let lines = result["lines"].as_array().unwrap();
+    assert_eq!(lines[0]["segment"], "document.1");
+    assert_eq!(lines[1]["segment"], "document.3");
+    assert_eq!(lines[0]["readings"].as_array().unwrap().len(), 2);
+    assert_eq!(lines[1]["readings"].as_array().unwrap().len(), 1);
+    for (line, written) in lines
+        .iter()
+        .zip(["john saw the man with a telescope .", "2 + 3 * 4"])
+    {
+        for reading in line["readings"].as_array().unwrap() {
+            assert_eq!(reading["verdict"], "proven");
+            assert!(reading["trace"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|step| { step.as_str().unwrap().contains("by parser.whole") }));
+            let emitted = run(&json!({"command": "emit", "tree": reading["tree"]}));
+            assert_eq!(emitted["text"], written, "{emitted}");
+            let reparsed = run(&json!({
+                "command": "parse", "network": network, "text": emitted["text"]
+            }));
+            assert!(reparsed["lines"][0]["readings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|candidate| candidate["tree"] == reading["tree"]));
+        }
+    }
+}
+
+#[test]
+fn parse_distinguishes_closed_world_rejection_from_an_unfinished_closure() {
+    let network = json!({
+        "parser": include_str!("../../../../networks/grammar/parser.lino"),
+        "english": include_str!("../../../../networks/grammar/en.lino"),
+    });
+    let mut request = json!({"command": "parse", "network": network, "text": "the john."});
+    let no_reading = run(&request);
+    assert_eq!(no_reading["verdict"], "unknown");
+    assert_eq!(no_reading["complete"], true);
+    assert_eq!(no_reading["lines"][0]["readings"], json!([]));
+
+    request["foundations"] = json!(concat!(
+        include_str!("../../../../networks/foundations/closed-world.lino"),
+        "\nlimited: foundation limited\n  extends closed-world\n  max-rounds 1\n",
+    ));
+    request["foundation"] = json!("closed-world");
+    let rejected = run(&request);
+    assert_eq!(rejected["verdict"], "refuted");
+    assert_eq!(rejected["lines"][0]["segment"], "text.1");
+
+    request["foundation"] = json!("limited");
+    let bounded = run(&request);
+    assert_eq!(bounded["verdict"], "unknown");
+    assert_eq!(bounded["complete"], false);
+    assert_eq!(bounded["lines"][0]["reason"], "resource-bound");
+}
+
+#[test]
+fn parse_rejects_reuse_of_existing_text_positions() {
+    let mut request = json!({
+        "command": "parse",
+        "network": [
+            {"name": "parser", "text": include_str!("../../../../networks/grammar/parser.lino")},
+            {"name": "english", "text": include_str!("../../../../networks/grammar/en.lino")},
+            {"name": "text", "format": "text", "text": "The cat sleeps."}
+        ],
+        "text": "The dog runs."
+    });
+    let collision = run(&request);
+    assert_eq!(collision["ok"], false, "{collision}");
+    assert!(collision["error"].as_str().unwrap().contains("text.1"));
+
+    request["context"] = json!("next");
+    let fresh = run(&request);
+    assert_eq!(fresh["lines"][0]["segment"], "next.1");
+    let readings = fresh["lines"][0]["readings"].as_array().unwrap();
+    assert_eq!(readings.len(), 1, "{fresh}");
+    let emitted = run(&json!({"command": "emit", "tree": readings[0]["tree"]}));
+    assert_eq!(emitted["text"], "the dog runs .");
+}
+
+#[test]
+fn emission_validates_lexical_leaves_and_preserves_non_ascii_and_escaped_tokens() {
+    let tree = "(sentence (word café) (symbol \\$) (symbol \\\\) (symbol .))";
+    let emitted = run(&json!({"command": "emit", "tree": tree}));
+    assert_eq!(
+        emitted["tokens"],
+        json!(["café", "$", "\\", "."]),
+        "{emitted}"
+    );
+    for malformed in [
+        "(word $variable)",
+        "(word 'two tokens')",
+        "(word)",
+        "(root word (word cat))",
+    ] {
+        assert_eq!(
+            run(&json!({"command": "emit", "tree": malformed}))["ok"],
+            false
+        );
+    }
+}
+
+#[test]
+fn emission_keeps_a_lexical_bom_when_reimported_at_the_start_of_text() {
+    let token = '\u{feff}';
+    let network = json!({
+        "parser": include_str!("../../../../networks/grammar/parser.lino"),
+        "markers": format!("(markers (start marker))\n('{token}' (category marker))"),
+    });
+    let parsed =
+        run(&json!({"command": "parse", "network": network, "text": format!("{token}{token}")}));
+    assert_eq!(parsed["verdict"], "proven", "{parsed}");
+    let tree = &parsed["lines"][0]["readings"][0]["tree"];
+    let emitted = run(&json!({"command": "emit", "tree": tree}));
+    assert_eq!(emitted["tokens"], json!([token.to_string()]));
+    let reparsed = run(&json!({"command": "parse", "network": network, "text": emitted["text"]}));
+    assert_eq!(reparsed["lines"][0]["readings"][0]["tree"], *tree);
+}
+
+#[test]
 fn rdfs_entailment_survives_a_dataset_round_trip_with_scoped_blank_nodes() {
     let network = json!([
         { "name": "course", "format": "turtle", "text": concat!(
