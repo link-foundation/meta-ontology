@@ -55,8 +55,12 @@ target/debug/meta-ontology kernel conformance "$baseline/networks/conformance/se
 In the importer host API a `parse` request takes a `network` and UTF-8 `text`.
 The network supplies the existing chart rules, a grammar with a start
 category, and optionally a selected foundation. The importer starts one
-segment per nonblank line. A segment returns `readings`, each with a ground
-Links Notation `tree`, a `verdict`, a `reason`, and a proof `trace`.
+segment per nonblank line. An explicit `context` or native `--context` can
+name the new segments and positions when the network already contains
+parsed inputs. The host rejects overlapping positions to keep earlier text
+from providing readings for the new document. Each segment's `readings`
+contain a ground Links Notation `tree`, a `verdict`, a `reason`, and a proof
+`trace` for each alternative.
 The result also reports a verdict for every line together and whether the
 bounded closure completed. At the fixed point a line without a reading
 follows the foundation's treatment of absent evidence. An unfinished
@@ -81,7 +85,8 @@ target/debug/meta-ontology kernel emit "$tree" --json
 These commands also run through the same JSON API as the JavaScript CLI,
 WebAssembly, and the HTTP kernel route. [Parity tests](../../../js/tests/parity.mjs)
 compare native and WebAssembly responses for the ambiguous English sentence,
-formal arithmetic, emission, and malformed tree rejection.
+formal arithmetic, overlapping input positions, and valid and invalid
+emission, including a byte-order mark used as a lexical token.
 
 The [round-trip profile](../../../examples/ontology-roundtrip/profile.lino)
 shows the additional data needed to preserve meaning across languages.

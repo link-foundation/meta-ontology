@@ -146,6 +146,9 @@ pub enum KernelCmd {
     Parse {
         /// UTF-8 input file or `-` for stdin.
         file: String,
+        /// Prefix for the input segments and positions (default `text`).
+        #[arg(long)]
+        context: Option<String>,
         /// Keep token case when consulting the grammar.
         #[arg(long)]
         keep_case: bool,

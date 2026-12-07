@@ -83,6 +83,30 @@ fn parse_distinguishes_closed_world_rejection_from_an_unfinished_closure() {
 }
 
 #[test]
+fn parse_rejects_reuse_of_existing_text_positions() {
+    let mut request = json!({
+        "command": "parse",
+        "network": [
+            {"name": "parser", "text": include_str!("../../../../networks/grammar/parser.lino")},
+            {"name": "english", "text": include_str!("../../../../networks/grammar/en.lino")},
+            {"name": "text", "format": "text", "text": "The cat sleeps."}
+        ],
+        "text": "The dog runs."
+    });
+    let collision = run(&request);
+    assert_eq!(collision["ok"], false, "{collision}");
+    assert!(collision["error"].as_str().unwrap().contains("text.1"));
+
+    request["context"] = json!("next");
+    let fresh = run(&request);
+    assert_eq!(fresh["lines"][0]["segment"], "next.1");
+    let readings = fresh["lines"][0]["readings"].as_array().unwrap();
+    assert_eq!(readings.len(), 1, "{fresh}");
+    let emitted = run(&json!({"command": "emit", "tree": readings[0]["tree"]}));
+    assert_eq!(emitted["text"], "the dog runs .");
+}
+
+#[test]
 fn emission_validates_lexical_leaves_and_preserves_non_ascii_and_escaped_tokens() {
     let tree = "(sentence (word café) (symbol \\$) (symbol \\\\) (symbol .))";
     let emitted = run(&json!({"command": "emit", "tree": tree}));
@@ -102,6 +126,23 @@ fn emission_validates_lexical_leaves_and_preserves_non_ascii_and_escaped_tokens(
             false
         );
     }
+}
+
+#[test]
+fn emission_keeps_a_lexical_bom_when_reimported_at_the_start_of_text() {
+    let token = '\u{feff}';
+    let network = json!({
+        "parser": include_str!("../../../../networks/grammar/parser.lino"),
+        "markers": format!("(markers (start marker))\n('{token}' (category marker))"),
+    });
+    let parsed =
+        run(&json!({"command": "parse", "network": network, "text": format!("{token}{token}")}));
+    assert_eq!(parsed["verdict"], "proven", "{parsed}");
+    let tree = &parsed["lines"][0]["readings"][0]["tree"];
+    let emitted = run(&json!({"command": "emit", "tree": tree}));
+    assert_eq!(emitted["tokens"], json!([token.to_string()]));
+    let reparsed = run(&json!({"command": "parse", "network": network, "text": emitted["text"]}));
+    assert_eq!(reparsed["lines"][0]["readings"][0]["tree"], *tree);
 }
 
 #[test]

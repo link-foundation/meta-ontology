@@ -24,6 +24,17 @@ pub(super) fn parse(
     let mut options = Options::named(context);
     options.keep_case = keep_case;
     let document = import(Format::Text, text, &options).map_err(|error| error.to_string())?;
+    let shape = Term::name("shape");
+    for (_, link) in &document.links {
+        // Token shapes describe shared vocabulary. The other links describe
+        // this input's own lines and positions, which must be fresh.
+        if property_of(link) != Some(&shape) && network.with_source(&link.source).next().is_some() {
+            return Err(format!(
+                "the input position or segment `{}` already exists. Choose a fresh `context`",
+                link.source
+            ));
+        }
+    }
     let begins = Term::name("begins");
     let mut segments = Vec::new();
     for (name, link) in document.links {
@@ -136,7 +147,12 @@ pub(super) fn emit(tree: &str) -> Result<Value, String> {
     }
     let mut words = Vec::new();
     leaves(&tree, &mut words)?;
-    let text = words.join(" ");
+    let mut text = words.join(" ");
+    // At the start of a document the importer treats this code point as
+    // the encoding marker. A leading space keeps a lexical occurrence.
+    if text.starts_with('\u{feff}') {
+        text.insert(0, ' ');
+    }
     // Whitespace usually delimits tokens. A standalone combining mark can
     // attach to it, so verify the finished serialization as well.
     if tokens(&text) != words {

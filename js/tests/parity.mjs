@@ -91,8 +91,18 @@ export function parityRequests() {
       },
       text: 'John saw the man with a telescope.\n\n2+3*4',
     },
+    {
+      command: 'parse',
+      network: [
+        { name: 'parser', text: grammar('parser.lino') },
+        { name: 'english', text: grammar('en.lino') },
+        { name: 'text', format: 'text', text: 'The cat sleeps.' },
+      ],
+      text: 'The dog runs.',
+    },
     { command: 'emit', tree: '(sentence (word café) (symbol .))' },
     { command: 'emit', tree: "(word 'two tokens')" },
+    { command: 'emit', tree: '(marker \uFEFF)' },
     { command: 'merge', inputs: [...zfc, ...afa], policy },
     {
       command: 'render',

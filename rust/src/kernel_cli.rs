@@ -679,6 +679,7 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
         KernelCmd::Api => run_api(),
         KernelCmd::Parse {
             file,
+            context,
             keep_case,
             net,
         } => {
@@ -694,6 +695,9 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
             match source {
                 Ok(source) => req["text"] = json!(source),
                 Err(error) => return fail(&format!("{file}: {error}")),
+            }
+            if let Some(context) = context {
+                req["context"] = json!(context);
             }
             req["keep_case"] = json!(keep_case);
             let response = run_value(&req);
