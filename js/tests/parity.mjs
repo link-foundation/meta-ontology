@@ -56,6 +56,7 @@ export function parityRequests() {
   ]);
   const declared = '@prefix ex: <http://example.org/vocab#> .\nex:a ex:knows ex:b .\n';
   const policy = readFileSync(path.join(root, 'networks', 'policies', 'merge.lino'), 'utf8');
+  const grammar = (name) => readFileSync(path.join(root, 'networks', 'grammar', name), 'utf8');
   const requests = [
     { command: 'version' },
     ...groundingRequests(),
@@ -81,6 +82,17 @@ export function parityRequests() {
       contexts: ['theories.afa'],
     },
     { command: 'derive', network: zfc, max_facts: 50 },
+    {
+      command: 'parse',
+      network: {
+        parser: grammar('parser.lino'),
+        english: grammar('en.lino'),
+        arithmetic: grammar('arithmetic.lino'),
+      },
+      text: 'John saw the man with a telescope.\n\n2+3*4',
+    },
+    { command: 'emit', tree: '(sentence (word café) (symbol .))' },
+    { command: 'emit', tree: "(word 'two tokens')" },
     { command: 'merge', inputs: [...zfc, ...afa], policy },
     {
       command: 'render',

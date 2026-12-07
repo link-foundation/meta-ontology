@@ -677,6 +677,44 @@ pub fn run(cmd: KernelCmd) -> ExitCode {
             );
         }),
         KernelCmd::Api => run_api(),
+        KernelCmd::Parse {
+            file,
+            keep_case,
+            net,
+        } => {
+            let mut req = match request("parse", &net) {
+                Ok(req) => req,
+                Err(error) => return fail(&error),
+            };
+            let source = if file == "-" {
+                std::io::read_to_string(std::io::stdin())
+            } else {
+                std::fs::read_to_string(&file)
+            };
+            match source {
+                Ok(source) => req["text"] = json!(source),
+                Err(error) => return fail(&format!("{file}: {error}")),
+            }
+            req["keep_case"] = json!(keep_case);
+            let response = run_value(&req);
+            finish(&response, net.json, |r| {
+                println!("{}", text(&r["verdict"]));
+                if let Some(lines) = r["lines"].as_array() {
+                    for line in lines {
+                        println!("{} {}", text(&line["segment"]), text(&line["verdict"]));
+                        if let Some(readings) = line["readings"].as_array() {
+                            for reading in readings {
+                                println!("  {}", text(&reading["tree"]));
+                            }
+                        }
+                    }
+                }
+            })
+        }
+        KernelCmd::Emit { tree, json } => {
+            let response = run_value(&json!({ "command": "emit", "tree": tree }));
+            finish(&response, json, |r| println!("{}", text(&r["text"])))
+        }
         KernelCmd::Import {
             file,
             format,

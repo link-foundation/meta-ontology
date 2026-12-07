@@ -72,7 +72,7 @@ fn numeric(g: &str) -> bool {
 /// The tokens of one line, read one grapheme (a character with the marks
 /// that combine with it) at a time, so that a word written with combining
 /// marks is one token.
-fn tokens(line: &str) -> Vec<&str> {
+pub(super) fn tokens(line: &str) -> Vec<&str> {
     let graphemes: Vec<(usize, &str)> = line.grapheme_indices(true).collect();
     let mut out = Vec::new();
     let mut at = 0;

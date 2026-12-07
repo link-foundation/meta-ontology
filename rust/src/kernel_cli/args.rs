@@ -142,6 +142,24 @@ pub enum KernelCmd {
     /// List the foreign formats `import` reads, one per line, and on standard
     /// error those `export` writes.
     Formats,
+    /// Parse each nonblank line using the supplied chart parser and grammar.
+    Parse {
+        /// UTF-8 input file or `-` for stdin.
+        file: String,
+        /// Keep token case when consulting the grammar.
+        #[arg(long)]
+        keep_case: bool,
+        #[command(flatten)]
+        net: NetworkArgs,
+    },
+    /// Emit the tokens of one concrete parse tree with canonical spaces.
+    Emit {
+        /// A ground Links Notation tree from `parse`.
+        tree: String,
+        /// Print tokens as well as text in the JSON API response.
+        #[arg(long)]
+        json: bool,
+    },
     /// Write a network as RDF: ntriples, nquads, turtle or jsonld.
     ///
     /// Each description `(s (p o))` is the triple `s p o`, with the IRIs an

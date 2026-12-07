@@ -76,6 +76,7 @@ pub mod prefixes;
 pub mod rdfxml;
 pub mod scan;
 pub mod spill;
+mod syntax;
 pub mod text;
 pub mod turtle;
 pub mod wikidata;
