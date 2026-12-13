@@ -72,10 +72,22 @@ globalThis.fetch = async (url) => {
 
     result = run(
       ["preflight", "--if-crate-unpublished"],
-      [["https://crates.io/", 200]],
+      [["https://crates.io/", 200, { version: { num: "0.19.0" } }]],
     );
     assert.equal(result.status, 0, result.stderr);
     result = run(["preflight"], [[url + "/0.19.0", 200]]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Unexpected npm version metadata/);
+    result = run(
+      ["preflight"],
+      [
+        [
+          url + "/0.19.0",
+          200,
+          { name: "meta-ontology-kernel", version: "0.19.0" },
+        ],
+      ],
+    );
     assert.equal(result.status, 0, result.stderr);
     result = run(["preflight", "--next"], [packageMissing], {
       NODE_AUTH_TOKEN: "test-token",
@@ -87,7 +99,7 @@ globalThis.fetch = async (url) => {
       ["preflight"],
       [
         versionMissing,
-        [url, 200],
+        [url, 200, { name: "meta-ontology-kernel" }],
         ["https://identity.invalid/", 200, { value: "test-identity" }],
         [
           "https://registry.npmjs.org/-/npm/v1/oidc/",

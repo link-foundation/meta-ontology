@@ -740,6 +740,9 @@ jobs:
         run: rust-script scripts/create-github-release.rs --release-version "$RELEASE_VERSION" --repository "$GITHUB_REPOSITORY"
   bootstrap-release:
     name: Bootstrap crates.io
+    concurrency:
+      group: registry-release
+      cancel-in-progress: false
     needs: [build, dependency-audit, crates-preflight]
     if: |
       always() && !cancelled() &&
@@ -767,9 +770,19 @@ jobs:
             exit 1
           fi
           VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-          STATUS=$(curl --silent --show-error --user-agent 'meta-ontology-release-bootstrap (https://github.com/link-foundation/meta-ontology)' --output /tmp/crate-version.json --write-out '%{http_code}' "https://crates.io/api/v1/crates/meta-ontology/$VERSION")
+          RESPONSE=$(mktemp "$RUNNER_TEMP/crate-version.XXXXXX")
+          trap 'rm -f -- "$RESPONSE"' EXIT
+          STATUS=$(curl --silent --show-error --connect-timeout 5 --max-time 15 \
+            --user-agent 'meta-ontology-release-bootstrap (https://github.com/link-foundation/meta-ontology)' \
+            --output "$RESPONSE" --write-out '%{http_code}' "https://crates.io/api/v1/crates/meta-ontology/$VERSION")
           case "$STATUS" in
-            200) echo "Version $VERSION is already published; continuing with publisher registration." ;;
+            200)
+              if ! python3 -c 'import json, sys; sys.exit(json.load(open(sys.argv[1]))["version"]["num"] != sys.argv[2])' "$RESPONSE" "$VERSION"; then
+                echo '::error::Unexpected crates.io version metadata.'
+                exit 1
+              fi
+              echo "Version $VERSION is already published; continuing with publisher registration."
+              ;;
             404) cargo publish --locked ;;
             *) echo "::error::Cannot verify registry state: HTTP $STATUS"; exit 1 ;;
           esac
@@ -888,6 +901,9 @@ jobs:
           node js/scripts/release.mjs preflight "${args[@]}"
   publish-js:
     name: Publish JavaScript to npm
+    concurrency:
+      group: npm-registry-release
+      cancel-in-progress: false
     needs: [auto-release, manual-release, release-javascript, dependency-audit, npm-preflight, build]
     if: |
       !cancelled() && needs.build.result == 'success' && needs.dependency-audit.result == 'success' &&
@@ -916,7 +932,6 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: node js/scripts/release.mjs preflight
       - name: Download the immutable checked release archive
-        if: steps.npm.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -929,7 +944,6 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: node js/scripts/release.mjs publish registry-package
       - name: Confirm the published archive anonymously
-        if: steps.npm.outputs.publish == 'true'
         run: node js/scripts/release.mjs verify registry-package
   pages-artifact:
     name: Build documentation and Pages artifact

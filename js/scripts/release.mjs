@@ -75,13 +75,22 @@ async function preflight(mode) {
         headers: { 'user-agent': `meta-ontology-release (https://github.com/${repo})` },
       },
     );
-    if (source.status === 200) return false;
+    if (source.status === 200) {
+      const metadata = await source.json();
+      if (metadata.version?.num !== version)
+        throw new Error('Unexpected crates.io version metadata');
+      return false;
+    }
     if (source.status !== 404)
       throw new Error(`crates.io version lookup returned HTTP ${source.status}`);
   }
   if (mode !== '--next') {
     const published = await request('npm version lookup', `${packageUrl}/${version}`);
     if (published.status === 200) {
+      const metadata = await published.json();
+      if (metadata.name !== manifest.name || metadata.version !== version) {
+        throw new Error('Unexpected npm version metadata');
+      }
       console.log(`${manifest.name}@${version} already exists`);
       return false;
     }
@@ -93,6 +102,9 @@ async function preflight(mode) {
   });
   if (![200, 404].includes(existing.status))
     throw new Error(`npm registry package lookup returned HTTP ${existing.status}`);
+  if (existing.status === 200 && (await existing.json()).name !== manifest.name) {
+    throw new Error('Unexpected npm package metadata');
+  }
   if (process.env.NODE_AUTH_TOKEN) {
     npm('whoami', '--registry', registry, '--fetch-timeout=15000', '--fetch-retries=1');
   } else if (existing.status === 404) {
