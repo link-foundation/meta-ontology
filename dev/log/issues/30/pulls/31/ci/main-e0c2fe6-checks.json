@@ -1,0 +1,176 @@
+[
+  {
+    "name": "Publish JavaScript to npm",
+    "status": "completed",
+    "conclusion": "failure",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151291826170"
+  },
+  {
+    "name": "Attach installable JavaScript release",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151291826138"
+  },
+  {
+    "name": "Deploy API Docs and Ontology Explorer",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151290501385"
+  },
+  {
+    "name": "Bootstrap crates.io",
+    "status": "completed",
+    "conclusion": "skipped",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151290059466"
+  },
+  {
+    "name": "Instant Release",
+    "status": "completed",
+    "conclusion": "skipped",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151290058691"
+  },
+  {
+    "name": "Auto Release",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151290057397"
+  },
+  {
+    "name": "Build documentation and Pages artifact",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151290057252"
+  },
+  {
+    "name": "Verify anonymous image and chart access",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580302/job/151287441295"
+  },
+  {
+    "name": "Build Package",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151287103079"
+  },
+  {
+    "name": "Publish multi-architecture images and Helm chart",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580302/job/151283656310"
+  },
+  {
+    "name": "Installed package (Node 22.11.0)",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151283468548"
+  },
+  {
+    "name": "Installed package (Node 24)",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151283468479"
+  },
+  {
+    "name": "Test both container runtimes (arm64)",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580302/job/151280192754"
+  },
+  {
+    "name": "Test both container runtimes (amd64)",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580302/job/151280192727"
+  },
+  {
+    "name": "Changelog Fragment Check",
+    "status": "completed",
+    "conclusion": "skipped",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151279680000"
+  },
+  {
+    "name": "Test (ubuntu-24.04)",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151279679341"
+  },
+  {
+    "name": "Test (windows-2025)",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151279679197"
+  },
+  {
+    "name": "Kernel Parity (Rust/WASM/JS)",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151279679125"
+  },
+  {
+    "name": "Test (macos-15)",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151279679093"
+  },
+  {
+    "name": "Lint and Format Check",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151279678858"
+  },
+  {
+    "name": "Ontology Word Coverage",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151279678838"
+  },
+  {
+    "name": "Code Coverage",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151279678832"
+  },
+  {
+    "name": "Create Changelog PR",
+    "status": "completed",
+    "conclusion": "skipped",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151279415752"
+  },
+  {
+    "name": "Version Modification Check",
+    "status": "completed",
+    "conclusion": "skipped",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151279371698"
+  },
+  {
+    "name": "Documentation structure and internal links",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580382/job/151279370298"
+  },
+  {
+    "name": "quality",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580352/job/151279370156"
+  },
+  {
+    "name": "Detect Changes",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580481/job/151279370108"
+  },
+  {
+    "name": "Verify container publisher access",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580302/job/151279370052"
+  },
+  {
+    "name": "Validate Compose and Helm contracts",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/link-foundation/meta-ontology/actions/runs/49176580302/job/151279369671"
+  }
+]
