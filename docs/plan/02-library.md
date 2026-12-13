@@ -55,7 +55,8 @@ pub struct Definition {
 pub struct Mapping {
     /// The name an importer writes for the foreign term, e.g. "schema.Thing".
     pub external: String,
-    /// "~" equivalent (default), "<" narrower than, ">" broader than.
+    /// "~" equivalent (default), "<" narrower than, ">" broader than,
+    /// or "value_of" for values named by an external property.
     pub kind: String,
 }
 ```

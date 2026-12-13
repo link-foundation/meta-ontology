@@ -332,6 +332,20 @@ fn conformance_runs_suites_against_a_base_network() {
 }
 
 #[test]
+fn redaction_composition_uses_the_shipped_catalog_ontology() {
+    let out = kernel(&[
+        "conformance",
+        "js/examples/redaction.lino",
+        "-n",
+        "networks",
+        "-n",
+        "data.concepts.redaction=data/concepts/redaction.lino",
+    ]);
+    assert!(out.status.success(), "{}{}", stdout(&out), stderr(&out));
+    assert!(stdout(&out).contains("ok sensitivity-and-decisions-are-contextual"));
+}
+
+#[test]
 fn api_answers_one_json_response_per_request_line() {
     use std::io::Write as _;
     use std::process::Stdio;

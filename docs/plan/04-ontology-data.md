@@ -20,7 +20,8 @@ data/
 │       ├── es.lino                # Spanish
 │       └── ru.lino                # Russian
 ├── concepts/
-│   └── core.lino                  # self-referential concepts and their mappings
+│   ├── core.lino                  # self-referential concepts and their mappings
+│   └── redaction.lino             # contact, credential and redaction concepts
 ├── catalog.lino                   # catalog concepts, governance, relationships
 ├── allowlist.lino                 # proper nouns and terms that need no concept
 └── allowlist-english.lino         # common English words
@@ -92,6 +93,8 @@ thing
 
 A description that is not a field is a typed relationship between two
 concepts: `defines concept` above, or `related concept` under `link`.
+The [contact and credential guide](../redaction.md) documents the typed
+relationships for contact channels, credentials, assessments and decisions.
 
 ### Mappings
 
@@ -106,8 +109,10 @@ the one the importers write: a well‑known prefix, a dot, the local name
 (`schema.Thing`, `owl.Thing`, `rdfs.label`, `wd.Q35120`, `wdt.P31`,
 `sumo.Entity`, `skos.Concept`, `dcterms.identifier`, `foaf.name`). The
 prefixes are `meta_ontology::import::names::WELL_KNOWN`, and a test refuses a
-mapping whose prefix is not in that table. An optional last word gives the
-kind: `~` equivalent (the default), `<` narrower than, `>` broader than.
+mapping whose prefix is not in that table. Use `~` for equivalent (the
+default), `<` for narrower than, or `>` for broader than. Use `value_of`
+when the external term is a property whose value can denote an instance of
+the local concept.
 
 Because the names are the importers' names, a mapping and an imported
 ontology meet in the same link, and `networks/alignments/upper.lino` lets the
@@ -176,7 +181,7 @@ Each rule is kept by a test over the shipped files
 
 `meta-ontology validate` checks the catalog contract (identities,
 relationships, provenance, governance) and prints
-`valid: schema v1, 113 concepts, 3 relationships` for the shipped data.
+`valid: schema v1, 135 concepts, 24 relationships` for the shipped data.
 
 ## Versioning data files
 

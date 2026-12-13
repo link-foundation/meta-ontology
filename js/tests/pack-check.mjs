@@ -62,6 +62,7 @@ try {
     'LICENSE',
     'README.md',
     'catalog.json',
+    'examples/redaction.lino',
     'kernel.wasm',
     'networks.json',
     'package.json',
@@ -97,6 +98,11 @@ try {
     path.join(consumer, 'smoke.mjs'),
   );
   process.stdout.write(run(process.execPath, ['smoke.mjs'], consumer));
+  await cp(
+    path.join(here, '..', 'examples', 'redaction', 'installed.mjs'),
+    path.join(consumer, 'redaction.mjs'),
+  );
+  process.stdout.write(run(process.execPath, ['redaction.mjs'], consumer));
   const installed = path.join(consumer, 'node_modules', ...manifest.name.split('/'));
   const concept = JSON.parse(run(process.execPath, ['src/cli.mjs', 'show', 'thing'], installed));
   assert.equal(concept.name, 'thing');

@@ -24,7 +24,8 @@
     "./kernel.wasm": "./kernel.wasm",
     "./catalog.json": "./catalog.json",
     "./schema.json": "./schema.json",
-    "./networks.json": "./networks.json"
+    "./networks.json": "./networks.json",
+    "./examples/redaction.lino": "./examples/redaction.lino"
   },
   "files": [
     "src/*.mjs",
@@ -34,7 +35,8 @@
     "networks.json",
     "README.md",
     "LICENSE",
-    "networks/"
+    "networks/",
+    "examples/redaction.lino"
   ],
   "scripts": {
     "build": "cargo build --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm --manifest-path ../Cargo.toml",
