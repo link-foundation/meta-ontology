@@ -52,7 +52,7 @@ es
 ru
 
 $ meta-ontology validate
-valid: schema v1, 113 concepts, 3 relationships
+valid: schema v1, 135 concepts, 24 relationships
 
 $ meta-ontology check-words README.md
 ok: every word in README.md is covered

@@ -1,0 +1,119 @@
+# Contact channels and the values that identify them.
+contact_point: concept contact_point
+  label Contact point
+  origin lino
+  definition contact_point is a way to contact someone or an organization for a purpose
+  mapping schema.ContactPoint
+  has_channel contact_channel
+contact_channel: concept contact_channel
+  label Contact channel
+  origin lino
+  definition contact_channel is an address or service used to reach someone or an organization
+mailbox: concept mailbox
+  label Mailbox
+  origin lino
+  definition mailbox is a contact_channel that receives electronic mail
+  narrower contact_channel
+  mapping foaf.mbox value_of
+email_address: concept email_address
+  label Email address
+  origin lino
+  definition email_address is an address used to send electronic mail to a mailbox
+  narrower contact_channel
+  identifies mailbox
+  mapping schema.email value_of
+telephone_number: concept telephone_number
+  label Telephone number
+  alias phone_number
+  origin lino
+  definition telephone_number is a contact_channel expressed as a number used to reach someone by telephone
+  narrower contact_channel
+  mapping schema.telephone value_of
+
+# What a credential proves, what it is used for, and who issued it.
+authentication_credential: concept authentication_credential
+  label Authentication credential
+  origin lino
+  definition authentication_credential is evidence used to verify an authentication_identifier or gain access when it is presented or its control is shown
+  authenticates authentication_identifier
+  has_purpose credential_purpose
+authentication_identifier: concept authentication_identifier
+  label Authentication identifier
+  origin lino
+  definition authentication_identifier is a reference to an account service or key used in authentication
+credential_purpose: concept credential_purpose
+  label Credential purpose
+  origin lino
+  definition credential_purpose is the intended use of an authentication_credential
+credential_provider: concept credential_provider
+  label Credential provider
+  origin lino
+  definition credential_provider is someone or an organization that issues a credential
+bearer_token: concept bearer_token
+  label Bearer token
+  origin lino
+  definition bearer_token is an authentication_credential that can be used by whoever presents it without separate proof of control of a key
+  narrower authentication_credential
+provider_token: concept provider_token
+  label Provider token
+  origin lino
+  definition provider_token is an authentication_credential issued by a credential_provider
+  narrower authentication_credential
+  issued_by credential_provider
+private_key: concept private_key
+  label Private key
+  origin lino
+  definition private_key is the secret part of a cryptographic key pair
+authentication_private_key: concept authentication_private_key
+  label Authentication private key
+  origin lino
+  definition authentication_private_key is a private_key whose control is used as evidence in authentication
+  narrower private_key
+  narrower authentication_credential
+
+# Assessments and decisions concern an occurrence in a context.
+personal_information: concept personal_information
+  label Personal information
+  origin lino
+  definition personal_information is data about someone who can be identified
+sensitive_personal_information: concept sensitive_personal_information
+  label Sensitive personal information
+  origin lino
+  definition sensitive_personal_information is personal_information whose use or disclosure can harm someone in a processing_context
+  narrower personal_information
+data_occurrence: concept data_occurrence
+  label Data occurrence
+  origin lino
+  definition data_occurrence is a particular instance of data in a source
+  denotes thing
+processing_context: concept processing_context
+  label Processing context
+  origin lino
+  definition processing_context is the setting in which an application uses or discloses data
+sensitivity_level: concept sensitivity_level
+  label Sensitivity level
+  origin lino
+  definition sensitivity_level describes the risk of using or disclosing data in a processing_context
+sensitivity_assessment: concept sensitivity_assessment
+  label Sensitivity assessment
+  origin lino
+  definition sensitivity_assessment assigns a sensitivity_level to a data_occurrence in a processing_context
+  applies_to data_occurrence
+  in_context processing_context
+  has_sensitivity sensitivity_level
+redaction_policy: concept redaction_policy
+  label Redaction policy
+  origin lino
+  definition redaction_policy is a set of rules for what data an application can show in a processing_context
+redaction_action: concept redaction_action
+  label Redaction action
+  origin lino
+  definition redaction_action says how to keep hide or change data before disclosure
+redaction_decision: concept redaction_decision
+  label Redaction decision
+  origin lino
+  definition redaction_decision selects a redaction_action for a data_occurrence in a processing_context under a redaction_policy
+  applies_to data_occurrence
+  in_context processing_context
+  under_policy redaction_policy
+  has_action redaction_action

@@ -151,7 +151,24 @@ impl Relationship {
     fn kind_is_supported(&self) -> bool {
         matches!(
             self.kind.as_str(),
-            "defines" | "equivalent" | "broader" | "narrower" | "related"
+            "defines"
+                | "equivalent"
+                | "broader"
+                | "narrower"
+                | "related"
+                // Contact and credential associations.
+                | "has_channel"
+                | "identifies"
+                | "authenticates"
+                | "has_purpose"
+                | "issued_by"
+                // Occurrence-level assessment and policy associations.
+                | "denotes"
+                | "applies_to"
+                | "in_context"
+                | "has_sensitivity"
+                | "under_policy"
+                | "has_action"
         )
     }
 }

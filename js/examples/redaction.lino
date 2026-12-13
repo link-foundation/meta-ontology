@@ -1,0 +1,151 @@
+# Compose with data.concepts.redaction from the packaged network index.
+# A caller supplies the classifications and normalized values of its captures.
+case captures-from-json-and-prose-share-a-contact-meaning
+  include data.concepts.redaction
+  given contact-record
+    json-capture
+      rdf.type data_occurrence
+      surface 'support@example.test'
+      denotes support-address
+    prose-capture
+      rdf.type data_occurrence
+      surface 'Support <support@example.test>'
+      denotes support-address
+    support-address
+      rdf.type email_address
+      identifies support-mailbox
+    support-mailbox
+      rdf.type mailbox
+    support-number
+      rdf.type telephone_number
+    support-contact
+      rdf.type contact_point
+      has_channel support-mailbox
+      has_channel support-number
+    redaction.capture-type: rule (and ($capture (denotes $value)) ($value (rdf.type $kind))) ($capture (capture_type $kind))
+    redaction.capture-contact:
+      rule
+      and
+        $capture (denotes $address)
+        $address (identifies $mailbox)
+        $contact (has_channel $mailbox)
+      $capture (capture_contact $contact)
+  expect (prove (json-capture (capture_type email_address))) proven
+  expect (prove (prose-capture (capture_type email_address))) proven
+  expect (prove (json-capture (capture_contact support-contact))) proven
+  expect (prove (prose-capture (capture_contact support-contact))) proven
+  expect (prove (support-address (identifies support-mailbox))) proven
+  expect (prove (support-contact (has_channel support-mailbox))) proven
+  expect (prove (support-contact (has_channel support-number))) proven
+  expect (prove (contact_point (has_channel contact_channel))) proven
+  expect (prove (email_address (identifies mailbox))) proven
+  expect (prove (mailbox (mapping foaf.mbox value_of))) proven
+
+case provider-bearer-credential-and-authentication-key
+  include data.concepts.redaction
+  given credentials-from-a-parser
+    token-capture
+      rdf.type data_occurrence
+      surface demo-provider-v1-example-only
+      denotes demo-token
+    demo-token
+      rdf.type provider_token
+      rdf.type bearer_token
+      issued_by demo-provider
+      authenticates deployment-account
+      has_purpose read-build-reports
+    demo-provider
+      rdf.type credential_provider
+    deployment-account
+      rdf.type authentication_identifier
+    read-build-reports
+      rdf.type credential_purpose
+    signing-key
+      rdf.type private_key
+    login-key
+      rdf.type authentication_private_key
+      authenticates deployment-account
+    redaction.subtype: rule (and ($value (rdf.type $type)) ($type (narrower $parent))) ($value (rdf.type $parent))
+  expect (prove (demo-token (rdf.type authentication_credential))) proven
+  expect (prove (demo-token (issued_by demo-provider))) proven
+  expect (prove (demo-token (authenticates deployment-account))) proven
+  expect (prove (demo-token (has_purpose read-build-reports))) proven
+  expect (prove (authentication_credential (authenticates authentication_identifier))) proven
+  expect (prove (authentication_credential (has_purpose credential_purpose))) proven
+  expect (prove (login-key (rdf.type private_key))) proven
+  expect (prove (login-key (rdf.type authentication_credential))) proven
+  expect (prove (signing-key (rdf.type authentication_credential))) unknown
+  expect (prove (provider_token (narrower bearer_token))) unknown
+
+case sensitivity-and-decisions-are-contextual
+  include data.concepts.redaction
+  given publication-policy
+    published-contact
+      rdf.type data_occurrence
+      denotes support-contact
+    support-contact
+      rdf.type contact_point
+    captured-token
+      rdf.type data_occurrence
+      denotes demo-token
+    demo-token
+      rdf.type bearer_token
+    public-directory
+      rdf.type processing_context
+    restricted-export-for-user
+      rdf.type processing_context
+      requested_by demo-user
+    public-listing-policy
+      rdf.type redaction_policy
+    user-export-policy
+      rdf.type redaction_policy
+    public-level
+      rdf.type sensitivity_level
+    secret-level
+      rdf.type sensitivity_level
+    retain-value
+      rdf.type redaction_action
+    hide-value
+      rdf.type redaction_action
+    contact-assessment
+      rdf.type sensitivity_assessment
+      applies_to published-contact
+      in_context public-directory
+      has_sensitivity public-level
+    token-assessment
+      rdf.type sensitivity_assessment
+      applies_to captured-token
+      in_context restricted-export-for-user
+      has_sensitivity secret-level
+    directory-decision
+      rdf.type redaction_decision
+      applies_to published-contact
+      in_context public-directory
+      under_policy public-listing-policy
+      has_action retain-value
+    user-contact-decision
+      rdf.type redaction_decision
+      applies_to published-contact
+      in_context restricted-export-for-user
+      under_policy user-export-policy
+      has_action hide-value
+    user-token-decision
+      rdf.type redaction_decision
+      applies_to captured-token
+      in_context restricted-export-for-user
+      under_policy user-export-policy
+      has_action hide-value
+  expect (prove (contact-assessment (has_sensitivity public-level))) proven
+  expect (prove (token-assessment (has_sensitivity secret-level))) proven
+  expect (prove (directory-decision (applies_to published-contact))) proven
+  expect (prove (directory-decision (in_context public-directory))) proven
+  expect (prove (directory-decision (under_policy public-listing-policy))) proven
+  expect (prove (directory-decision (has_action retain-value))) proven
+  expect (prove (user-contact-decision (applies_to published-contact))) proven
+  expect (prove (user-contact-decision (in_context restricted-export-for-user))) proven
+  expect (prove (user-contact-decision (under_policy user-export-policy))) proven
+  expect (prove (user-contact-decision (has_action hide-value))) proven
+  expect (prove (user-token-decision (has_action hide-value))) proven
+  expect (prove (directory-decision (has_action hide-value))) unknown
+  expect (prove (contact_point (has_sensitivity secret-level))) unknown
+  expect (prove (bearer_token (has_action hide-value))) unknown

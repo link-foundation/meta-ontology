@@ -90,6 +90,10 @@ provides direct editing and validation of the Links Notation dictionary
 directory and native filesystem spill for large merges. The JavaScript
 service can read a replacement catalog snapshot with `--catalog`.
 
+The catalog includes stable contact, credential and redaction concepts. The
+[contact and credential guide](https://github.com/link-foundation/meta-ontology/blob/main/docs/redaction.md)
+shows how to use them with parser captures and application policy.
+
 In a bundler use `import wasm from 'meta-ontology-kernel/kernel.wasm?url'` and
 pass the URL to the browser `loadKernel` export. The browser catalog export
 exports `fetchCatalog(url)` and `openCatalog(document)`. See the [service guide](../docs/plan/05-microservice.md)

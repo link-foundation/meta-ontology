@@ -31,7 +31,7 @@ pub struct Concept {
     pub aliases: Vec<String>,
     /// All definitions, in insertion order.
     pub definitions: Vec<Definition>,
-    /// Cross‑ontology equivalences.
+    /// Cross‑ontology mappings.
     pub mappings: Vec<Mapping>,
     /// Per‑language exponents loaded from `data/primes/exponents/<lang>.lino`.
     pub exponents: BTreeMap<String, String>,
@@ -56,7 +56,8 @@ pub struct Definition {
 pub struct Mapping {
     /// External name as the importers write it: `schema.Thing`, `wd.Q35120`.
     pub external: String,
-    /// Relation kind: `~` (equivalent), `<` (narrower), `>` (broader).
+    /// Relation kind: `~` (equivalent), `<` (narrower), `>` (broader),
+    /// or `value_of` (an external property can name values of the local concept).
     pub kind: String,
 }
 
