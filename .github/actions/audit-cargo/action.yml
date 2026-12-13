@@ -1,0 +1,10 @@
+name: Audit Cargo.lock
+description: Check the Cargo lockfile against current RustSec advisories
+runs:
+  using: composite
+  steps:
+    - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+      with:
+        tool: cargo-audit@0.23.0
+    - run: cargo audit --file Cargo.lock --deny warnings
+      shell: bash

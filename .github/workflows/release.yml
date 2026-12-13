@@ -102,7 +102,17 @@ jobs:
           "$RUNNER_TEMP/detect-code-changes"
   dependency-audit:
     if: github.event_name != 'pull_request'
-    uses: ./.github/workflows/dependency-audit.yml # zizmor: ignore[self-repository] Audit the caller's lockfiles with its own workflow revision.
+    name: Audit release lockfiles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        id: checkout
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/audit-cargo # zizmor: ignore[self-repository] Audit the checked-out lockfile.
+      - uses: ./.github/actions/audit-npm # zizmor: ignore[self-repository] Audit the checked-out lockfile.
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
   changelog:
     name: Changelog Fragment Check
     runs-on: ubuntu-24.04

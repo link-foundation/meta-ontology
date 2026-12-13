@@ -5,6 +5,7 @@ on:
     types: [synchronize, ready_for_review]
     paths:
       - .github/workflows/dependency-audit.yml
+      - .github/actions/audit-*/action.yml
       - Cargo.toml
       - Cargo.lock
       - rust/wasm/Cargo.toml
@@ -13,7 +14,6 @@ on:
   schedule:
     - cron: '37 5 * * 1'
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
@@ -31,11 +31,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
-        with:
-          tool: cargo-audit@0.23.0
-      - name: Audit Cargo.lock
-        run: cargo audit --file Cargo.lock --deny warnings
+      - uses: ./.github/actions/audit-cargo # zizmor: ignore[self-repository] Audit the checked-out lockfile.
   npm-audit:
     name: Audit JavaScript lockfile
     runs-on: ubuntu-24.04
@@ -44,7 +40,4 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '24'
-      - run: npm audit --prefix js --package-lock-only --ignore-scripts --audit-level=low
+      - uses: ./.github/actions/audit-npm # zizmor: ignore[self-repository] Audit the checked-out lockfile.
