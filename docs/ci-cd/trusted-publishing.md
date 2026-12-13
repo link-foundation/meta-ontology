@@ -3,7 +3,9 @@
 The `auto-release` and `manual-release` jobs in `.github/workflows/release.yml`
 request `id-token: write` and use the pinned `rust-lang/crates-io-auth-action`.
 They verify a publishing credential before bumping the version or creating a
-release tag. The publish step selects the first available credential in this order.
+release tag. An independent preflight checks the token's publishing scope by
+sending metadata without an archive. The publish step selects the first
+available credential in this order.
 
 1. The auth action's short-lived OIDC token.
 2. The `CARGO_REGISTRY_TOKEN` secret.

@@ -14,7 +14,7 @@ PR_JOBS = (
 ).split()
 RELEASE_JOBS = (
     "dependency-audit auto-release manual-release bootstrap-release changelog-pr "
-    "npm-preflight publish-js release-javascript pages-artifact deploy-docs"
+    "crates-preflight npm-preflight publish-js release-javascript pages-artifact deploy-docs"
 ).split()
 
 

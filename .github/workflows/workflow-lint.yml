@@ -27,6 +27,14 @@ jobs:
           persist-credentials: false
       - name: Test Pages artifact delivery and rerun isolation
         run: ruby experiments/test-pages-delivery.rb
+      - name: Check that the release status observes every job
+        run: |
+          ruby -ryaml -e '
+            jobs = YAML.safe_load_file(".github/workflows/release.yml").fetch("jobs")
+            status = jobs.delete("pipeline-status")
+            missing = jobs.keys - status.fetch("needs")
+            abort "Pipeline status misses: #{missing.join(", ")}" unless missing.empty?
+          '
       - name: Check that every job has a bounded runtime
         run: |
           ruby -ryaml - .github/workflows/*.yml <<'RUBY'

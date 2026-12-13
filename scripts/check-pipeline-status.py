@@ -34,13 +34,13 @@ if event != "pull_request" or not draft and any(
     required.add("coverage")
 
 if event == "push":
-    required.update(("auto-release", "pages-artifact", "deploy-docs", "npm-preflight"))
+    required.update(("auto-release", "pages-artifact", "deploy-docs", "crates-preflight", "npm-preflight"))
 if event == "workflow_dispatch":
     if mode in {"instant", "bootstrap", "bootstrap-npm", "npm"} and not main:
         raise SystemExit("::error::Run this publishing mode on the main branch.")
     required.update({
-        "instant": ("manual-release", "pages-artifact", "deploy-docs", "npm-preflight"),
-        "bootstrap": ("bootstrap-release",),
+        "instant": ("manual-release", "pages-artifact", "deploy-docs", "crates-preflight", "npm-preflight"),
+        "bootstrap": ("bootstrap-release", "crates-preflight"),
         "bootstrap-npm": ("npm-preflight", "publish-js"),
         "npm": ("npm-preflight", "publish-js"),
         "changelog-pr": ("changelog-pr",),

@@ -94,7 +94,7 @@ async function preflight(mode) {
   if (![200, 404].includes(existing.status))
     throw new Error(`npm registry package lookup returned HTTP ${existing.status}`);
   if (process.env.NODE_AUTH_TOKEN) {
-    npm('whoami', '--registry', registry);
+    npm('whoami', '--registry', registry, '--fetch-timeout=15000', '--fetch-retries=1');
   } else if (existing.status === 404) {
     throw new Error(
       'First npm publication requires a package creation token in NPM_TOKEN. Add the secret and run bootstrap-npm from main.',
