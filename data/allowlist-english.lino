@@ -628,3 +628,47 @@ replaced: allowlist english common verb past
 sentence: allowlist english noun
 six: allowlist english quantifier
 table: allowlist english noun
+
+# Words used in contact, credential and redaction definitions.
+access: allowlist english noun common verb
+account: allowlist english noun
+address: allowlist english noun common verb
+assigns: allowlist english common verb
+authentication: allowlist english noun
+control: allowlist english noun common verb
+credential: allowlist english noun
+cryptographic: allowlist english adjective
+discloses: allowlist english common verb
+disclosing: allowlist english gerund
+disclosure: allowlist english noun
+electronic: allowlist english adjective
+evidence: allowlist english noun
+expressed: allowlist english past
+gain: allowlist english common verb
+harm: allowlist english noun common verb
+hide: allowlist english common verb
+identified: allowlist english past
+instance: allowlist english noun
+intended: allowlist english adjective past
+issued: allowlist english past
+mail: allowlist english noun
+organization: allowlist english noun
+pair: allowlist english noun
+particular: allowlist english adjective
+presented: allowlist english past
+presents: allowlist english common verb
+purpose: allowlist english noun
+reach: allowlist english common verb
+receives: allowlist english common verb
+risk: allowlist english noun
+rules: allowlist english noun plural
+says: allowlist english common verb
+secret: allowlist english noun adjective
+selects: allowlist english common verb
+send: allowlist english common verb
+separate: allowlist english adjective common verb
+setting: allowlist english noun
+shown: allowlist english past participle
+telephone: allowlist english noun
+verify: allowlist english common verb
+whoever: allowlist english pronoun

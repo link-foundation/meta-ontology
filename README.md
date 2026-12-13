@@ -50,8 +50,9 @@ The ontology has two layers and one notation. See the vision in
 
 - Library + CLI that load the dictionary from `data/`. It is written in the
   same notation as `networks/` and is read by the kernel's reader.
-- 113 concepts: the 65 NSM semantic primes, the self-referential concepts
-  (`link`, `thing`, `concept`, …) and the catalog concepts.
+- 135 concepts, including the 65 NSM semantic primes, the self-referential
+  concepts (`link`, `thing`, `concept`, …), and the concepts for the catalog,
+  contact data, and credentials.
 - Exponents of all 65 primes in English, Spanish and Russian, each in the
   script of its language.
 - Cross-ontology mappings to Schema.org, OWL, RDF/RDFS, SKOS, SUMO,
