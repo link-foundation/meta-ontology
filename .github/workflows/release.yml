@@ -44,9 +44,10 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -Dwarnings
+  NODE_OPTIONS: ${{ secrets.ACTIONS_STEP_DEBUG == 'true' && '--trace-deprecation' || '' }}
+  CI_VERBOSE: ${{ secrets.ACTIONS_STEP_DEBUG == 'true' }}
 
 jobs:
-  # === DETECT CHANGES - determines which jobs should run ===
   detect-changes:
     name: Detect Changes
     runs-on: ubuntu-24.04
@@ -56,52 +57,52 @@ jobs:
       actions: read
       contents: read
     outputs:
-      rs-changed: ${{ steps.changes.outputs.rs-changed }}
-      toml-changed: ${{ steps.changes.outputs.toml-changed }}
+      rust-changed: ${{ steps.changes.outputs.rust-changed }}
       docs-changed: ${{ steps.changes.outputs.docs-changed }}
-      workflow-changed: ${{ steps.changes.outputs.workflow-changed }}
+      words-changed: ${{ steps.changes.outputs.words-changed }}
+      tooling-changed: ${{ steps.changes.outputs.tooling-changed }}
+      runtime-changed: ${{ steps.changes.outputs.runtime-changed }}
       any-code-changed: ${{ steps.changes.outputs.any-code-changed }}
-      surfaces-changed: ${{ steps.changes.outputs.surfaces-changed }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
-        with:
-          toolchain: stable
-      - name: Install rust-script
-        run: cargo install rust-script
-      - name: Find a verified base for this pull request
+      - name: Verify the tested merge still uses the current base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if ! record=$(git ls-remote --exit-code origin "refs/heads/$BASE_REF"); then
+            echo '::error::Could not verify the current pull request base. Check repository access and rerun validation.'
+            exit 1
+          fi
+          current=${record%%$'\t'*}
+          if [[ $(git rev-parse HEAD^1) != "$current" ]]; then
+            echo '::error::The tested merge uses an old base. Update the pull request branch and rerun validation.'
+            exit 1
+          fi
+      - name: Find a verified comparison base
         id: previous
-        if: github.event_name == 'pull_request' && github.event.pull_request.draft
+        if: github.event_name == 'push' || github.event.pull_request.draft
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_BRANCH: ${{ github.head_ref }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          previous=$(gh run list --workflow release.yml --branch "$PR_BRANCH" --event pull_request \
-            --status success --limit 20 --json headSha --jq '.[].headSha')
-          for head in $previous; do
-            if [ "$head" != "$PR_HEAD" ] && git merge-base --is-ancestor "$head" "$PR_HEAD" \
-              && git merge-base --is-ancestor "$PR_BASE" "$head"; then
-              echo "sha=$head" >> "$GITHUB_OUTPUT"
-              break
-            fi
-          done
+        run: bash scripts/find-green-ci-base.sh release.yml
       - name: Detect changes
         id: changes
         env:
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-          DETECT_FULL_PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == false }}
-          DIFF_BASE: ${{ steps.previous.outputs.sha || github.event.pull_request.base.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          DIFF_BASE: ${{ steps.previous.outputs.sha }}
         run: |
           rustc --edition 2021 scripts/detect-code-changes.rs -o "$RUNNER_TEMP/detect-code-changes"
           "$RUNNER_TEMP/detect-code-changes"
-  # === CHANGELOG CHECK - only runs on PRs with code changes ===
-  # Docs-only PRs (./docs folder, markdown files) don't require changelog fragments
+  dependency-audit:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/dependency-audit.yml # zizmor: ignore[self-repository] Audit the caller's lockfiles with its own workflow revision.
   changelog:
     name: Changelog Fragment Check
     runs-on: ubuntu-24.04
@@ -123,8 +124,6 @@ jobs:
         env:
           GITHUB_BASE_REF: ${{ github.base_ref }}
         run: rust-script scripts/check-changelog-fragment.rs
-  # === VERSION CHECK - prevents manual version modification in PRs ===
-  # This ensures versions are only modified by the automated release pipeline
   version-check:
     name: Version Modification Check
     runs-on: ubuntu-24.04
@@ -149,30 +148,25 @@ jobs:
         run: |
           rust-script scripts/check-version-modification.rs
           python3 scripts/check-js-version.py
-  # === LINT AND FORMAT CHECK ===
-  # Lint runs independently of changelog check - it's a fast check that should always run
-  # See: https://github.com/link-assistant/hive-mind/pull/1024 for why this dependency was removed
   lint:
     name: Lint and Format Check
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [detect-changes]
-    # Note: always() is required because detect-changes is skipped on workflow_dispatch,
-    # and without always(), this job would also be skipped even though its condition includes workflow_dispatch.
-    # See: https://github.com/actions/runner/issues/491
     if: |
       always() && !cancelled() && (
         github.event_name == 'push' ||
         github.event_name == 'workflow_dispatch' ||
-        needs.detect-changes.outputs.rs-changed == 'true' ||
-        needs.detect-changes.outputs.toml-changed == 'true' ||
-        needs.detect-changes.outputs.docs-changed == 'true' ||
-        needs.detect-changes.outputs.workflow-changed == 'true'
+        needs.detect-changes.outputs.runtime-changed == 'true' ||
+        needs.detect-changes.outputs.docs-changed == 'true'
       )
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
@@ -194,6 +188,9 @@ jobs:
         run: |
           bash experiments/test-detect-code-changes.sh
           bash experiments/test-check-file-size.sh
+          python3 experiments/test-pipeline-status.py
+          python3 experiments/test-extract-ci-artifact.py
+          node --test experiments/test-npm-release.mjs
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check release version helper
@@ -209,23 +206,20 @@ jobs:
               assert os.environ['RELEASE_VERSION'] == tomllib.load(manifest)['package']['version']
           PY
       - name: Run Clippy
-        run: cargo clippy --all-targets --all-features
+        if: github.event_name != 'pull_request' || needs.detect-changes.outputs.runtime-changed == 'true'
+        run: cargo clippy --locked --all-targets --all-features
       - name: Check file size limit
         run: |
           rustc --edition 2021 scripts/check-file-size.rs -o "$RUNNER_TEMP/check-file-size"
           "$RUNNER_TEMP/check-file-size"
       - name: Test publishing authentication and failures without uploading
-        run: python3 experiments/test-publish-auth.py
+        run: |
+          python3 experiments/test-publish-auth.py
+          rust-script experiments/test-crates-release-lookup.rs
       - name: Test trusted publisher registration without network access
         run: python3 experiments/test-register-trusted-publisher.py
       - name: Test bootstrap publishing without network access
         run: python3 experiments/test-bootstrap-publish.py
-  # === ONTOLOGY COVERAGE CHECK ===
-  # Verify that every human-language word in the curated paths is either
-  # defined as a concept in the meta-ontology or listed in
-  # data/allowlist*.lino. The check uses ::error:: + exit 1 so the PR is
-  # blocked on a missing word — see docs/case-studies/issue-1/ and
-  # docs/plan/07-ci-coverage-check.md.
   ontology-coverage:
     name: Ontology Word Coverage
     runs-on: ubuntu-24.04
@@ -235,8 +229,7 @@ jobs:
       always() && !cancelled() && (
         github.event_name == 'push' ||
         github.event_name == 'workflow_dispatch' ||
-        needs.detect-changes.outputs.rs-changed == 'true' ||
-        needs.detect-changes.outputs.docs-changed == 'true'
+        needs.detect-changes.outputs.words-changed == 'true'
       )
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -257,22 +250,22 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-coverage-check-
       - name: Build CLI
-        run: cargo build --bin meta-ontology
+        run: cargo build --locked --bin meta-ontology
       - name: Check word coverage of README.md
-        run: cargo run --bin meta-ontology -- check-words README.md
-  # === TEST ===
-  # Test runs independently of changelog check
+        run: cargo run --locked --bin meta-ontology -- check-words README.md
   test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    needs: [detect-changes, changelog]
-    # Run if: push event, OR changelog succeeded, OR changelog was skipped (docs-only PR)
-    if: always() && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changelog.result == 'success' || needs.changelog.result == 'skipped')
+    needs: [detect-changes]
+    if: |
+      !cancelled() && (github.event_name == 'workflow_dispatch' ||
+        (needs.detect-changes.result == 'success' &&
+         (github.event_name == 'push' || needs.detect-changes.outputs.runtime-changed == 'true')))
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.draft && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-15","windows-2025"]') }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -308,16 +301,15 @@ jobs:
       - name: Run tests
         run: cargo test --locked --all-features --verbose
       - name: Run doc tests
-        run: cargo test --doc --verbose
-  # === KERNEL PARITY ===
-  # The frozen kernel must behave identically in every runtime: build the
-  # WASM artefact, run the .lino conformance corpus through Node, and compare
-  # every JSON API response of the WASM build with the native CLI.
+        run: cargo test --locked --doc --verbose
   kernel-parity:
     name: Kernel Parity (Rust/WASM/JS)
     runs-on: ubuntu-24.04
-    needs: [detect-changes, changelog]
-    if: always() && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changelog.result == 'success' || needs.changelog.result == 'skipped')
+    needs: [detect-changes]
+    if: |
+      !cancelled() && (github.event_name == 'workflow_dispatch' ||
+        (needs.detect-changes.result == 'success' &&
+         (github.event_name == 'push' || needs.detect-changes.outputs.runtime-changed == 'true')))
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -337,7 +329,7 @@ jobs:
           cache: npm
           cache-dependency-path: js/package-lock.json
       - name: Install locked browser dependencies
-        run: npm --prefix js ci
+        run: npm --prefix js ci --no-audit --no-fund
       - name: Check JavaScript formatting and lint
         run: |
           npm --prefix js run format:check
@@ -353,13 +345,13 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-wasm-
       - name: Lint WASM crate
-        run: cargo clippy -p meta-ontology-kernel-wasm --all-targets -- -D warnings
+        run: cargo clippy --locked -p meta-ontology-kernel-wasm --all-targets -- -D warnings
       - name: Test WASM crate (native)
-        run: cargo test -p meta-ontology-kernel-wasm
+        run: cargo test --locked -p meta-ontology-kernel-wasm
       - name: Build WASM kernel
-        run: cargo build --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm
+        run: cargo build --locked --release --target wasm32-unknown-unknown -p meta-ontology-kernel-wasm
       - name: Build native CLI
-        run: cargo build --bin meta-ontology
+        run: cargo build --locked --bin meta-ontology
       - name: JS kernel tests
         run: |
           npm --prefix js run bundle
@@ -399,12 +391,12 @@ jobs:
           path: ${{ runner.temp }}/npm/
           if-no-files-found: error
       - name: Build the browser application for the Pages project subpath
-        if: github.event_name != 'pull_request' || !github.event.pull_request.draft || needs.detect-changes.outputs.surfaces-changed == 'true'
+        if: github.event_name != 'pull_request' || !github.event.pull_request.draft || needs.detect-changes.outputs.runtime-changed == 'true'
         run: npm --prefix js run web:build
       - name: Install Chromium
         if: github.event_name != 'pull_request' || !github.event.pull_request.draft
         working-directory: js
-        run: npx playwright install --with-deps chromium
+        run: npm exec --no -- playwright install --with-deps chromium
       - name: Verify the browser and the Pages subpath
         if: github.event_name != 'pull_request' || !github.event.pull_request.draft
         run: npm --prefix js run web:test
@@ -425,8 +417,7 @@ jobs:
   installed-package:
     name: Installed package (Node ${{ matrix.node }})
     needs: [kernel-parity]
-    # PR-only gates can be skipped upstream on main and manual runs.
-    if: always() && !cancelled() && needs.kernel-parity.result == 'success'
+    if: always() && !cancelled() && needs.kernel-parity.result == 'success' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
@@ -439,7 +430,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ matrix.node }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - uses: ./.github/actions/download-artifact # zizmor: ignore[self-repository] The checkout supplies the tested adapter.
         with:
           name: npm-package
           path: incoming
@@ -448,19 +439,17 @@ jobs:
           (cd incoming && sha256sum --check SHA256SUMS)
           node js/tests/pack-check.mjs --tarball incoming/*.tgz
 
-  # === CODE COVERAGE ===
-  # Generate and upload code coverage using cargo-llvm-cov
   coverage:
     name: Code Coverage
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     needs: [detect-changes]
     if: |
-      always() && !cancelled() && (
+      always() && !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (
         github.event_name == 'push' ||
         github.event_name == 'workflow_dispatch' ||
-        needs.detect-changes.outputs.rs-changed == 'true' ||
-        needs.detect-changes.outputs.toml-changed == 'true'
+        needs.detect-changes.outputs.rust-changed == 'true' ||
+        needs.detect-changes.outputs.tooling-changed == 'true'
       )
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -486,14 +475,27 @@ jobs:
         with:
           tool: cargo-llvm-cov
       - name: Generate code coverage
-        run: cargo llvm-cov --all-features --lcov --output-path lcov.info
+        run: cargo llvm-cov --locked --all-features --lcov --output-path lcov.info
+      - name: Retain the coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: rust-coverage
+          path: lcov.info
+          if-no-files-found: error
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        if: env.CODECOV_TOKEN != ''
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: lcov.info
-          fail_ci_if_error: false
-  # === BUILD ===
-  # Build package - only runs if lint and test pass
+          fail_ci_if_error: true
+          disable_search: true
+      - name: Report when Codecov is unavailable
+        if: env.CODECOV_TOKEN == ''
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        run: echo '::notice::Codecov token unavailable. Download the rust-coverage artifact for LCOV results.'
   build:
     name: Build Package
     runs-on: ubuntu-24.04
@@ -519,28 +521,24 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-build-
       - name: Build release
-        run: cargo build --release --verbose
+        run: cargo build --locked --release --verbose
       - name: Check package
-        run: cargo package --list --allow-dirty
+        run: cargo package --locked --list --allow-dirty
       - name: Verify publishing from a clean checkout
         run: |
           cargo publish --dry-run --locked
           test -z "$(git status --porcelain)"
-  # === AUTO RELEASE ===
-  # Automatic release on push to main using changelog fragments
-  # This job automatically bumps version based on fragments in changelog.d/
   auto-release:
     name: Auto Release
     concurrency:
       group: registry-release
       cancel-in-progress: false
-    needs: [lint, test, build]
-    # Note: always() ensures consistent behavior with other jobs that depend on jobs using always().
+    needs: [build, dependency-audit]
     if: |
       always() && !cancelled() &&
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      needs.build.result == 'success'
+      needs.build.result == 'success' && needs.dependency-audit.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -569,6 +567,25 @@ jobs:
         env:
           HAS_FRAGMENTS: ${{ steps.bump_type.outputs.has_fragments }}
         run: rust-script scripts/check-release-needed.rs
+      - name: Authenticate with crates.io (trusted publishing)
+        id: prm_auth
+        if: >-
+          steps.check.outputs.should_release == 'true' &&
+          (vars.CRATES_IO_TRUSTED_PUBLISHING == 'true' || env.LEGACY_CARGO_TOKEN == '')
+        env:
+          LEGACY_CARGO_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || secrets.CARGO_TOKEN }}
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Require a crates.io publishing credential
+        if: steps.check.outputs.should_release == 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.prm_auth.outputs.token || secrets.CARGO_REGISTRY_TOKEN || secrets.CARGO_TOKEN }}
+          AUTH_PATH: ${{ steps.prm_auth.outcome == 'success' && 'OIDC' || 'configured token' }}
+        run: |
+          if [[ -z "$CARGO_REGISTRY_TOKEN" ]]; then
+            echo '::error::Configure the release.yml trusted publisher on crates.io or add a publish token in CARGO_REGISTRY_TOKEN.'
+            exit 1
+          fi
+          echo "Using crates.io $AUTH_PATH"
       - name: Collect changelog and bump version
         id: version
         if: steps.check.outputs.should_release == 'true' && steps.check.outputs.skip_bump != 'true'
@@ -581,17 +598,10 @@ jobs:
         run: rust-script scripts/get-version.rs
       - name: Build release
         if: steps.check.outputs.should_release == 'true'
-        run: cargo build --release
-      - name: Authenticate with crates.io (trusted publishing)
-        uses: rust-lang/crates-io-auth-action@c6f97d42243bad5fab37ca0427f495c86d5b1a18
-        id: prm_auth
-        # Trusted publishing first; the publish step falls back to the token secret.
-        continue-on-error: true
-        if: steps.check.outputs.should_release == 'true'
+        run: cargo build --locked --release
       - name: Publish to Crates.io
         if: steps.check.outputs.should_release == 'true'
         id: publish-crate
-        # Prefer OIDC, then Cargo's native secret, then the legacy secret.
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.prm_auth.outputs.token || secrets.CARGO_REGISTRY_TOKEN || secrets.CARGO_TOKEN }}
         run: rust-script scripts/publish-crate.rs
@@ -601,21 +611,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_VERSION: ${{ steps.version.outputs.new_version || steps.current_version.outputs.version }}
         run: rust-script scripts/create-github-release.rs --release-version "$RELEASE_VERSION" --repository "$GITHUB_REPOSITORY"
-  # === MANUAL INSTANT RELEASE ===
-  # Manual release via workflow_dispatch - only after CI passes
   manual-release:
     name: Instant Release
     concurrency:
       group: registry-release
       cancel-in-progress: false
-    needs: [lint, test, build]
-    # Note: always() is required to evaluate the condition when dependencies use always().
-    # The build job ensures lint and test passed before this job runs.
+    needs: [build, dependency-audit]
     if: |
       always() && !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
-      github.event.inputs.release_mode == 'instant' &&
-      needs.build.result == 'success'
+      github.event.inputs.release_mode == 'instant' && github.ref == 'refs/heads/main' &&
+      needs.build.result == 'success' && needs.dependency-audit.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -636,6 +642,22 @@ jobs:
         run: cargo install rust-script
       - name: Configure git
         run: rust-script scripts/git-config.rs
+      - name: Authenticate with crates.io (trusted publishing)
+        id: prm_auth
+        if: vars.CRATES_IO_TRUSTED_PUBLISHING == 'true' || env.LEGACY_CARGO_TOKEN == ''
+        env:
+          LEGACY_CARGO_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || secrets.CARGO_TOKEN }}
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Require a crates.io publishing credential
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.prm_auth.outputs.token || secrets.CARGO_REGISTRY_TOKEN || secrets.CARGO_TOKEN }}
+          AUTH_PATH: ${{ steps.prm_auth.outcome == 'success' && 'OIDC' || 'configured token' }}
+        run: |
+          if [[ -z "$CARGO_REGISTRY_TOKEN" ]]; then
+            echo '::error::Configure the release.yml trusted publisher on crates.io or add a publish token in CARGO_REGISTRY_TOKEN.'
+            exit 1
+          fi
+          echo "Using crates.io $AUTH_PATH"
       - name: Collect changelog fragments
         run: rust-script scripts/collect-changelog.rs
       - name: Version and commit
@@ -646,17 +668,10 @@ jobs:
         run: rust-script scripts/version-and-commit.rs --bump-type "$BUMP_TYPE" --description "$DESCRIPTION"
       - name: Build release
         if: steps.version.outputs.version_committed == 'true' || steps.version.outputs.already_released == 'true'
-        run: cargo build --release
-      - name: Authenticate with crates.io (trusted publishing)
-        uses: rust-lang/crates-io-auth-action@c6f97d42243bad5fab37ca0427f495c86d5b1a18
-        id: prm_auth
-        # Trusted publishing first; the publish step falls back to the token secret.
-        continue-on-error: true
-        if: steps.version.outputs.version_committed == 'true' || steps.version.outputs.already_released == 'true'
+        run: cargo build --locked --release
       - name: Publish to Crates.io
         if: steps.version.outputs.version_committed == 'true' || steps.version.outputs.already_released == 'true'
         id: publish-crate
-        # Prefer OIDC, then Cargo's native secret, then the legacy secret.
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.prm_auth.outputs.token || secrets.CARGO_REGISTRY_TOKEN || secrets.CARGO_TOKEN }}
         run: rust-script scripts/publish-crate.rs
@@ -666,15 +681,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_VERSION: ${{ steps.version.outputs.new_version }}
         run: rust-script scripts/create-github-release.rs --release-version "$RELEASE_VERSION" --repository "$GITHUB_REPOSITORY"
-  # Bootstrap the first publication without another version bump or git push.
   bootstrap-release:
     name: Bootstrap crates.io
-    needs: [lint, test, build]
+    needs: [build, dependency-audit]
     if: |
       always() && !cancelled() &&
       github.event_name == 'workflow_dispatch' &&
-      github.event.inputs.release_mode == 'bootstrap' &&
-      needs.build.result == 'success'
+      github.event.inputs.release_mode == 'bootstrap' && github.ref == 'refs/heads/main' &&
+      needs.build.result == 'success' && needs.dependency-audit.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -707,7 +721,6 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || secrets.CARGO_TOKEN }}
         run: python3 scripts/register-trusted-publisher.py
-  # === MANUAL CHANGELOG PR ===
   changelog-pr:
     name: Create Changelog PR
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.release_mode == 'changelog-pr'
@@ -741,13 +754,10 @@ jobs:
           delete-branch: true
           title: 'chore: manual ${{ github.event.inputs.bump_type }} release'
           body: |
-            ## Manual Release Request
             This PR was created by a manual workflow trigger to prepare a **${{ github.event.inputs.bump_type }}** release.
-            ### Release Details
             - **Type:** ${{ github.event.inputs.bump_type }}
             - **Description:** ${{ github.event.inputs.description || 'Manual release' }}
             - **Triggered by:** @${{ github.actor }}
-            ### Next Steps
             1. Review the changelog fragment in this PR
             2. Merge this PR to main
             3. The automated release workflow will publish to crates.io and create a GitHub release
@@ -772,7 +782,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - uses: ./.github/actions/download-artifact # zizmor: ignore[self-repository] The checkout supplies the tested adapter.
         with:
           name: npm-package
           path: incoming
@@ -787,20 +797,49 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node js/scripts/release-assets.mjs release-assets "v$RELEASE_VERSION"
 
-  # Published registry versions follow the release Git tag. PRs validate the
-  # pack separately and never receive registry credentials.
+  npm-preflight:
+    name: Verify npm publishing access
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["instant","bootstrap-npm","npm"]'), inputs.release_mode)))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - name: Check credentials before any npm release preparation
+        env:
+          EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.release_mode }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          args=()
+          if [[ "$MODE" == instant ]] ||
+            { [[ "$EVENT" == push ]] && [[ -n $(git ls-files 'changelog.d/*.md' ':!changelog.d/README.md') ]]; }; then
+            args+=(--next)
+          elif [[ "$EVENT" == push ]]; then
+            args+=(--if-crate-unpublished)
+          fi
+          node js/scripts/release.mjs preflight "${args[@]}"
   publish-js:
     name: Publish JavaScript to npm
-    needs: [auto-release, manual-release, build]
+    needs: [auto-release, manual-release, release-javascript, dependency-audit, npm-preflight, build]
     if: |
-      always() && !cancelled() && github.ref == 'refs/heads/main' &&
-      needs.build.result == 'success' && (
-        (needs.auto-release.result == 'success' && needs.auto-release.outputs.released-version != '') ||
-        (needs.manual-release.result == 'success' && needs.manual-release.outputs.released-version != '') ||
-        (github.event_name == 'workflow_dispatch' && (github.event.inputs.release_mode == 'bootstrap-npm' || github.event.inputs.release_mode == 'npm'))
+      !cancelled() && needs.build.result == 'success' && needs.dependency-audit.result == 'success' &&
+      needs.npm-preflight.result == 'success' && (
+        needs.release-javascript.result == 'success' ||
+        (github.event_name == 'workflow_dispatch' && contains(fromJSON('["bootstrap-npm","npm"]'), inputs.release_mode))
       )
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write
@@ -810,35 +849,31 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          ref: ${{ env.RELEASE_VERSION && format('v{0}', env.RELEASE_VERSION) || github.sha }}
-      - name: Setup Node
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
-      - name: Check npm publication state before building
+      - name: Check the exact release version and renew credentials
         id: npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: node js/scripts/release.mjs preflight
-      - name: Fetch the checked npm archive
+      - name: Download the immutable checked release archive
         if: steps.npm.outputs.publish == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: npm-package
-          path: incoming
-      - name: Install the exact versioned registry archive
-        if: steps.npm.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          (cd incoming && sha256sum --check SHA256SUMS)
-          VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
-          node js/tests/pack-check.mjs --tarball incoming/*.tgz --version "$VERSION" --out registry-package
-      - name: Publish npm package
+          VERSION=${RELEASE_VERSION:-$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')}
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir registry-package \
+            --pattern release.json --pattern SHA256SUMS --pattern '*.tgz'
+      - name: Publish the checked archive to npm
         if: steps.npm.outputs.publish == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: node js/scripts/release.mjs publish registry-package
-  # Pages remains independent of registry and GitHub release publication.
+      - name: Confirm the published archive anonymously
+        if: steps.npm.outputs.publish == 'true'
+        run: node js/scripts/release.mjs verify registry-package
   pages-artifact:
     name: Build documentation and Pages artifact
     outputs:
@@ -866,7 +901,7 @@ jobs:
       - name: Build documentation
         run: cargo doc --locked --no-deps --all-features
       - name: Fetch the verified browser artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        uses: ./.github/actions/download-artifact # zizmor: ignore[self-repository] The checkout supplies the tested adapter.
         with:
           name: browser-app
           path: target/doc/app
@@ -883,7 +918,7 @@ jobs:
           HTML
       - name: Upload the Pages content
         id: pages-artifact
-        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: target/doc
@@ -911,9 +946,33 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        env:
+          # https://github.com/actions/deploy-pages/issues/434
+          NODE_OPTIONS: ${{ secrets.ACTIONS_STEP_DEBUG == 'true' && '--trace-deprecation' || '--disable-warning=DEP0040' }}
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:
           artifact_name: ${{ needs.pages-artifact.outputs.artifact-name }}
+  pipeline-status:
+    name: Pipeline status
+    if: "!cancelled()"
+    needs: [detect-changes, changelog, version-check, lint, ontology-coverage, test, kernel-parity,
+            installed-package, coverage, build, dependency-audit, auto-release, manual-release,
+            bootstrap-release, changelog-pr, npm-preflight, publish-js, release-javascript,
+            pages-artifact, deploy-docs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Require every expected job to pass
+        env:
+          JOBS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          MODE: ${{ inputs.release_mode }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: python3 scripts/check-pipeline-status.py

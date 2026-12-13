@@ -3,10 +3,10 @@ name: Workflow lint
 on:
   pull_request:
     types: [synchronize, ready_for_review]
-    paths: ['.github/**']
+    paths: ['.github/**', 'experiments/test-pages-delivery.rb']
   push:
     branches: [main]
-    paths: ['.github/**']
+    paths: ['.github/**', 'experiments/test-pages-delivery.rb']
   workflow_dispatch:
 
 permissions:
@@ -50,4 +50,4 @@ jobs:
       - name: Audit workflow permissions and input handling
         uses: docker://ghcr.io/zizmorcore/zizmor@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 # 1.33.1
         with:
-          args: --offline --strict-collection --min-confidence medium --format github .github/workflows
+          args: --offline --strict-collection --min-confidence medium --format github .github

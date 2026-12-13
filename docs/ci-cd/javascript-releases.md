@@ -68,11 +68,11 @@ rules and retry the workflow on the latest `main`.
 
 ## npm trusted publishing
 
-The optional manual `release_mode=npm` (also named `bootstrap-npm`) publishes the checked package versioned
-from the committed `Cargo.toml` on `main`. It uses Node.js 24, checks npm >=11.5.1,
-requests `id-token: write`, and passes `--provenance`. The repository and directory
-metadata identify the package sources. Run it once per release version; npm
-versions cannot be overwritten. Use a new release version for changed bytes.
+The manual `release_mode=npm` (also named `bootstrap-npm`) publishes the existing
+checked GitHub Release archive for the version in `Cargo.toml` on `main`. It
+verifies the manifest and SHA-256 digest before running `npm publish`. It uses
+Node.js 24, checks npm >=11.5.1, requests `id-token: write`, and passes
+`--provenance`. Use a new release version for changed bytes.
 
 npm requires an existing package to register a trusted publisher. For the first
 publication, a package owner supplies a granular `NPM_TOKEN` secret with permission
@@ -88,14 +88,15 @@ settings:
 | Repository | `meta-ontology` |
 | Workflow filename | `release.yml` |
 | Environment | Leave empty |
+| Allowed actions | `npm publish` |
 
-Remove `NPM_TOKEN` after confirming an OIDC publication. The CLI automatically
-prefers OIDC and uses the token only as the bootstrap fallback. A missing
-registration fails the explicitly requested npm job with the registry diagnostic;
-it does not prevent release-tarball delivery. Verify the registry version and
+Remove `NPM_TOKEN` when enabling the trusted publisher. The workflow verifies
+the OIDC exchange when there is no token. An early preflight fails the npm
+release path with the registry error and instructions when setup is incomplete.
+Rust releases and GitHub release-tarball delivery run independently. A version
+already present on npm skips publication. Verify the registry version and its
 provenance before documenting `npm install meta-ontology-kernel@VERSION` as
-available. No registry publication or publisher registration is claimed by a
-package dry run or a green PR check.
+available.
 
 Rust uses the same caller workflow and the existing short-lived auth action,
 bootstrap registration helper and token fallback. See

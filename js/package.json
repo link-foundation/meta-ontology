@@ -73,6 +73,9 @@
     "@eslint/js": "10.0.1",
     "globals": "17.15.0"
   },
+  "allowScripts": {
+    "esbuild@0.28.1": true
+  },
   "overrides": {
     "rollup": "4.59.0",
     "esbuild": "0.28.1"

@@ -49,11 +49,11 @@ class PublishAuthTests(unittest.TestCase):
             stub.write_text(
                 f"#!{sys.executable}\n"
                 "import os, sys\n"
-                "args = ['publish', '--allow-dirty', '-p', 'auth-fixture']\n"
-                "if os.environ['EXPECTED_TOKEN']:\n"
-                "    args += ['--token', os.environ['EXPECTED_TOKEN']]\n"
+                "args = ['publish', '--locked', '--allow-dirty', '-p', 'auth-fixture']\n"
                 "if sys.argv[1:] != args:\n"
                 "    sys.exit('unexpected cargo arguments')\n"
+                "if os.environ.get('CARGO_REGISTRY_TOKEN', '') != os.environ['EXPECTED_TOKEN']:\n"
+                "    sys.exit('unexpected credential source')\n"
                 "if os.environ['PUBLISH_FAILURE']:\n"
                 "    sys.exit(os.environ['PUBLISH_FAILURE'])\n"
             )

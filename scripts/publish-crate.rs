@@ -115,10 +115,10 @@ fn main() {
 
     // Build the cargo publish command
     let mut cmd = Command::new("cargo");
-    cmd.arg("publish").arg("--allow-dirty").arg("-p").arg(&name);
+    cmd.args(["publish", "--locked", "--allow-dirty", "-p", &name]);
 
     if let Some(t) = &token {
-        cmd.arg("--token").arg(t);
+        cmd.env("CARGO_REGISTRY_TOKEN", t);
     }
 
     // For multi-language repos, change to the rust directory
