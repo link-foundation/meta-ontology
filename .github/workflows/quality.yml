@@ -44,6 +44,7 @@ jobs:
             DIFF_BASE=$(git hash-object -t tree /dev/null)
           fi
           git diff --check "$DIFF_BASE" HEAD
+          bash experiments/test-session-log-whitespace.sh
           python3 scripts/check-surface-docs.py
 
       - name: Scan changes for secrets
