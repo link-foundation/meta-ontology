@@ -18,6 +18,7 @@ The [issue](https://github.com/link-foundation/meta-ontology/issues/30) lists si
 | 2026-12-13 local verification | A current advisory database added RUSTSEC-2026-0659 to the two earlier findings. The registry also confirmed yanked Serde 1.0.229 family entries. The fixed lockfile passed RustSec and npm auditing. [RustSec advisory](https://rustsec.org/advisories/RUSTSEC-2026-0659) |
 | 2026-12-13 22:33 | The first code push started six PR workflows for `8968448`. [Candidate pipeline](https://github.com/link-foundation/meta-ontology/actions/runs/49173184849) |
 | 2026-12-13 22:41 | GitHub rejected the relative reusable audit workflow at parse time on the ready PR. Reuse now happens through two checkout-local composite actions. [Validation error](runs/49174028442-workflow-annotation.txt) |
+| 2026-12-13 22:42 | The first code push's JS parity job found a fixture that still used the old two-field npm manifest. The test now uses the real content-addressed format and covers both version and checksum rejection. Run `49173184849`, lines 2395–2420. [Candidate pipeline](https://github.com/link-foundation/meta-ontology/actions/runs/49173184849) |
 
 ## Findings, fixes and verification
 

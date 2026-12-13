@@ -132,14 +132,7 @@ globalThis.fetch = async (url) => {
         version: "0.19.0",
       }),
     );
-    await writeFile(path.join(archive, filename), "wrong bytes");
-    result = run(["publish", archive], []);
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /checksum mismatch/);
     await writeFile(path.join(archive, filename), bytes);
-    result = run(["publish", archive], []);
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /npm publish .* --ignore-scripts/);
     const integrity = `sha512-${createHash("sha512").update(bytes).digest("base64")}`;
     const versionUrl = url + "/0.19.0";
     result = run(

@@ -200,7 +200,7 @@ jobs:
           bash experiments/test-check-file-size.sh
           python3 experiments/test-pipeline-status.py
           python3 experiments/test-extract-ci-artifact.py
-          node --test experiments/test-npm-release.mjs experiments/test-crates-publish-preflight.mjs
+          node --test js/tests/release-archive.test.mjs experiments/test-npm-release.mjs experiments/test-crates-publish-preflight.mjs
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check release version helper
