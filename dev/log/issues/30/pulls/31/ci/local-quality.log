@@ -1,0 +1,24 @@
+Session transcript whitespace check passed
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.616s
+
+OK
+✔ npm release checks distinguish bootstrap, existing versions, and registry errors (2217.161219ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2226.325181
+✔ crates.io scope probe sends no archive bytes and requires the expected error (71.395225ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 79.024053

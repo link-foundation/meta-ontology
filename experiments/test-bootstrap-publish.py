@@ -17,13 +17,14 @@ STEP = textwrap.dedent(BOOTSTRAP_STEP.split("        run: |", 1)[1].split("\n", 
 
 
 class BootstrapTests(unittest.TestCase):
-    def bootstrap(self, status="404", token="synthetic-credential", network_failure=False):
+    def bootstrap(self, status="404", token="synthetic-credential", network_failure=False,
+                  registry_body='{"version":{"num":"0.10.0"}}'):
         with tempfile.TemporaryDirectory(prefix="bootstrap-test-") as directory:
             root = Path(directory)
             (root / "Cargo.toml").write_text('[package]\nversion = "0.10.0"\n')
             stubs = {
                 "curl": """
-                    import os, sys
+                    import os, pathlib, sys
                     args = sys.argv[1:]
                     # crates.io rejects the generic curl agent. Require a
                     # project identifier and contact URL in the actual request.
@@ -34,6 +35,7 @@ class BootstrapTests(unittest.TestCase):
                     assert args[-1] == 'https://crates.io/api/v1/crates/meta-ontology/0.10.0'
                     if os.environ['NETWORK_FAILURE'] == '1':
                         sys.exit(7)
+                    pathlib.Path(args[args.index('--output') + 1]).write_text(os.environ['REGISTRY_BODY'])
                     print(os.environ['REGISTRY_STATUS'], end='')
                 """,
                 "cargo": """
@@ -52,7 +54,8 @@ class BootstrapTests(unittest.TestCase):
                 path.chmod(0o755)
             env = {**os.environ, "PATH": directory + os.pathsep + os.environ["PATH"],
                    "CARGO_REGISTRY_TOKEN": token, "REGISTRY_STATUS": status,
-                   "NETWORK_FAILURE": str(int(network_failure))}
+                   "NETWORK_FAILURE": str(int(network_failure)),
+                   "REGISTRY_BODY": registry_body, "RUNNER_TEMP": directory}
             result = subprocess.run(["bash", "-e", "-c", STEP], cwd=root, env=env,
                                     capture_output=True, text=True, timeout=20)
             self.assertNotIn("synthetic-credential", result.stdout + result.stderr)
@@ -63,6 +66,9 @@ class BootstrapTests(unittest.TestCase):
 
     def test_existing_version_is_skipped_for_registration_retry(self):
         self.assertEqual(self.bootstrap(status="200"), (0, False))
+
+    def test_unexpected_registry_metadata_stops_publication(self):
+        self.assertEqual(self.bootstrap(status="200", registry_body="{}"), (1, False))
 
     def test_registry_permission_failure_stops_publication(self):
         self.assertEqual(self.bootstrap(status="403"), (1, False))

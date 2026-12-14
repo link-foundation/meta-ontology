@@ -1,219 +1,131 @@
 #!/usr/bin/env rust-script
-//! Detect code changes for CI/CD pipeline
-//!
-//! This script detects what types of files have changed in the revision under test
-//! and outputs the results for use in GitHub Actions workflow conditions.
-//!
-//! Key behavior:
-//! - For draft PRs: detects GitHub Actions' synthetic merge commit and uses
-//!   HEAD^2^..HEAD^2 to get the per-commit diff of the actual PR head,
-//!   so a commit touching only non-code files correctly skips CI jobs
-//!   even when earlier commits in the same PR touched code files.
-//! - For ready PRs: compares the synthetic merge commit against its base
-//! - For pushes: compares HEAD against HEAD^
-//! - Excludes certain folders and file types from "code changes" detection
-//!
-//! Excluded from code changes (don't require changelog fragments):
-//! - Markdown files (*.md) in any folder
-//! - changelog.d/ folder (changelog fragments)
-//! - docs/ folder (documentation)
-//! - experiments/ folder (experimental scripts)
-//! - examples/ folder (example scripts)
-//!
-//! Usage: rust-script scripts/detect-code-changes.rs
-//!
-//! Environment variables (set by GitHub Actions):
-//!   - DIFF_BASE: optional known-good or PR base SHA to compare with the tested tree
-//!   - GITHUB_EVENT_NAME: 'pull_request' or 'push'
-//!   - DETECT_FULL_PULL_REQUEST: 'true' on ready pull requests
-//!
-//! Outputs (written to GITHUB_OUTPUT):
-//!   - rs-changed: 'true' if any .rs files changed
-//!   - toml-changed: 'true' if any .toml files changed
-//!   - mjs-changed: 'true' if any .mjs files changed
-//!   - docs-changed: 'true' if any .md files changed
-//!   - workflow-changed: 'true' if any .github/workflows/ files changed
-//!   - any-code-changed: 'true' if any code files changed (excludes docs, changelog.d, experiments, examples)
+//! Classify the checked-out Git tree for the CI jobs and changelog gate.
+//! DIFF_BASE may point to a previously validated tree. PR_BASE is the base
+//! of the synthetic merge commit and is always used to check the changelog.
+//! With no comparable history, validate every tracked path.
 
-use std::env;
-use std::fs;
-use std::io::Write;
-use std::path::Path;
-use std::process::Command;
+use std::{env, fs::OpenOptions, io::Write, path::Path, process::Command};
 
-fn exec(command: &str, args: &[&str]) -> String {
-    match Command::new(command).args(args).output() {
-        Ok(output) => {
-            if output.status.success() {
-                String::from_utf8_lossy(&output.stdout).trim().to_string()
-            } else {
-                eprintln!("Error executing {} {:?}", command, args);
-                eprintln!("{}", String::from_utf8_lossy(&output.stderr));
-                String::new()
-            }
-        }
-        Err(e) => {
-            eprintln!("Failed to execute {} {:?}: {}", command, args, e);
-            String::new()
-        }
+fn git(args: &[&str]) -> Result<String, Box<dyn std::error::Error>> {
+    let output = Command::new("git").args(args).output()?;
+    if !output.status.success() {
+        return Err(format!("git {args:?}: {}", String::from_utf8_lossy(&output.stderr)).into());
     }
+    // Git paths need not be UTF-8. Preserve their ASCII prefixes and extensions.
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn set_output(name: &str, value: &str) {
-    if let Ok(output_file) = env::var("GITHUB_OUTPUT") {
-        if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(&output_file) {
-            let _ = writeln!(file, "{}={}", name, value);
-        }
-    }
-    println!("{}={}", name, value);
+fn optional_base(name: &str) -> Option<String> {
+    env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-fn is_merge_commit() -> bool {
-    let output = exec("git", &["cat-file", "-p", "HEAD"]);
-    output.lines().filter(|line| line.starts_with("parent ")).count() > 1
+fn diff(base: &str) -> Result<String, Box<dyn std::error::Error>> {
+    git(&[
+        "diff",
+        "--no-renames",
+        "--name-only",
+        "-z",
+        base,
+        "HEAD",
+        "--",
+    ])
 }
 
-fn get_changed_files() -> Vec<String> {
-    if let Ok(base) = env::var("DIFF_BASE") {
-        if !base.is_empty() {
-            let output = Command::new("git")
-                .args(["diff", "--name-only", &base, "HEAD"])
-                .output()
-                .expect("run git diff");
-            assert!(output.status.success(), "configured diff base must exist");
-            return String::from_utf8_lossy(&output.stdout)
-                .lines().map(String::from).collect();
-        }
-    }
-
-    // GitHub Actions checks out a synthetic merge commit for pull_request
-    // events: HEAD is the merge commit, HEAD^ is the base branch, HEAD^2
-    // is the actual PR head. To get the per-commit diff (what the latest
-    // push actually changed), we compare HEAD^2^ to HEAD^2.
-    // For push events, HEAD is the real commit, so HEAD^ to HEAD works.
-    if env::var("GITHUB_EVENT_NAME").as_deref() != Ok("push") && is_merge_commit() {
-        println!("Merge commit detected (pull_request event)");
-        if env::var("DETECT_FULL_PULL_REQUEST").as_deref() == Ok("true") {
-            println!("Comparing HEAD^ to HEAD (full ready PR merge result)");
-            return exec("git", &["diff", "--name-only", "HEAD^", "HEAD"])
-                .lines()
-                .map(String::from)
-                .collect();
-        }
-        println!("Comparing HEAD^2^ to HEAD^2 (per-commit diff of PR head)");
-        let output = exec("git", &["diff", "--name-only", "HEAD^2^", "HEAD^2"]);
-        if !output.is_empty() {
-            return output.lines().filter(|s| !s.is_empty()).map(String::from).collect();
-        }
-        // Fallback: first commit in PR, compare base to PR head
-        println!("HEAD^2^ not available (first commit in PR), comparing HEAD^ to HEAD^2");
-        let output = exec("git", &["diff", "--name-only", "HEAD^", "HEAD^2"]);
-        if !output.is_empty() {
-            return output.lines().filter(|s| !s.is_empty()).map(String::from).collect();
-        }
-    }
-
-    println!("Comparing HEAD^ to HEAD");
-    let output = exec("git", &["diff", "--name-only", "HEAD^", "HEAD"]);
-
-    if output.is_empty() {
-        println!("HEAD^ not available, listing all files in HEAD");
-        let output = exec("git", &["ls-tree", "--name-only", "-r", "HEAD"]);
-        return output.lines().filter(|s| !s.is_empty()).map(String::from).collect();
-    }
-
-    output.lines().filter(|s| !s.is_empty()).map(String::from).collect()
-}
-
-fn is_excluded_from_code_changes(file_path: &str) -> bool {
-    // Exclude markdown files in any folder
-    if file_path.ends_with(".md") {
-        return true;
-    }
-
-    // Exclude specific folders from code changes
-    let excluded_folders = ["changelog.d/", "docs/", "experiments/", "examples/"];
-
-    for folder in &excluded_folders {
-        if file_path.starts_with(folder) {
-            return true;
-        }
-    }
-
-    false
-}
-
-fn main() {
-    println!("Detecting file changes for CI/CD...\n");
-
-    let changed_files = get_changed_files();
-
-    println!("Changed files:");
-    if changed_files.is_empty() {
-        println!("  (none)");
-    } else {
-        for file in &changed_files {
-            println!("  {}", file);
-        }
-    }
-    println!();
-
-    // Detect .rs file changes (Rust source)
-    let rs_changed = changed_files.iter().any(|f| f.ends_with(".rs"));
-    set_output("rs-changed", if rs_changed { "true" } else { "false" });
-
-    // Detect .toml file changes (Cargo.toml, Cargo.lock, etc.)
-    let toml_changed = changed_files.iter().any(|f| f.ends_with(".toml") || f == "Cargo.lock");
-    set_output("toml-changed", if toml_changed { "true" } else { "false" });
-
-    // Detect .mjs file changes (scripts)
-    let mjs_changed = changed_files.iter().any(|f| f.ends_with(".mjs"));
-    set_output("mjs-changed", if mjs_changed { "true" } else { "false" });
-
-    // Detect documentation changes (any .md file)
-    let docs_changed = changed_files.iter().any(|f| f.ends_with(".md"));
-    set_output("docs-changed", if docs_changed { "true" } else { "false" });
-
-    // Detect workflow changes
-    let workflow_changed = changed_files.iter().any(|f| f.starts_with(".github/workflows/"));
-    set_output("workflow-changed", if workflow_changed { "true" } else { "false" });
-
-    let surfaces_changed = changed_files.iter().any(|f| {
-        ["rust/", "js/", "data/", "networks/", "deploy/", ".github/workflows/"]
-            .iter().any(|prefix| f.starts_with(prefix))
-            || matches!(f.as_str(), "Cargo.toml" | "Cargo.lock" | "Dockerfile" | ".dockerignore" | "compose.yaml")
-    });
-    set_output("surfaces-changed", if surfaces_changed { "true" } else { "false" });
-
-    // Detect code changes (excluding docs, changelog.d, experiments, examples folders, and markdown files)
-    let code_changed_files: Vec<&String> = changed_files
+fn is_code(file: &str) -> bool {
+    if file.ends_with(".md")
+        || [
+            "changelog.d/",
+            "docs/",
+            "experiments/",
+            "examples/",
+            "dev/log/",
+        ]
         .iter()
-        .filter(|f| !is_excluded_from_code_changes(f))
-        .collect();
-
-    println!("\nFiles considered as code changes:");
-    if code_changed_files.is_empty() {
-        println!("  (none)");
-    } else {
-        for file in &code_changed_files {
-            println!("  {}", file);
-        }
+        .any(|prefix| file.starts_with(prefix))
+    {
+        return false;
     }
-    println!();
+    file.starts_with(".github/")
+        || file.starts_with("scripts/")
+        || matches!(file, "Cargo.lock" | "Dockerfile" | ".dockerignore")
+        || matches!(
+            Path::new(file).extension().and_then(|ext| ext.to_str()),
+            Some(
+                "rs" | "toml"
+                    | "mjs"
+                    | "js"
+                    | "jsx"
+                    | "css"
+                    | "html"
+                    | "json"
+                    | "lino"
+                    | "yml"
+                    | "yaml"
+            )
+        )
+}
 
-    let code_changed = code_changed_files.iter().any(|f| {
-        let path = Path::new(f);
-        f.starts_with(".github/workflows/")
-            || matches!(
-                path.file_name().and_then(|name| name.to_str()),
-                Some("Cargo.lock" | "Dockerfile" | ".dockerignore")
-            )
-            || matches!(
-                path.extension().and_then(|extension| extension.to_str()),
-                Some("rs" | "toml" | "mjs" | "js" | "jsx" | "css" | "html" | "json" | "lino" | "yml" | "yaml")
-            )
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let pr_base = optional_base("PR_BASE");
+    let base = optional_base("DIFF_BASE").or_else(|| pr_base.clone());
+    let changed = match base.as_deref() {
+        Some(sha) => {
+            println!("Comparing tested tree to {sha}");
+            diff(sha)?
+        }
+        None => {
+            println!("No verified comparison base, checking every tracked path");
+            git(&["ls-tree", "--name-only", "-rz", "HEAD"])?
+        }
+    };
+    let files: Vec<_> = changed.split_terminator('\0').collect();
+    for file in &files {
+        println!("  {file:?}");
+    }
+    let full_pr = match pr_base {
+        Some(sha) if Some(&sha) != base.as_ref() => diff(&sha)?,
+        _ => changed.clone(),
+    };
+    let workflow = files.iter().any(|f| f.starts_with(".github/"));
+    let tooling = workflow
+        || files.iter().any(|f| {
+            f.starts_with("scripts/")
+                || f.starts_with("experiments/test-")
+                || *f == ".pre-commit-config.yaml"
+        });
+    let rust = files.iter().any(|f| {
+        ["rust/", "data/", "networks/", "examples/"]
+            .iter()
+            .any(|prefix| f.starts_with(prefix))
+            || f.ends_with(".rs")
+            || matches!(*f, "Cargo.toml" | "Cargo.lock")
     });
-    set_output("any-code-changed", if code_changed { "true" } else { "false" });
+    let runtime = tooling
+        || rust
+        || files.iter().any(|f| {
+            f.starts_with("js/") || matches!(*f, "Dockerfile" | ".dockerignore" | "compose.yaml")
+        });
+    let words = tooling || rust || files.contains(&"README.md");
+    let docs = files.iter().any(|f| f.ends_with(".md"));
 
-    println!("\nChange detection completed.");
+    let mut output = env::var_os("GITHUB_OUTPUT")
+        .map(|path| OpenOptions::new().create(true).append(true).open(path))
+        .transpose()?;
+    for (name, value) in [
+        ("rust-changed", rust),
+        ("docs-changed", docs),
+        ("words-changed", words),
+        ("tooling-changed", tooling),
+        ("runtime-changed", runtime),
+        (
+            "any-code-changed",
+            full_pr.split_terminator('\0').any(is_code),
+        ),
+    ] {
+        if let Some(output) = &mut output {
+            writeln!(output, "{name}={value}")?;
+        }
+        println!("{name}={value}");
+    }
+    Ok(())
 }

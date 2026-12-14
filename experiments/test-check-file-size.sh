@@ -21,5 +21,5 @@ if ./check-file-size > results.log 2>&1; then
   printf 'The oversized files passed the check\n' >&2
   exit 1
 fi
-grep -Fx '::error file=index.mjs::1001 lines (limit 1000)' results.log
-grep -Fx '::error file=notes.md::2501 lines (limit 2500)' results.log
+grep -Fqx '::error file=index.mjs::1001 lines (limit 1000)' results.log
+grep -Fqx '::error file=notes.md::2501 lines (limit 2500)' results.log

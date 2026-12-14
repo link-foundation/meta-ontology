@@ -1,0 +1,2 @@
+# Hive Mind transcripts preserve whitespace from subprocess output.
+dev/log/issues/*/pulls/*/sessions/*/solve.log whitespace=-blank-at-eol

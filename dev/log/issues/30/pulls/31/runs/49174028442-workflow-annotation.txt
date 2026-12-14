@@ -1,0 +1,12 @@
+Source https://github.com/link-foundation/meta-ontology/actions/runs/49174028442
+Head 008c89661cc0a4f75b406993cd85c2e9e93c8d33
+Created 2026-12-13T22:41:44Z
+Job log unavailable because validation failed before a runner started.
+
+Invalid workflow file: .github/workflows/release.yml#L105
+error parsing called workflow
+".github/workflows/release.yml"
+-> "./.github/workflows/dependency-audit.yml"
+: failed to fetch workflow: workflow was not found.
+
+GitHub's contents API returned blob ef6bb30d306e38e1bfb9d0d9a9f462a32e9da976 for the audit workflow at refs/pull/31/merge. Both caller and schedule now invoke the same checkout-local composite actions, which do not require resolving another workflow at workflow parse time.

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "collectedAt": "2026-12-14T00:26:39.273Z",
+  "issueNumber": 30,
+  "prNumber": "31",
+  "branchName": "issue-30-a0de64bb4d6f",
+  "tool": "codex",
+  "sessionId": "01a271ca-1506-7d80-9d63-5549f400a0d5",
+  "rawCommand": "/home/box/.nvm/versions/node/v26.14.0/bin/node /home/box/.bun/install/global/node_modules/@link-assistant/hive-mind/src/solve.mjs https://github.com/link-foundation/meta-ontology/issues/30 --development-log --deep-analysis --auto-merge --think xhigh --tool codex --attach-logs --verbose --no-tool-check --disable-report-issue --language en",
+  "developmentLogDirectory": "./dev/log/issues/30/pulls/31",
+  "caseStudyDirectory": "./docs/case-studies/issue-30",
+  "artifacts": {
+    "solveLog": "./dev/log/issues/30/pulls/31/sessions/01a271ca-1506-7d80-9d63-5549f400a0d5/solve.log",
+    "solveLogRange": {
+      "startByte": 5023033,
+      "endByte": 6406656
+    },
+    "sessionFiles": [
+      "./dev/log/issues/30/pulls/31/sessions/01a271ca-1506-7d80-9d63-5549f400a0d5/codex-01a271ca-1506-7d80-9d63-5549f400a0d5.jsonl"
+    ]
+  }
+}

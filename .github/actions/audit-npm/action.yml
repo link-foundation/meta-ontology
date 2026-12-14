@@ -1,0 +1,10 @@
+name: Audit the JavaScript lockfile
+description: Check the npm lockfile against current registry advisories
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: '24'
+    - run: npm audit --prefix js --package-lock-only --ignore-scripts --audit-level=low
+      shell: bash
