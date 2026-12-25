@@ -7,6 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::{ConceptId, Governance, Provenance, Relationship, CURRENT_SCHEMA_VERSION};
+use crate::StructuralDefinition;
 
 /// A single concept in the meta-ontology.
 ///
@@ -31,6 +32,9 @@ pub struct Concept {
     pub aliases: Vec<String>,
     /// All definitions, in insertion order.
     pub definitions: Vec<Definition>,
+    /// Ordered, machine-readable definitions alongside the human glosses.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub structural_definitions: Vec<StructuralDefinition>,
     /// Cross‑ontology mappings.
     pub mappings: Vec<Mapping>,
     /// Per‑language exponents loaded from `data/primes/exponents/<lang>.lino`.
@@ -138,8 +142,9 @@ impl Ontology {
     /// Iterate the names of concepts referenced by `name`'s definitions
     /// (out‑neighbours in the definition graph).
     ///
-    /// Words that are not themselves concept names are skipped. Returns
-    /// an empty iterator if `name` is unknown.
+    /// Returns resolved prose words followed by structural references. Use
+    /// [`Self::definition_edges`] for positions and unresolved references, and
+    /// [`Self::validate`] for diagnostics. Unknown names have no neighbors.
     pub fn neighbors<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Concept> + 'a {
         self.concepts
             .get(name)
@@ -147,6 +152,10 @@ impl Ontology {
             .flat_map(|c| c.definitions.iter())
             .flat_map(|def| def.words.iter())
             .filter_map(move |word| self.concepts.get(word.as_str()))
+            .chain(
+                self.definition_edges(name)
+                    .filter_map(|edge| self.find(&edge.target)),
+            )
     }
 
     /// Check whether a lower‑cased word is allow‑listed (proper noun,

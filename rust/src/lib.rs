@@ -14,6 +14,8 @@
 
 #[cfg(feature = "catalog")]
 pub mod catalog;
+#[cfg(feature = "catalog")]
+mod definitions;
 #[cfg(feature = "importers")]
 pub mod import;
 #[cfg(feature = "catalog")]
@@ -38,5 +40,7 @@ pub use catalog::{
     CatalogError, ConceptId, Diagnostic, DiagnosticCode, Governance, ImportObjectKind,
     InterchangeDocument, LifecycleState, Provenance, Relationship, ReviewState, ValidationReport,
 };
+#[cfg(feature = "catalog")]
+pub use definitions::{DefinitionEdge, DefinitionNode, StructuralDefinition};
 #[cfg(feature = "catalog")]
 pub use ontology::{Concept, Definition, Mapping, Ontology};

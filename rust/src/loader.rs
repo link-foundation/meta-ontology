@@ -32,6 +32,7 @@
 //!   ```
 //!
 //!   The field `definition` holds a definition *in words*, for a reader;
+//!   `structural_definition` preserves ordered links for catalog validation;
 //!   the definition the kernel checks is the link `thing: concept thing`.
 //!   These are read by the kernel's own reader ([`crate::kernel::notation`]),
 //!   so the dictionary is also a network the kernel can be asked about;
@@ -51,6 +52,7 @@ use thiserror::Error;
 use walkdir::WalkDir;
 
 use crate::catalog::{ConceptId, LifecycleState, Provenance, Relationship, ReviewState};
+use crate::definitions::{structural_description, structural_field, StructuralDefinition};
 use crate::kernel::notation::{parse_document, statements_of};
 use crate::kernel::{Duplet, Foundation, Term};
 use crate::ontology::{Concept, Definition, Mapping, Ontology};
@@ -274,6 +276,17 @@ fn absorb_file(
                 statement = statement_line(text, &name, &mut search_from);
             }
             let at = (source_uri.as_ref(), statement);
+            // The kernel nests multi-child links into binary terms. Read the
+            // original description here to keep its exact argument positions.
+            if let Some(children) = structural_description(link) {
+                let definition = StructuralDefinition::parse(children, &source_uri, statement)
+                    .map_err(|message| source.parse_error(message))?;
+                ontology
+                    .concept_mut_or_insert(&name, &source_uri, statement)
+                    .structural_definitions
+                    .push(definition);
+                continue;
+            }
             if absorb_statement(&name, &duplets, ontology, exponents, at) {
                 defined.insert(name);
             }
@@ -284,7 +297,8 @@ fn absorb_file(
             source_uri.as_ref(),
             source_line(text, &link, &mut search_from),
         );
-        absorb_top_level(link, ontology, exponents, defined, at);
+        absorb_top_level(link, ontology, exponents, defined, at)
+            .map_err(|message| source.parse_error(message))?;
     }
     Ok(())
 }
@@ -506,7 +520,7 @@ fn absorb_top_level(
     exponents: &mut Vec<Exponent>,
     defined: &BTreeSet<String>,
     (source_uri, source_line): (&str, usize),
-) {
+) -> Result<(), String> {
     match node {
         LiNo::Ref(_) => {
             // bare ref at top level — ignore (informational tokens like
@@ -554,11 +568,12 @@ fn absorb_top_level(
                     // A record declares its concept where it stands; written
                     // for a name that has a definition, it describes it.
                     let declares = !defined.contains(name);
-                    absorb_concept(values, ontology, (source_uri, source_line), declares);
+                    absorb_concept(values, ontology, (source_uri, source_line), declares)?;
                 }
             }
         }
     }
+    Ok(())
 }
 
 fn absorb_concept(
@@ -566,10 +581,10 @@ fn absorb_concept(
     ontology: &mut Ontology,
     (source_uri, source_line): (&str, usize),
     declares: bool,
-) {
+) -> Result<(), String> {
     let mut iter = values.into_iter();
     let Some(LiNo::Ref(name)) = iter.next() else {
-        return;
+        return Ok(());
     };
     let concept = ontology.concept_mut_or_insert(&name, source_uri, source_line);
     if declares {
@@ -577,6 +592,16 @@ fn absorb_concept(
         concept.provenance.source_line = source_line;
     }
     for child in iter {
+        if let Some(children) = structural_field(&child) {
+            concept
+                .structural_definitions
+                .push(StructuralDefinition::parse(
+                    children,
+                    source_uri,
+                    source_line,
+                )?);
+            continue;
+        }
         if let LiNo::Link { values: kids, .. } = child {
             let key = first_ref(&kids).cloned().unwrap_or_default();
             if key == "provenance" {
@@ -587,6 +612,7 @@ fn absorb_concept(
             absorb_field(concept, &key, rest);
         }
     }
+    Ok(())
 }
 
 /// Apply one field, `key words…`, to a concept. Unknown keys are ignored.
@@ -832,6 +858,10 @@ fn absorb_language(values: &[LiNo<String>], ontology: &mut Ontology) {
 /// and the function is the identity on the shape older parser versions
 /// produced.
 fn flatten_group(node: LiNo<String>) -> LiNo<String> {
+    // Repeated argument links inside a definition are never record syntax.
+    if structural_field(&node).is_some() {
+        return node;
+    }
     let LiNo::Link { id, values } = node else {
         return node;
     };

@@ -2,6 +2,7 @@ link: concept link
   label Link
   origin lino
   definition link is a reference to a thing or to other links
+  structural_definition reference (thing (literal or) (other link))
   definition link is a connection between concepts
   definition link is the basic unit of the meta_ontology
   mapping owl.Property
@@ -10,6 +11,7 @@ reference: concept reference
   label Reference
   origin lino
   definition reference is a name that points to a link or to a concept
+  structural_definition name (link (literal or) concept)
   definition reference is part of a link
   mapping dcterms.identifier
   mapping schema.identifier

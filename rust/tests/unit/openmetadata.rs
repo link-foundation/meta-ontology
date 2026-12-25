@@ -238,6 +238,14 @@ fn canonical_name_can_change_without_changing_identity_or_edge_endpoints() {
             .map(|concept| concept.id.as_str()),
         Some("meta-ontology:thing")
     );
+    assert!(renamed.definition_edges("link").any(|edge| {
+        edge.target == "renamed_thing"
+            && edge
+                .target_id
+                .as_ref()
+                .map(meta_ontology::ConceptId::as_str)
+                == Some("meta-ontology:thing")
+    }));
     assert!(renamed.relationships().any(|relationship| {
         relationship.from.as_str() == "meta-ontology:thing"
             || relationship.to.as_str() == "meta-ontology:thing"

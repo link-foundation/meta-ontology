@@ -22,6 +22,11 @@ fn fixture_connector_quarantines_bad_records_and_resumes_from_checkpoint() {
             "id": "openmetadata:table",
             "name": "table",
             "label": "Table",
+            "structural_definitions": [{
+                "source_uri": "fixture://openmetadata",
+                "source_line": 1,
+                "children": [{"reference": {"name": "concept"}}]
+            }],
             "owners": ["metadata-team"],
             "classifications": ["internal"]
         }),
@@ -59,6 +64,10 @@ fn fixture_connector_quarantines_bad_records_and_resumes_from_checkpoint() {
     let after_first = base
         .apply_import(first.document)
         .expect("apply valid records from first batch");
+    assert_eq!(
+        after_first.definition_edges("table").next().unwrap().target,
+        "concept"
+    );
     let second =
         run_connector(&after_first, &mut connector, Some(&first.checkpoint)).expect("resume");
     assert_eq!(
