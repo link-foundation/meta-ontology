@@ -90,6 +90,14 @@ provides direct editing and validation of the Links Notation dictionary
 directory and native filesystem spill for large merges. The JavaScript
 service can read a replacement catalog snapshot with `--catalog`.
 
+Use `openCatalog(catalog).definitionEdges('link')` to read direct structural
+references in order, including repeated or unresolved targets. Each occurrence
+has a `concept`, zero-based `definition_index`, `child_path` and `target`.
+Use `walkDefinitionEdges('link')` to expand each reachable concept once
+while keeping all argument positions and back edges. The corresponding
+`structural_definitions` entry contains the nested links,
+literal values and source file. See the [dictionary grammar](../docs/plan/04-ontology-data.md#structural-definitions).
+
 The catalog includes stable contact, credential and redaction concepts. The
 [contact and credential guide](https://github.com/link-foundation/meta-ontology/blob/main/docs/redaction.md)
 shows how to use them with parser captures and application policy.
