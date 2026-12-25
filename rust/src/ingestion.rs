@@ -303,35 +303,40 @@ pub fn run_connector(
 #[derive(Debug, Deserialize)]
 #[serde(tag = "record_type", rename_all = "snake_case")]
 enum IncomingRecord {
-    Concept {
-        id: String,
-        name: String,
-        #[serde(default)]
-        label: String,
-        #[serde(default)]
-        origin: String,
-        #[serde(default)]
-        category: String,
-        #[serde(default)]
-        allolexes: Vec<String>,
-        #[serde(default)]
-        aliases: Vec<String>,
-        #[serde(default)]
-        definitions: Vec<Vec<String>>,
-        #[serde(default)]
-        owners: Vec<String>,
-        #[serde(default)]
-        classifications: Vec<String>,
-        #[serde(default)]
-        tags: Vec<String>,
-        #[serde(default)]
-        lifecycle: LifecycleState,
-    },
+    Concept(Box<IncomingConcept>),
     Relationship {
         from: String,
         kind: String,
         to: String,
     },
+}
+
+#[derive(Debug, Deserialize)]
+struct IncomingConcept {
+    id: String,
+    name: String,
+    #[serde(default)]
+    label: String,
+    #[serde(default)]
+    origin: String,
+    #[serde(default)]
+    category: String,
+    #[serde(default)]
+    allolexes: Vec<String>,
+    #[serde(default)]
+    aliases: Vec<String>,
+    #[serde(default)]
+    definitions: Vec<Vec<String>>,
+    #[serde(default)]
+    structural_definitions: Vec<crate::StructuralDefinition>,
+    #[serde(default)]
+    owners: Vec<String>,
+    #[serde(default)]
+    classifications: Vec<String>,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    lifecycle: LifecycleState,
 }
 
 enum NormalizedRecord {
@@ -344,20 +349,22 @@ fn normalize(configuration: &ConnectorConfig, raw: &RawRecord) -> Result<Normali
         serde_json::from_value(raw.payload.clone()).map_err(|error| error.to_string())?;
     let provenance = connector_provenance(configuration, raw.offset);
     match record {
-        IncomingRecord::Concept {
-            id,
-            name,
-            label,
-            origin,
-            category,
-            allolexes,
-            aliases,
-            definitions,
-            owners,
-            classifications,
-            tags,
-            lifecycle,
-        } => {
+        IncomingRecord::Concept(concept) => {
+            let IncomingConcept {
+                id,
+                name,
+                label,
+                origin,
+                category,
+                allolexes,
+                aliases,
+                definitions,
+                structural_definitions,
+                owners,
+                classifications,
+                tags,
+                lifecycle,
+            } = *concept;
             if id.trim().is_empty() || name.trim().is_empty() {
                 return Err("concept id and name must not be empty".to_string());
             }
@@ -373,6 +380,7 @@ fn normalize(configuration: &ConnectorConfig, raw: &RawRecord) -> Result<Normali
                     .into_iter()
                     .map(|words| Definition { words })
                     .collect(),
+                structural_definitions,
                 mappings: Vec::new(),
                 exponents: std::collections::BTreeMap::new(),
                 provenance,

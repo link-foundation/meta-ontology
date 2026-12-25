@@ -87,6 +87,16 @@ fn search(catalog: &Value, query: &str, limit: usize) -> Value {
         .collect::<Vec<_>>())
 }
 
+fn structural_references<'a>(children: &'a Value, names: &mut Vec<&'a str>) {
+    for node in items(children) {
+        if let Some(name) = node["reference"]["name"].as_str() {
+            names.push(name);
+        } else if let Some(link) = node.get("link") {
+            structural_references(link, names);
+        }
+    }
+}
+
 fn neighbors(catalog: &Value, concept: &Value, direction: &str) -> Value {
     let mut result = Vec::new();
     let selected = &concept["id"];
@@ -103,6 +113,15 @@ fn neighbors(catalog: &Value, concept: &Value, direction: &str) -> Value {
         .collect::<std::collections::BTreeMap<_, _>>();
     let definition = json!("definition-word");
     for source in items(&catalog["concepts"]) {
+        let mut references = Vec::new();
+        for link in items(&source["structural_definitions"]) {
+            structural_references(&link["children"], &mut references);
+        }
+        for reference in references {
+            if let Some(target) = names.get(reference) {
+                add(&source["id"], target, &definition);
+            }
+        }
         for word in items(&source["definitions"]).flat_map(|definition| items(&definition["words"]))
         {
             if let Some(target) = word.as_str().and_then(|word| names.get(word)) {

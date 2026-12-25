@@ -76,6 +76,36 @@ comment.
   concept or an allowed word.
 - `owner …`, `classification …`, `tag …`, `lifecycle …` — governance.
 
+### Structural definitions
+
+Use a `structural_definition` description for each ordered link of concept
+references. Keep the human gloss in `definition`. For example, these names
+refer to one another and the two arguments of `pair` are significant.
+
+```lino
+link: concept link
+  definition link is a pair of links
+  structural_definition pair (link link) (literal "in order")
+pair: concept pair
+  structural_definition link
+```
+
+Every bare child names a concept by its exact canonical name. Parentheses
+group children into anonymous links. The reserved form `(literal value)`
+marks a single leaf of text, even when that text is a concept name. Quote
+multiword values. Quoting alone does not mark a literal. The prose
+allowlist and aliases do not resolve references here. Earlier records can
+also carry this field, for example `(pair (structural_definition link))`.
+
+Run `meta-ontology --data <directory> validate --format json` after writing the
+files. Forward references, self references and mutual references are valid.
+Changing the second nested `link` to `lnik` produces an error with code
+`MO010`. Its `source_uri` identifies the file containing the description,
+and `source_line` identifies the enclosing statement. The `definition_edge`
+object gives the defining `concept` (`link`), `definition_index` (`0`),
+`target` (`lnik`) and `child_path` (`[1, 1]`). Indices start at zero and
+include literal positions. Each missing occurrence gets its own error.
+
 ### Describing a concept in another file
 
 A name on a line of its own, without a colon, asserts nothing; it is the

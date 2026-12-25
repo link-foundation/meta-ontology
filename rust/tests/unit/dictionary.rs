@@ -370,3 +370,171 @@ fn every_word_of_a_definition_is_a_concept_or_an_allowed_word() {
     }
     assert!(unknown.is_empty(), "{unknown:#?}");
 }
+
+#[test]
+fn missing_structural_references_are_reported_per_occurrence() {
+    let ontology = load(&[
+        (
+            "a.lino",
+            "link\n  structural_definition link (missing_reference missing_reference)\n",
+        ),
+        (
+            "b.lino",
+            "link: concept link\n  definition link is missing_reference\n  source_uri external\n",
+        ),
+    ]);
+    let report = ontology.validate();
+    assert_eq!(report.diagnostics().len(), 2, "{report:?}");
+    for (index, error) in report.diagnostics().iter().enumerate() {
+        assert_eq!(error.code.as_str(), "MO010");
+        assert!(error.source_uri.as_deref().unwrap().ends_with("a.lino"));
+        assert!(error.message.contains("link"));
+        assert!(error.message.contains("missing_reference"));
+        assert!(error.message.contains(&format!("[1, {index}]")));
+    }
+}
+
+#[test]
+fn structural_walk_preserves_positions_across_cycles_and_forward_declarations() {
+    use meta_ontology::DefinitionNode::{Link, Literal, Reference};
+
+    let reference = |name: &str| Reference {
+        name: name.into(),
+        id: Some(meta_ontology::ConceptId::from_name(name)),
+    };
+
+    let ontology = load(&[
+        (
+            "a.lino",
+            "\
+link: concept link
+  definition link is missing_reference
+  structural_definition pair (pair (literal link) (pair link)) (literal 'two words')
+  structural_definition pair
+",
+        ),
+        ("b.lino", "(pair (structural_definition link))\n"),
+    ]);
+    let report = ontology.validate();
+    assert!(report.is_valid(), "{report:?}");
+    let link = ontology.find("link").unwrap();
+    assert_eq!(
+        link.definitions[0].words,
+        ["link", "is", "missing_reference"]
+    );
+    assert_eq!(
+        link.structural_definitions[0].children,
+        [
+            reference("pair"),
+            Link(vec![
+                reference("pair"),
+                Literal("link".into()),
+                Link(vec![reference("pair"), reference("link")])
+            ]),
+            Literal("two words".into()),
+        ]
+    );
+    let edges: Vec<_> = ontology.walk_definition_edges("link").collect();
+    let positions: Vec<_> = edges
+        .iter()
+        .map(|edge| {
+            (
+                edge.concept.as_str(),
+                edge.definition_index,
+                edge.child_path.as_slice(),
+                edge.target.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        positions,
+        [
+            ("link", 0, &[0][..], "pair"),
+            ("link", 0, &[1, 0], "pair"),
+            ("link", 0, &[1, 2, 0], "pair"),
+            ("link", 0, &[1, 2, 1], "link"),
+            ("link", 1, &[0], "pair"),
+            ("pair", 0, &[0], "link"),
+        ]
+    );
+    assert_eq!(
+        ontology
+            .neighbors("link")
+            .map(|c| c.name.as_str())
+            .collect::<Vec<_>>(),
+        ["link", "pair", "pair", "pair", "link", "pair"]
+    );
+    assert_eq!(ontology.definition_edges("unknown").count(), 0);
+    let restored = Ontology::from_json(&ontology.to_json_pretty().unwrap()).unwrap();
+    assert_eq!(
+        restored.walk_definition_edges("link").collect::<Vec<_>>(),
+        edges
+    );
+    assert_eq!(restored.find("link").unwrap(), link);
+    assert!(restored
+        .network()
+        .reconstruct_text()
+        .contains("(structural_definition pair (pair (literal link) (pair link))"));
+}
+
+#[test]
+fn prose_stays_readable_and_allowlisted_words_still_need_explicit_literals() {
+    let prose = "link: concept link\n  definition link is missing_reference\n";
+    let ontology = load(&[("a.lino", prose)]);
+    assert!(ontology.validate().is_valid());
+    assert_eq!(ontology.definition_edges("link").count(), 0);
+    assert_eq!(ontology.neighbors("link").count(), 1);
+    let json = ontology.to_json_pretty().unwrap();
+    assert!(!json.contains("structural_definitions"));
+    assert!(Ontology::from_json(&json).is_ok());
+
+    let ontology = load(&[(
+        "a.lino",
+        "link: concept link\n  structural_definition (literal is) is\nis: allowlist verb\n",
+    )]);
+    let report = ontology.validate();
+    assert!(!report.is_valid());
+    assert_eq!(report.diagnostics().len(), 1);
+    let edge = report.diagnostics()[0].definition_edge.as_ref().unwrap();
+    assert_eq!(edge.target, "is");
+    assert_eq!(edge.child_path, [1]);
+    assert!(matches!(
+        Ontology::from_json(&ontology.to_json_pretty().unwrap()),
+        Err(meta_ontology::CatalogError::Validation { .. })
+    ));
+}
+
+#[test]
+fn malformed_literal_is_rejected_instead_of_hiding_children() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(
+        dir.path().join("bad.lino"),
+        "link: concept link\n  structural_definition (literal a b)\n",
+    )
+    .unwrap();
+    let error = load_from_dir(dir.path()).unwrap_err();
+    assert!(error.to_string().contains("(literal value)"), "{error}");
+}
+
+#[test]
+fn the_shared_neighbor_query_includes_nested_references_and_skips_literals() {
+    let ontology = load(&[(
+        "a.lino",
+        "\
+link: concept link
+  structural_definition (pair (literal link))
+pair: concept pair
+",
+    )]);
+    let catalog = serde_json::to_value(ontology.to_interchange()).unwrap();
+    let (status, _, body) = meta_ontology::surface::catalog_response(
+        &catalog,
+        &["neighbors", "link"],
+        &serde_json::json!({"dir":"out"}),
+        false,
+    );
+    assert_eq!(status, 200);
+    let response: Vec<serde_json::Value> = serde_json::from_str(&body).unwrap();
+    assert_eq!(response.len(), 1);
+    assert_eq!(response[0]["concept"]["name"], "pair");
+}

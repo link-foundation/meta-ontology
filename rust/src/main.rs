@@ -152,6 +152,9 @@ fn main() -> ExitCode {
                     println!("  - {}", def.words.join(" "));
                 }
             }
+            for definition in &c.structural_definitions {
+                println!("{}", definition.to_lino());
+            }
             if !c.mappings.is_empty() {
                 println!("mappings:");
                 for m in &c.mappings {

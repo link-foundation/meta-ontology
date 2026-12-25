@@ -12,6 +12,26 @@ export async function fetchCatalog(url = new URL('../catalog.json', import.meta.
   return response.json();
 }
 
+// Only explicit references are edges. Preserve occurrence order and positions.
+function* references(children, path = []) {
+  for (const [index, node] of children.entries()) {
+    const childPath = [...path, index];
+    if (node.link) yield* references(node.link, childPath);
+    else if (node.reference) {
+      const { name, id } = node.reference;
+      yield { target: name, child_path: childPath, ...(id && { target_id: id }) };
+    }
+  }
+}
+
+function* definitionEdges(concept) {
+  for (const [index, definition] of (concept.structural_definitions ?? []).entries()) {
+    for (const edge of references(definition.children)) {
+      yield { concept: concept.name, definition_index: index, ...edge };
+    }
+  }
+}
+
 /** Read-only queries over the Rust catalog's versioned interchange document. */
 export function openCatalog(document) {
   if (
@@ -34,7 +54,9 @@ export function openCatalog(document) {
     incoming.get(to).add(from);
   }
 
-  for (const { name, definitions } of concepts) {
+  for (const concept of concepts) {
+    const { name, definitions } = concept;
+    for (const { target } of definitionEdges(concept)) connect(name, target);
     for (const { words } of definitions) {
       for (const word of words) connect(name, word);
     }
@@ -46,6 +68,25 @@ export function openCatalog(document) {
   return {
     document,
     find,
+    definitionEdges(key) {
+      const concept = find(key);
+      return concept && [...definitionEdges(concept)];
+    },
+    walkDefinitionEdges(key) {
+      const root = find(key);
+      if (!root) return undefined;
+      const pending = new Set([root]);
+      const edges = [];
+      // Set iteration visits newly added concepts once, in discovery order.
+      for (const concept of pending) {
+        for (const edge of definitionEdges(concept)) {
+          edges.push(edge);
+          const target = byName.get(edge.target);
+          if (target) pending.add(target);
+        }
+      }
+      return edges;
+    },
     graph() {
       return {
         nodes: concepts.map(({ name, id }) => ({ name, id })),

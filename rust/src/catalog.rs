@@ -13,7 +13,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
+use crate::definitions::normalize_identities;
 use crate::ontology::{Concept, Ontology};
+use crate::DefinitionEdge;
 
 /// Current version of the public catalog/interchange contract.
 pub const CURRENT_SCHEMA_VERSION: u32 = 1;
@@ -203,6 +205,9 @@ pub enum DiagnosticCode {
     /// `MO009`: more than one entity has the same canonical name.
     #[serde(rename = "MO009")]
     DuplicateName,
+    /// `MO010`: a structural definition references an unknown concept.
+    #[serde(rename = "MO010")]
+    DanglingDefinitionReference,
 }
 
 impl DiagnosticCode {
@@ -219,6 +224,7 @@ impl DiagnosticCode {
             Self::MissingProvenance => "MO007",
             Self::NetworkVerification => "MO008",
             Self::DuplicateName => "MO009",
+            Self::DanglingDefinitionReference => "MO010",
         }
     }
 }
@@ -252,6 +258,9 @@ pub struct Diagnostic {
     pub source_uri: Option<String>,
     /// One-based source line when known.
     pub source_line: Option<usize>,
+    /// The unresolved reference with its exact position, for `MO010`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub definition_edge: Option<DefinitionEdge>,
 }
 
 /// Layered validation result.
@@ -288,6 +297,7 @@ impl ValidationReport {
             message: message.into(),
             source_uri: provenance.map(|value| value.source_uri.clone()),
             source_line: provenance.map(|value| value.source_line),
+            definition_edge: None,
         });
     }
 }
@@ -466,6 +476,25 @@ impl Ontology {
                     }
                 }
             }
+            for edge in self.definition_edges(&concept.name) {
+                if self
+                    .find(&edge.target)
+                    .is_none_or(|target| Some(&target.id) != edge.target_id.as_ref())
+                {
+                    let definition = &concept.structural_definitions[edge.definition_index];
+                    report.diagnostics.push(Diagnostic {
+                        code: DiagnosticCode::DanglingDefinitionReference,
+                        severity: Severity::Error,
+                        message: format!(
+                            "{} structural definition {} at child path {:?} references unknown concept {:?}",
+                            edge.concept, edge.definition_index, edge.child_path, edge.target
+                        ),
+                        source_uri: Some(definition.source_uri.clone()),
+                        source_line: Some(definition.source_line),
+                        definition_edge: Some(edge),
+                    });
+                }
+            }
             if concept.provenance.source_uri.is_empty()
                 || concept.provenance.agent.is_empty()
                 || concept.provenance.license.is_empty()
@@ -583,10 +612,8 @@ impl Ontology {
 
     /// Construct and validate an ontology from the public contract.
     pub fn from_interchange(mut document: InterchangeDocument) -> Result<Self, CatalogError> {
+        normalize_identities(document.concepts.iter_mut(), true);
         for concept in &mut document.concepts {
-            if concept.id.is_empty() {
-                concept.id = ConceptId::from_name(&concept.name);
-            }
             refresh_fingerprint(concept);
         }
         let mut preflight = ValidationReport::default();
@@ -670,17 +697,14 @@ impl Ontology {
                 relationship_fingerprint(relationship),
             )
         }));
-        let mut incoming = candidate
-            .concepts
-            .iter()
+        let mut concepts = candidate.concepts.clone();
+        normalize_identities(concepts.iter_mut(), true);
+        let mut incoming = concepts
+            .into_iter()
             .map(|concept| {
-                let mut normalized = concept.clone();
-                if normalized.id.is_empty() {
-                    normalized.id = ConceptId::from_name(&normalized.name);
-                }
                 (
-                    (ImportObjectKind::Concept, normalized.id.to_string()),
-                    concept_fingerprint(&normalized),
+                    (ImportObjectKind::Concept, concept.id.to_string()),
+                    concept_fingerprint(&concept),
                 )
             })
             .collect::<BTreeMap<_, _>>();
@@ -780,10 +804,8 @@ impl Ontology {
     }
 
     pub(crate) fn refresh_catalog_state(&mut self) {
+        normalize_identities(self.concepts.values_mut(), false);
         for concept in self.concepts.values_mut() {
-            if concept.id.is_empty() {
-                concept.id = ConceptId::from_name(&concept.name);
-            }
             refresh_fingerprint(concept);
         }
         for relationship in &mut self.relationships {
@@ -833,7 +855,12 @@ fn interchange_lino(document: &InterchangeDocument) -> String {
         output.push_str(&concept.name);
         output.push_str(" (id ");
         output.push_str(concept.id.as_str());
-        output.push_str("))\n");
+        output.push(')');
+        for definition in &concept.structural_definitions {
+            output.push(' ');
+            output.push_str(&definition.to_lino().to_string());
+        }
+        output.push_str(")\n");
     }
     for relation in &document.relationships {
         output.push_str("(relation ");

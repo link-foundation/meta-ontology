@@ -183,3 +183,32 @@ fn search_prints_ranked_stable_identity() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("meta-ontology:thing"));
 }
+
+#[test]
+fn validate_reports_the_file_and_path_of_each_missing_definition_edge() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("bad.lino");
+    std::fs::write(
+        &file,
+        "link: concept link\n  structural_definition (literal missing) (link missing)\n",
+    )
+    .unwrap();
+    let output = Command::new(ensure_built())
+        .arg("--data")
+        .arg(dir.path())
+        .args(["validate", "--format", "json"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let errors = report["diagnostics"].as_array().unwrap();
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0]["code"], "MO010");
+    assert_eq!(errors[0]["source_uri"], file.to_str().unwrap());
+    assert_eq!(
+        errors[0]["definition_edge"],
+        serde_json::json!({
+            "concept": "link", "definition_index": 0, "target": "missing", "child_path": [1, 1]
+        })
+    );
+}

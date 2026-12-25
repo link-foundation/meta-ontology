@@ -39,6 +39,8 @@ pub struct Concept {
     pub aliases: Vec<String>,
     /// All definitions, in the order they are written.
     pub definitions: Vec<Definition>,
+    /// Nested links in document order, with their own source locations.
+    pub structural_definitions: Vec<StructuralDefinition>,
     /// Cross‑ontology mappings.
     pub mappings: Vec<Mapping>,
     /// Language code → the word of that language, in its own script.
@@ -74,6 +76,34 @@ pub struct Mapping {
 - Files in the earlier record spelling, `(thing (label Thing) …)`, still
   load and mean the same; a file may mix both spellings.
 - Cycles between definitions are expected and are not an error.
+
+## Walking structural definitions
+
+Call `ontology.validate()` after `loader::load_from_dir` or the last
+`loader::load_file`. Loading retains unresolved edges so callers can inspect
+them. JSON import validates the completed document automatically. The new
+`structural_definitions` field is optional in schema v1 and omitted when empty.
+
+```rust
+let ontology = meta_ontology::loader::load_default()?;
+let report = ontology.validate();
+assert!(report.is_valid(), "{report:?}");
+for edge in ontology.walk_definition_edges("link") {
+    println!("{}[{}] {:?} -> {}", edge.concept, edge.definition_index,
+             edge.child_path, edge.target);
+}
+```
+
+`definition_edges(name)` yields every direct reference in child order,
+including unresolved names. A resolved edge also has a stable `target_id`.
+When importing JSON, the reference ID takes precedence over its name so that
+renaming a concept preserves incoming edges. To retarget a reference by
+name, omit the ID. `walk_definition_edges(name)` visits reachable
+concepts breadth first, expanding each once and emitting every reference
+position, including back edges. Each path is local to the defining concept.
+Inspect `DefinitionNode` children to see literal values and link boundaries.
+`neighbors(name)` returns known concepts from prose followed by resolved
+structural references. Graph exports and HTTP neighbor lists group targets.
 
 ## Word scanner
 
